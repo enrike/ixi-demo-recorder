@@ -1,0 +1,17 @@
+# Local recording output, never commit media or workstation settings.
+outputs/
+demo-output*/
+diagnostics/
+executables/
+config.local.json
+__pycache__/
+*.pyc
+*.mp4
+*.mkv
+*.mov
+*.wav
+*.srt
+*.ass
+*.log
+thumbnail-preview.jpg
+YouTube.txt

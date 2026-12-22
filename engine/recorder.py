@@ -1,0 +1,181 @@
+"""Shared X11/JACK capture engine, independent of application scenes."""
+from __future__ import annotations
+import json, os, re, shutil, signal, subprocess as sp, tempfile, time
+from pathlib import Path
+from .util import run, output, sleep, wait_for
+from .captions import INTRO, write_captions, encode_hybrid
+
+class Recorder:
+    app_name: str
+    geometry_class: type
+    min_height=750
+    min_width=1260
+    title: str
+    description: str
+    translations: dict
+
+    def prepare_files(self): pass
+    def prepare_app(self): pass
+    def perform(self): raise NotImplementedError
+
+    def __init__(self, binary, folder):
+        self.binary=Path(binary).resolve();self.folder=folder.resolve();self.folder.mkdir(parents=True,exist_ok=True)
+        self.diagnostic=self.folder/'diagnostics';self.diagnostic.mkdir(exist_ok=True)
+        self.cues=[];self.procs=[];self.t0=None;self.cap=None;self.prefix=f'{self.app_name}-demo';self.slug=self.app_name.lower()
+        self.work=Path(tempfile.mkdtemp(prefix=self.slug+'-demo-'));self.home=self.work/'home';self.home.mkdir()
+        for n in ('Music','Documents','.config'): (self.home/n).mkdir()
+        self.env=os.environ.copy();self.env.update(HOME=str(self.home),JACK_DEFAULT_SERVER=f'ixi_{self.slug}_demo_{os.getpid()}',JACK_NO_START_SERVER='1',XDG_CONFIG_HOME=str(self.home/'.config'),LANG='C.UTF-8')
+        os.environ.update(self.env)
+    def proc(self, name, *cmd):
+        f=open(self.diagnostic/(name+'.log'),'wb');p=sp.Popen([str(x) for x in cmd],stdout=f,stderr=sp.STDOUT,env=self.env,start_new_session=True);f.close();self.procs.append(p);return p
+    def x(self,*cmd):run('xdotool',*cmd,stdout=sp.DEVNULL,timeout=10)
+    def click(self,p,button=1):self.x('mousemove',*p,'click',button);sleep(.18)
+    def key(self,k):self.x('key','--clearmodifiers',k);sleep(.22)
+    def move(self,p):self.x('mousemove',*p)
+    def drag(self,a,b,dur=2.2):
+        self.move(a);self.x('mousedown',1)
+        for i in range(1,33):
+            f=i/32;self.move((round(a[0]+(b[0]-a[0])*f),round(a[1]+(b[1]-a[1])*f)));sleep(dur/32)
+        self.x('mouseup',1);sleep(.25)
+    def ctrl(self,name):self.click(self.controls[name])
+    def snapshot(self,name):run('import','-window','root',self.diagnostic/(name+'.png'),stdout=sp.DEVNULL,stderr=sp.DEVNULL)
+    def choose(self,path):
+        # GTK/Zenity chooser used by JUCE on the desktop installed by the workflow.
+        wait_for(lambda:output('xdotool','getactivewindow').strip()!=self.win,'file dialog')
+        self.key('ctrl+l');self.x('type','--clearmodifiers','--delay',3,str(path));self.key('Return');sleep(.65)
+        if output('xdotool','getactivewindow').strip()!=self.win:self.key('Return')
+        wait_for(lambda:output('xdotool','getactivewindow').strip()==self.win,'file dialog close',10);sleep(1.0)
+    def menu(self,ctrl,index):
+        self.ctrl(ctrl);sleep(.25);self.key('Home')
+        for _ in range(index):self.key('Down')
+        self.key('Return');sleep(.35)
+    def elapsed(self):return time.monotonic()-self.t0
+    def begin(self,name,text):
+        now=self.elapsed();print(f'{now:6.1f}: {name}',flush=True)
+        if self.cues:self.cues[-1][1]=now
+        self.cues.append([now,now,text]);self.scene_name=name
+    def hold(self,n):sleep(n)
+    def end_scene(self):self.snapshot(self.scene_name)
+    def geometry(self):
+        d=output('xwininfo','-id',self.win)
+        def read(k):return int(re.search(rf'{k}:\s*(-?\d+)',d)[1])
+        return self.geometry_class(read('Absolute upper-left X'),read('Absolute upper-left Y'),read('Width'),read('Height'))
+    def port_lists(self):
+        data=output('jack_lsp','-p');ports={};current=None
+        for l in data.splitlines():
+            if l and not l[0].isspace():current=l.strip();ports[current]=''
+            elif current:ports[current]+=' '+l.strip()
+        return ports
+    def setup(self):
+        if not self.binary.is_file() or not os.access(self.binary,os.X_OK):raise RuntimeError('Executable not found or not executable: '+str(self.binary))
+        if not os.environ.get('DISPLAY'):raise RuntimeError('Run under xvfb-run (see README).')
+        self.proc('openbox','openbox','--sm-disable');sleep(.6)
+        run('xsetroot','-solid','#1b2026');run('xset','s','off')
+        self.proc('jack','jackd','-n',self.env['JACK_DEFAULT_SERVER'],'-r','-d','dummy','-r','48000','-p','512')
+        wait_for(lambda:output('jack_lsp').strip(),'JACK dummy audio device',20)
+        self.prepare_files()
+        self.app=self.proc(self.slug,self.binary)
+        # JUCE may recreate its X window when it adds the standalone title-bar buttons.
+        # Wait until a full-sized client window has held the same XID.
+        previous=[None,0.0]
+        def stable_window():
+            rc=self.app.poll()
+            if rc is not None:
+                raise RuntimeError(f'{self.app_name} exited during startup (return code {rc}).')
+            candidates=output('xdotool','search','--onlyvisible','--name','^'+re.escape(self.app_name)+'$').strip().splitlines()
+            for win in reversed(candidates):
+                self.win=win
+                try:g=self.geometry()
+                except (sp.CalledProcessError,TypeError,ValueError):continue
+                if g.w<1200 or g.h<self.min_height-75:continue
+                if previous[0]!=win:
+                    previous[:]=[win,time.monotonic()]
+                    return None
+                if time.monotonic()-previous[1]>2.5:return win
+            return None
+        # A first launch can fail while initializing the new JACK settings on a headless runner;
+        # retry once using the settings written on the first attempt, preserving the startup log.
+        try:
+            self.win=wait_for(stable_window,f'stable {self.app_name} client window',35)
+        except RuntimeError as err:
+            if self.app.poll() is None:raise
+            print(f'First startup failed: {err}; attempting a second launch.',flush=True)
+            print((self.diagnostic/(self.slug+'.log')).read_text(errors='replace'),flush=True)
+            sleep(1.0);previous[:]=[None,0.0]
+            cmd=[str(self.binary)]
+            if shutil.which('gdb'):
+                cmd=['gdb','--batch','-ex','set pagination off','-ex','run','-ex','thread apply all bt','--args',str(self.binary)]
+            self.app=self.proc(self.slug+'-retry',*cmd)
+            self.win=wait_for(stable_window,f'stable {self.app_name} client window on retry',40)
+        self.x('windowactivate',self.win);sleep(.5)
+        # Keep the release's default geometry; resizing as JUCE creates its native peer
+        # can invalidate the client XID. Capture the precise actual window bounds.
+        self.win=wait_for(stable_window,f'stable {self.app_name} window after activation',12)
+        self.geo=self.geometry();self.controls=self.geo.controls()
+        if self.geo.h<self.min_height or self.geo.w<self.min_width or self.geo.x<0 or self.geo.y<0:raise RuntimeError(f'Window unexpectedly small: {self.geo.w}x{self.geo.h}')
+        self.snapshot('00-window');print('Geometry',vars(self.geo),'Controls',self.controls,flush=True)
+        self.prepare_app()
+        # Check that the actual JUCE client has registered two output ports.
+        def get_outputs():
+            ports=self.port_lists();p=[n for n,props in ports.items() if self.slug in n.split(':')[0].lower() and 'output' in props and 'capture' not in n.lower()]
+            return sorted(p)[:2] if len(p)>=2 else None
+        self.outputs=wait_for(get_outputs,f'two actual {self.app_name} JACK output ports',20)
+        print(f'{self.app_name} audio output ports:',self.outputs,flush=True)
+        self.move((self.geo.x+40,self.geo.y+35))
+    def start_capture(self):
+        g=self.geo;w=g.w//2*2;h=g.h//2*2
+        self.raw=self.folder/'capture.mkv';self.t0=time.monotonic()
+        self.cap=self.proc('ffmpeg-capture','ffmpeg','-hide_banner','-y','-loglevel','warning','-thread_queue_size','512','-f','x11grab','-draw_mouse','1','-framerate','30','-video_size',f'{w}x{h}','-i',f'{os.environ["DISPLAY"]}+{g.x},{g.y}','-thread_queue_size','1024','-f','jack','-channels','2','-i','ixiDemoCapture','-c:v','libx264','-preset','ultrafast','-crf','17','-pix_fmt','yuv420p','-c:a','pcm_s16le',self.raw)
+        def inputs():
+            ps=[n for n,props in self.port_lists().items() if n.startswith('ixiDemoCapture:') and 'input' in props];return sorted(ps)[:2] if len(ps)>=2 else None
+        ins=wait_for(inputs,'FFmpeg JACK capture ports',10)
+        for src,dst in zip(self.outputs,ins):run('jack_connect',src,dst)
+        sleep(1);self.cues=[[0,0,INTRO]];self.scene_name='01-intro';self.hold(5);self.end_scene()
+    def close_capture(self):
+        if self.cap and self.cap.poll() is None:
+            self.cap.send_signal(signal.SIGINT)
+            try:self.cap.wait(15)
+            except sp.TimeoutExpired:self.cap.kill();self.cap.wait()
+        self.cap=None
+    def finish(self):
+        self.close_capture();write_captions(self.cues,self.folder,self.prefix,self.translations)
+        final=self.folder/(self.prefix+'-hybrid.mp4')
+        encode_hybrid(self.raw,final,self.cues)
+        meta=json.loads(output('ffprobe','-v','error','-show_streams','-show_format','-of','json',final));(self.diagnostic/'ffprobe.json').write_text(json.dumps(meta,indent=2))
+        vid=next(s for s in meta['streams'] if s['codec_type']=='video');audio=next(s for s in meta['streams'] if s['codec_type']=='audio');assert (vid['width'],vid['height'])==(1920,1080) and audio['channels']==2
+        loud=sp.run(['ffmpeg','-hide_banner','-i',str(final),'-vn','-af','volumedetect','-f','null','-'],capture_output=True,text=True,check=True).stderr
+        (self.diagnostic/'volume.txt').write_text(loud);m=re.search(r'mean_volume:\s*(-?[\d.]+) dB',loud);p=re.search(r'max_volume:\s*(-?[\d.]+) dB',loud)
+        if not m or not p or float(m[1])< -57 or float(p[1])>-0.1:raise RuntimeError('Audio silence or possible clipping: inspect diagnostics before delivery.')
+        if float(meta['format']['duration'])<60:raise RuntimeError('Capture too short.')
+        (self.folder/'YouTube.txt').write_text(self.title+'\n\n'+self.description+'\nSuggested visibility: Unlisted\n')
+        run('ffmpeg','-hide_banner','-loglevel','error','-y','-ss','00:00:35','-i',final,'-frames:v','1',self.folder/'thumbnail-preview.jpg')
+        self.raw.unlink(missing_ok=True);print('Hybrid recording and four selectable SRTs generated; visually review before publishing.',flush=True)
+    def cleanup(self):
+        self.close_capture()
+        for p in reversed(self.procs):
+            if p.poll() is None:
+                try:os.killpg(p.pid,signal.SIGTERM);p.wait(4)
+                except (ProcessLookupError,sp.TimeoutExpired):
+                    if p.poll() is None:os.killpg(p.pid,signal.SIGKILL)
+        shutil.rmtree(self.work,ignore_errors=True)
+    def run(self):
+        try:self.setup();self.start_capture();self.perform();self.finish()
+        except BaseException:
+            try:self.snapshot('99-failure')
+            except Exception:pass
+            for name in (self.slug,self.slug+'-retry','jack','openbox','ffmpeg-capture'):
+                path=self.diagnostic/(name+'.log')
+                if path.exists():print(f'--- {name}.log ---\n{path.read_text(errors="replace")[-4000:]}',flush=True)
+            if hasattr(self,'app'):print(f'{self.app_name} process return code:',self.app.poll(),flush=True)
+            # Retain the real recording even if a late scene assertion fails.
+            # It is a diagnostic only, never the approved final video.
+            self.close_capture()
+            if hasattr(self,'raw') and self.raw.is_file():
+                shutil.move(self.raw,self.diagnostic/'partial-capture.mkv')
+                if self.cues:
+                    self.cues[-1][1]=self.elapsed()
+                    write_captions(self.cues,self.diagnostic,self.prefix,self.translations)
+            raise
+        finally:self.cleanup()
+
+
