@@ -1,0 +1,66 @@
+# ixi demo recorder — handoff (2026-12-22)
+
+## Goal and constraints
+
+Make authentic native standalone application demos on the user's Ubuntu Studio
+computer, recording the real GUI and real stereo sound. Keep the application
+source repositories unchanged. This common repository stores recorder code,
+documentation, storyboards and translations only. Generated captures, samples,
+diagnostic files, local executable paths and videos stay local; do not publish
+anything to YouTube. The user uploads reviewed results to @ixiaudio.
+
+The deliverable for each demo is a 1920x1080 hybrid MP4 with permanent English
+subtitles below the app and room below that for optional YouTube captions.
+Provide matching UTF-8 SRT tracks in English, Spanish, Icelandic, and Basque,
+a title/description, and a real thumbnail preview. Start with an explanation
+of ixi audio; close with Standalone, VST3, LV2 and AU (macOS), and the ixi URL.
+Keep the audio playing through the outro with the short final fade.
+
+## Current state
+
+- Lauki v0.3.2: original recorder was run successfully by the user. Recheck
+  the migrated common recorder eventually.
+- Slicer v0.4.1: first local capture (binary from code-review-fixes) ran to
+  the save-session scene at ~1:45 and failed its assertion. Saved JSON showed
+  layerCount=1, not the intended 6. The three control nodes moved, reverse
+  was enabled, region changed, and rec-001.wav was added and active. The
+  user reported silence towards the end. The file partial-capture.mkv is
+  the intermediate capture from the failed run, not the subtitled final MP4.
+  The JUCE popup does not support Home as a reliable first-item command.
+  The recorder now tries mouse selection based on the actual X11 popup bounds,
+  with closed-combo keyboard navigation as fallback. It records screenshots
+  of the menus and checks the resampled WAV's peak, so a silent resample
+  fails explicitly. This correction still needs a native local run.
+- SpinDrum v0.2.0: new profile, offline tested, not yet native tested.
+  The user specifically wants non-square, strange polyrhythms: 3 hits over 4
+  beats, 5 over 3 changing to 5 over 6, 7 over 5, phase shifts, pitch and stereo
+  movement, reversed regions, resampling, then 4 over 7. Use original generated
+  percussive sounds. The new combo selector is used for turn and sampling source.
+- Common engine: Xvfb then isolated D-Bus (order important for chooser),
+  named dummy JACK server, native JUCE GUI via xdotool, FFmpeg video and stereo
+  JACK audio. Audio stack is not reconfigured. All three profiles pass offline
+  tests; synthetic encoding verified fixed English caption pixels. A finished
+  video has a successful caption check and non-silent outro check.
+  Native capture is the remaining verification, not implied by offline tests.
+- Failed runs retain diagnostics/partial-capture.mkv, SRTs, scene screenshots,
+  logs and now error.txt. Do not deliver a failed capture as a final demo.
+
+## Next steps
+
+1. On user's computer, inside this repo, run `git pull --ff-only` and
+   `./record-demo.sh --self-test`.
+2. Run `./record-demo.sh slicer /path/to/Standalone/Slicer`. The user can set
+   config.local.json for shorter commands. If it fails, get error.txt and
+   relevant diagnostics: saved-session.json, menu-layers.png,
+   menu-layers-selected.png, menu-source.png, menu-source-selected.png,
+   resample-volume.txt, 99-failure.png, ffmpeg-capture.log. Do not remove
+   checks just to claim success; inspect the actual state. The mouse popup
+   selector is source-informed but needs native verification. If the sampling
+   source was wrong, correct it; do not replace actual audio with fake music.
+3. Review the final Slicer hybrid MP4's picture, audio and captions. If all
+   good, do the first SpinDrum local run:
+   `./record-demo.sh spindrum /path/to/Standalone/SpinDrum`. Verify real spins
+   have the different turn lengths and the resampled sound, and audio is
+   present. Adjust scene controls against the actual native version as needed.
+4. Continue by adding independent native profiles to apps/ with the shared
+   engine; keep source-tag-specific geometry and verify native interaction.
