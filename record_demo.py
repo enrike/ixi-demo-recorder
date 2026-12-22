@@ -9,7 +9,7 @@ from engine.captions import INTRO, LANGUAGES, write_captions, read_srt, write_fi
 from engine.audio import normalize_existing
 
 ROOT=Path(__file__).resolve().parent
-PROFILES={'lauki':('apps.lauki','LaukiRecorder'), 'slicer':('apps.slicer','SlicerRecorder'), 'spindrum':('apps.spindrum','SpinDrumRecorder')}
+PROFILES={'lauki':('apps.lauki','LaukiRecorder'), 'slicer':('apps.slicer','SlicerRecorder'), 'spindrum':('apps.spindrum','SpinDrumRecorder'), 'stocksynth':('apps.stocksynth','StockSynthRecorder'), 'grainbox':('apps.grainbox','GrainBoxRecorder')}
 
 
 def profile(name):
@@ -69,7 +69,7 @@ def main():
         print('No native GUI or audio capture was included in these offline tests.');return
     if a.hybrid_from:hybrid_from_clean(a.hybrid_from);return
     if a.normalize_video:normalize_existing(a.normalize_video);return
-    if not a.app:p.error('Choose an application: lauki, slicer or spindrum')
+    if not a.app:p.error('Choose an application: '+', '.join(PROFILES))
     mod,cls=profile(a.app);bin=binary_for(a.app,a.binary)
     if not bin.is_file() or not os.access(bin,os.X_OK):
         p.error(f'Executable not found: {bin}. Supply the path to {cls.app_name} {cls.version} standalone or configure config.local.json.')
