@@ -52,7 +52,7 @@ The launcher starts Xvfb first and then an isolated D-Bus session so the file ch
 
 ## Output
 
-- `<App>-demo-hybrid.mp4`: 1080p video, actual stereo output, fixed English explanation band. Space below the band is left for optional YouTube captions.
+- `<App>-demo-hybrid.mp4`: 1080p video, actual stereo output, fixed English explanation band and normalized stereo audio. Space below the band is left for optional YouTube captions.
 - `<App>-demo-en.srt`, `-es.srt`, `-is.srt`, `-eu.srt`: selectable subtitles in English, Spanish, Icelandic and Basque with shared timestamps.
 - `YouTube.txt`: title and description.
 - `thumbnail-preview.jpg`: real frame from the video.
@@ -68,6 +68,33 @@ To convert an earlier clean video from the initial Lauki recorder without record
 
 Keep the original SRT files next to it. Audio is copied unchanged, the original video is retained, and the hybrid output is saved alongside it.
 
+## Audio loudness
+
+Fresh videos are automatically measured in a first FFmpeg pass (after the
+1.5-second final fade), then encoded in a second pass with a constant gain
+applied equally to both channels. The target is **-16 LUFS integrated**, with
+a verified maximum of **-1 dBTP** in the encoded audio. No limiter,
+compression or channel balancing is applied. The gain is constrained by
+-2 dBTP pre-encode headroom and +24 dB maximum boost; high-crest-factor or
+very quiet recordings may therefore finish below the target. Native audio
+and the outro are checked for silence and possible clipping before gain
+is applied. The final AAC is measured again, and a true-peak failure prevents
+delivery. See `diagnostics/loudness.json` for the before/after LUFS, dBTP,
+loudness range and gain.
+
+If you already recorded a finished MP4, you do not need to record again:
+
+```sh
+./record-demo.sh --normalize-video /path/to/SpinDrum-demo-hybrid.mp4
+```
+
+This saves a separate `SpinDrum-demo-hybrid-normalized.mp4` beside the
+original, plus its loudness report. It copies the video stream unchanged
+(including the fixed English captions), retains the existing audio fade
+and SRTs, and only re-encodes the stereo audio. The original MP4 is never
+overwritten. The separate `--hybrid-from` conversion continues to
+copy audio unchanged by design; normalize that result afterward if needed.
+
 ## Structure
 
 ```
@@ -76,6 +103,7 @@ record_demo.py           Command line and profile registry
 engine/util.py           Commands, timeouts, generated test samples
 engine/recorder.py       Shared virtual desktop, JACK, GUI input, capture, checks
 engine/captions.py       UTF-8 SRT, fixed English, hybrid video encoding
+engine/audio.py          Two-pass loudness measurement, fixed gain and verification
 apps/lauki.py            Original Lauki scenes, controls, translations
 apps/slicer.py           Slicer scenes, controls, translations
 apps/spindrum.py         SpinDrum polyrhythmic scenes, controls, translations
