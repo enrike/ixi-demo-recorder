@@ -10,6 +10,15 @@ Local, repeatable recordings of ixi audio's native Linux standalone applications
 | `slicer` | [Slicer v0.4.1](https://github.com/enrike/Slicer/releases/tag/v0.4.1) | Offline-tested; first local run incomplete, pending native validation |
 | `spindrum` | [SpinDrum v0.2.0](https://github.com/enrike/SpinDrum/releases/tag/v0.2.0) | Polyrhythmic source-calibrated storyboard; offline-tested, native capture not yet verified |
 
+### Upcoming applications — storyboards
+
+The following editorial storyboards (including English fixed captions,
+Spanish/Icelandic/Basque translations and YouTube metadata) are ready for
+native profile implementation. They are **not yet available as CLI profiles**:
+
+- [StockSynth](storyboards/stocksynth.md) — spatial microphone, heterogeneous looping and autonomous sound field (~2:33).
+- [GrainBox](storyboards/grainbox.md) — two granular spaces, modulation, reverb and recursive resampling (~2:56).
+
 The release versions matter: UI coordinates and session schemas are specific to those binaries. This is a recording tool, not a simulator or reimplementation of either application.
 
 ## Install on Ubuntu Studio / Ubuntu
