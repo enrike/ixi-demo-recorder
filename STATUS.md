@@ -61,6 +61,15 @@ Keep the audio playing through the outro with the short final fade.
   captions and stereo confirmed; the existing-video path preserved its
   video bitstream. Native audio still requires the user's rehearsal.
 
+- StockSynth and GrainBox: editorial storyboards with four-language
+  caption text, planned musical actions and source textures, YouTube
+  metadata and thumbnail guidance are now in
+  [storyboards/stocksynth.md](storyboards/stocksynth.md) and
+  [storyboards/grainbox.md](storyboards/grainbox.md). These are not
+  automated profiles yet: pin their release versions, inspect native
+  session schemas and geometry, implement the actions using the shared
+  engine, test off-line and rehearse the real GUI/audio capture locally.
+
 ## Next steps
 
 1. On user's computer, inside this repo, run `git pull --ff-only` and
