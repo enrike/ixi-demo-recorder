@@ -1,6 +1,6 @@
 """Shared X11/JACK capture engine, independent of application scenes."""
 from __future__ import annotations
-import json, os, re, shutil, signal, subprocess as sp, tempfile, time
+import json, os, re, shutil, signal, subprocess as sp, tempfile, time, traceback
 from pathlib import Path
 from .util import run, output, sleep, wait_for
 from .captions import INTRO, write_captions, encode_hybrid
@@ -146,7 +146,14 @@ class Recorder:
         loud=sp.run(['ffmpeg','-hide_banner','-i',str(final),'-vn','-af','volumedetect','-f','null','-'],capture_output=True,text=True,check=True).stderr
         (self.diagnostic/'volume.txt').write_text(loud);m=re.search(r'mean_volume:\s*(-?[\d.]+) dB',loud);p=re.search(r'max_volume:\s*(-?[\d.]+) dB',loud)
         if not m or not p or float(m[1])< -57 or float(p[1])>-0.1:raise RuntimeError('Audio silence or possible clipping: inspect diagnostics before delivery.')
-        if float(meta['format']['duration'])<60:raise RuntimeError('Capture too short.')
+        duration=float(meta['format']['duration'])
+        if duration<60:raise RuntimeError('Capture too short.')
+        # Detect a silent outro independently of the overall recording level.
+        tail=sp.run(['ffmpeg','-hide_banner','-ss',str(max(0,duration-8)),'-i',str(final),
+                     '-t','6','-vn','-af','volumedetect','-f','null','-'],capture_output=True,text=True,check=True).stderr
+        (self.diagnostic/'outro-volume.txt').write_text(tail)
+        tail_mean=re.search(r'mean_volume:\s*(-?[\d.]+) dB',tail)
+        if not tail_mean or float(tail_mean[1])< -57:raise RuntimeError('Audio is silent during the outro: inspect diagnostics before delivery.')
         (self.folder/'YouTube.txt').write_text(self.title+'\n\n'+self.description+'\nSuggested visibility: Unlisted\n')
         run('ffmpeg','-hide_banner','-loglevel','error','-y','-ss','00:00:35','-i',final,'-frames:v','1',self.folder/'thumbnail-preview.jpg')
         self.raw.unlink(missing_ok=True);print('Hybrid recording and four selectable SRTs generated; visually review before publishing.',flush=True)
@@ -161,6 +168,7 @@ class Recorder:
     def run(self):
         try:self.setup();self.start_capture();self.perform();self.finish()
         except BaseException:
+            (self.diagnostic/'error.txt').write_text(traceback.format_exc())
             try:self.snapshot('99-failure')
             except Exception:pass
             for name in (self.slug,self.slug+'-retry','jack','openbox','ffmpeg-capture'):
@@ -177,5 +185,6 @@ class Recorder:
                     write_captions(self.cues,self.diagnostic,self.prefix,self.translations)
             raise
         finally:self.cleanup()
+
 
 
