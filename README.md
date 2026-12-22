@@ -1,0 +1,88 @@
+# ixi demo recorder
+
+Local, repeatable recordings of ixi audio's native Linux standalone applications. The repository contains only code, storyboards, translations and instructions. It does not contain videos or audio recordings and never uploads to YouTube.
+
+## Applications
+
+| Profile | Native release | Status |
+| --- | --- | --- |
+| `lauki` | [Lauki v0.3.2](https://github.com/enrike/Lauki/releases/tag/v0.3.2) | Migrated from the successful original recorder; centralized version offline-tested, full capture still to be checked |
+| `slicer` | [Slicer v0.4.1](https://github.com/enrike/Slicer/releases/tag/v0.4.1) | New source-calibrated storyboard; offline-tested, native capture not yet verified |
+
+The release versions matter: UI coordinates and session schemas are specific to those binaries. This is a recording tool, not a simulator or reimplementation of either application.
+
+## Install on Ubuntu Studio / Ubuntu
+
+```sh
+git clone https://github.com/enrike/ixi-demo-recorder.git
+cd ixi-demo-recorder
+```
+
+Check any missing packages first. **Do not proceed if APT proposes removing any part of your existing audio stack.**
+
+```sh
+apt -s install xvfb xauth xdotool x11-utils x11-xserver-utils openbox zenity dbus-x11 \
+  jackd2 libjack-jackd2-0 ffmpeg imagemagick fonts-dejavu-core
+```
+
+If safe, install missing packages using `sudo apt install`. The scripts must never be run as root. The existing PipeWire/JACK configuration is not changed. The capture uses its own named JACK2 dummy server; a system-wide PipeWire-JACK replacement may need local troubleshooting rather than changing the audio stack.
+
+## Record
+
+Point the recorder at the standalone binary from the appropriate release:
+
+```sh
+./record-demo.sh lauki /path/to/Standalone/Lauki
+./record-demo.sh slicer /path/to/Standalone/Slicer
+```
+
+Or create an ignored local `config.local.json` with paths to your standalone binaries, using `config.example.json` as a template. Then just run:
+
+```sh
+./record-demo.sh lauki
+./record-demo.sh slicer
+```
+
+Results go to `outputs/<application>/<timestamp>/` on your computer. Each new run has a separate folder. For a different destination, add `--output /path/to/new-directory`.
+
+The launcher starts Xvfb first and then an isolated D-Bus session so the file chooser appears **inside the virtual desktop**. The app runs with a disposable HOME and a private named JACK server. Do not interact with its file dialogs manually; the script generates original sounds and handles the interaction.
+
+## Output
+
+- `<App>-demo-hybrid.mp4`: 1080p video, actual stereo output, fixed English explanation band. Space below the band is left for optional YouTube captions.
+- `<App>-demo-en.srt`, `-es.srt`, `-is.srt`, `-eu.srt`: selectable subtitles in English, Spanish, Icelandic and Basque with shared timestamps.
+- `YouTube.txt`: title and description.
+- `thumbnail-preview.jpg`: real frame from the video.
+- `diagnostics/`: scene screenshots, media checks, logs and native session proof. If a late scene fails, existing real footage is retained as a partial diagnostic.
+
+Upload only the hybrid MP4, the selected language tracks and optional thumbnail to your own YouTube channel, initially Unlisted. Review the video, stereo sound and translations before publishing. The exact positioning of player subtitles depends on the viewer's selected font size and position.
+
+To convert an earlier clean video from the initial Lauki recorder without recording again:
+
+```sh
+./record-demo.sh --hybrid-from /path/to/Lauki-demo.mp4
+```
+
+Keep the original SRT files next to it. Audio is copied unchanged, the original video is retained, and the hybrid output is saved alongside it.
+
+## Structure
+
+```
+record-demo.sh           Linux launcher
+record_demo.py           Command line and profile registry
+engine/util.py           Commands, timeouts, generated test samples
+engine/recorder.py       Shared virtual desktop, JACK, GUI input, capture, checks
+engine/captions.py       UTF-8 SRT, fixed English, hybrid video encoding
+apps/lauki.py            Original Lauki scenes, controls, translations
+apps/slicer.py           Slicer scenes, controls, translations
+config.example.json      Template for local executable paths
+```
+
+Add new applications as independent profiles using the shared Recorder class and register them in record_demo.py. Each provides descriptive translations, geometry, sample/session setup and a storyboard. Keep all app-specific positions in the profile. A new app or updated UI requires a local native rehearsal and validation, even if the offline tests pass.
+
+```sh
+./record-demo.sh --self-test
+./record-demo.sh slicer --self-test
+```
+
+The tests cover deterministic sample generation, native session schemas, control bounds, translated scene coverage, synchronized SRT files and English caption generation. They do not prove that the native GUI interaction or audio capture works. No recording is made by the tests.
