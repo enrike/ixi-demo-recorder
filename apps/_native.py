@@ -82,6 +82,31 @@ def check_samples(paths):
         with wave.open(str(path)) as w:
             assert w.getnchannels()==1 and w.getframerate()==SAMPLE_RATE and w.getnframes()>SAMPLE_RATE
 
+def session_candidates(root):
+    """Fingerprint JSON files so an imported layout or stale state cannot pass."""
+    candidates={}
+    for path in root.rglob('*.json'):
+        try:
+            st=path.stat()
+            candidates[path]=(st.st_mtime_ns,st.st_size)
+        except OSError:
+            continue
+    return candidates
+
+def new_native_session(root,before,app_name):
+    """JUCE's save chooser can retain its suggested filename instead of ours."""
+    files=session_candidates(root)
+    for path in sorted(files,key=lambda p:files[p][0],reverse=True):
+        if files[path]==before.get(path):continue
+        try:state=json.loads(path.read_text(encoding='utf-8'))
+        except (OSError,ValueError,UnicodeError):continue
+        key='boxes' if app_name=='StockSynth' else 'spaces'
+        if (isinstance(state,dict) and state.get('app')==app_name
+            and state.get('savedAt') and isinstance(state.get(key),list)
+            and isinstance(state.get('samples'),list)):
+            return path,state
+    return None
+
 class NativeRecorder(Recorder):
     """Shared proof helpers for the two newly added native profiles."""
     def prepare_app(self):
@@ -100,12 +125,39 @@ class NativeRecorder(Recorder):
         return path
 
     def save_native(self):
-        path=self.home/'Documents'/'Demo-performance.json'
-        self.ctrl('save');self.choose(path)
-        wait_for(path.is_file,'native session export',10)
-        state=json.loads(path.read_text())
+        # The native save dialog opens with a timestamped JSON name in the
+        # directory of the imported session. Accept that default first:
+        # ctrl+l is reliable for opening files, not all GTK save choosers.
+        before=session_candidates(self.work)
+        self.ctrl('save')
+        wait_for(lambda:output('xdotool','getactivewindow').strip()!=self.win,'native save dialog')
+        self.snapshot('session-save-dialog-default')
+        self.key('Return')
+        try:
+            wait_for(lambda:output('xdotool','getactivewindow').strip()==self.win,'native save dialog close',10)
+            found=wait_for(lambda:new_native_session(self.work,before,self.app_name),'native session export (default name)',8)
+        except RuntimeError:
+            # Retry with explicit pathname; do not bypass the proof checks.
+            self.snapshot('session-save-default-failure')
+            if output('xdotool','getactivewindow').strip()!=self.win:
+                self.key('Escape')
+                wait_for(lambda:output('xdotool','getactivewindow').strip()==self.win,'cancel save dialog',10)
+            found=new_native_session(self.work,before,self.app_name)
+            if not found:
+                path=self.home/'Documents'/'Demo-performance.json'
+                self.ctrl('save')
+                wait_for(lambda:output('xdotool','getactivewindow').strip()!=self.win,'native save retry dialog')
+                self.snapshot('session-save-dialog-retry')
+                try:
+                    self.choose(path)
+                    found=wait_for(lambda:new_native_session(self.work,before,self.app_name),'native session export (explicit name)',12)
+                except RuntimeError:
+                    files=session_candidates(self.work)
+                    (self.diagnostic/'session-export-files.txt').write_text('\n'.join(str(p.relative_to(self.work)) for p in files),encoding='utf-8')
+                    raise
+        path,state=found
         shutil.copy2(path,self.diagnostic/'saved-session.json')
-        if state.get('app')!=self.app_name:raise RuntimeError('Unexpected saved native session type.')
+        print('Native session exported:',path.name,flush=True)
         return state
 
     def record_wav(self,seconds=4):
