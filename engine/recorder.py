@@ -241,7 +241,8 @@ class Recorder:
         tail_mean=re.search(r'mean_volume:\s*(-?[\d.]+) dB',tail)
         if not tail_mean or float(tail_mean[1])< -57:raise RuntimeError('Audio is silent during the outro: inspect diagnostics before delivery.')
         (self.folder/'YouTube.txt').write_text(self.title+'\n\n'+self.description+'\nSuggested visibility: Unlisted\n')
-        run('ffmpeg','-hide_banner','-loglevel','error','-y','-ss','00:00:35','-i',candidate,'-frames:v','1',self.folder/'thumbnail-preview.jpg')
+        thumbnail_time=next(((a+b)/2 for a,b,text in self.cues if text==getattr(self,'thumbnail_caption',None)),35)
+        run('ffmpeg','-hide_banner','-loglevel','error','-y','-ss',str(min(thumbnail_time,duration-1)),'-i',candidate,'-frames:v','1',self.folder/'thumbnail-preview.jpg')
         candidate.replace(final)
         self.raw.unlink(missing_ok=True);print('Hybrid recording and four selectable SRTs generated; visually review before publishing.',flush=True)
     def cleanup(self):
