@@ -7,7 +7,8 @@ Local, repeatable recordings of ixi audio's native Linux standalone applications
 | Profile | Native release | Status |
 | --- | --- | --- |
 | `lauki` | [Lauki v0.3.2](https://github.com/enrike/Lauki/releases/tag/v0.3.2) | Migrated from the successful original recorder; centralized version offline-tested, full capture still to be checked |
-| `slicer` | [Slicer v0.4.1](https://github.com/enrike/Slicer/releases/tag/v0.4.1) | New source-calibrated storyboard; offline-tested, native capture not yet verified |
+| `slicer` | [Slicer v0.4.1](https://github.com/enrike/Slicer/releases/tag/v0.4.1) | Offline-tested; first local run incomplete, pending native validation |
+| `spindrum` | [SpinDrum v0.2.0](https://github.com/enrike/SpinDrum/releases/tag/v0.2.0) | Polyrhythmic source-calibrated storyboard; offline-tested, native capture not yet verified |
 
 The release versions matter: UI coordinates and session schemas are specific to those binaries. This is a recording tool, not a simulator or reimplementation of either application.
 
@@ -34,6 +35,7 @@ Point the recorder at the standalone binary from the appropriate release:
 ```sh
 ./record-demo.sh lauki /path/to/Standalone/Lauki
 ./record-demo.sh slicer /path/to/Standalone/Slicer
+./record-demo.sh spindrum /path/to/Standalone/SpinDrum
 ```
 
 Or create an ignored local `config.local.json` with paths to your standalone binaries, using `config.example.json` as a template. Then just run:
@@ -41,6 +43,7 @@ Or create an ignored local `config.local.json` with paths to your standalone bin
 ```sh
 ./record-demo.sh lauki
 ./record-demo.sh slicer
+./record-demo.sh spindrum
 ```
 
 Results go to `outputs/<application>/<timestamp>/` on your computer. Each new run has a separate folder. For a different destination, add `--output /path/to/new-directory`.
@@ -53,9 +56,9 @@ The launcher starts Xvfb first and then an isolated D-Bus session so the file ch
 - `<App>-demo-en.srt`, `-es.srt`, `-is.srt`, `-eu.srt`: selectable subtitles in English, Spanish, Icelandic and Basque with shared timestamps.
 - `YouTube.txt`: title and description.
 - `thumbnail-preview.jpg`: real frame from the video.
-- `diagnostics/`: scene screenshots, media checks, logs and native session proof. If a late scene fails, existing real footage is retained as a partial diagnostic.
+- `diagnostics/`: scene screenshots, media checks, logs and native session proof. If a late scene fails, existing real footage is retained as `diagnostics/partial-capture.mkv` and the traceback as `diagnostics/error.txt`. A partial capture is not the final MP4 and has no fixed captions. Do not upload it.
 
-Upload only the hybrid MP4, the selected language tracks and optional thumbnail to your own YouTube channel, initially Unlisted. Review the video, stereo sound and translations before publishing. The exact positioning of player subtitles depends on the viewer's selected font size and position.
+Upload only the hybrid MP4, the selected language tracks and optional thumbnail to your own YouTube channel, initially Unlisted. Rendered English captions and non-silent outro audio are checked automatically; review the video, stereo sound and translations before publishing. The exact positioning of player subtitles depends on the viewer's selected font size and position.
 
 To convert an earlier clean video from the initial Lauki recorder without recording again:
 
@@ -75,6 +78,7 @@ engine/recorder.py       Shared virtual desktop, JACK, GUI input, capture, check
 engine/captions.py       UTF-8 SRT, fixed English, hybrid video encoding
 apps/lauki.py            Original Lauki scenes, controls, translations
 apps/slicer.py           Slicer scenes, controls, translations
+apps/spindrum.py         SpinDrum polyrhythmic scenes, controls, translations
 config.example.json      Template for local executable paths
 ```
 
@@ -86,3 +90,4 @@ Add new applications as independent profiles using the shared Recorder class and
 ```
 
 The tests cover deterministic sample generation, native session schemas, control bounds, translated scene coverage, synchronized SRT files and English caption generation. They do not prove that the native GUI interaction or audio capture works. No recording is made by the tests.
+
