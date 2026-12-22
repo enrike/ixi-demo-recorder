@@ -182,25 +182,50 @@ class Recorder:
             try:self.cap.wait(15)
             except sp.TimeoutExpired:self.cap.kill();self.cap.wait()
         self.cap=None
+    def audio_by_scene(self, path, duration, name='scene-audio.json'):
+        """Log each recorded cue's audio level to help diagnose silent scenes.
+
+        Levels are diagnostic, not pass/fail thresholds: an intro or an
+        intentional mute can be silent. The existing overall and outro
+        checks remain mandatory.
+        """
+        report=[]
+        for start,end,caption in self.cues:
+            end=min(end,duration)
+            if end<=start:continue
+            info=sp.run(['ffmpeg','-hide_banner','-ss',str(start),'-i',str(path),
+                         '-t',str(end-start),'-vn','-af','volumedetect','-f','null','-'],
+                        capture_output=True,text=True,check=True).stderr
+            mean=re.search(r'mean_volume:\s*(-?[\d.]+) dB',info)
+            peak=re.search(r'max_volume:\s*(-?[\d.]+) dB',info)
+            report.append({'start':round(start,3),'end':round(end,3),'caption':caption,
+                           'mean_dbfs':float(mean[1]) if mean else None,
+                           'peak_dbfs':float(peak[1]) if peak else None})
+        (self.diagnostic/name).write_text(json.dumps(report,indent=2),encoding='utf-8')
+
     def finish(self):
         self.close_capture();write_captions(self.cues,self.folder,self.prefix,self.translations)
         final=self.folder/(self.prefix+'-hybrid.mp4')
-        encode_hybrid(self.raw,final,self.cues)
-        meta=json.loads(output('ffprobe','-v','error','-show_streams','-show_format','-of','json',final));(self.diagnostic/'ffprobe.json').write_text(json.dumps(meta,indent=2))
+        # Keep the encoded candidate out of the delivery folder until ALL checks pass.
+        candidate=self.diagnostic/'unvalidated-hybrid.mp4'
+        encode_hybrid(self.raw,candidate,self.cues)
+        meta=json.loads(output('ffprobe','-v','error','-show_streams','-show_format','-of','json',candidate));(self.diagnostic/'ffprobe.json').write_text(json.dumps(meta,indent=2))
         vid=next(s for s in meta['streams'] if s['codec_type']=='video');audio=next(s for s in meta['streams'] if s['codec_type']=='audio');assert (vid['width'],vid['height'])==(1920,1080) and audio['channels']==2
-        loud=sp.run(['ffmpeg','-hide_banner','-i',str(final),'-vn','-af','volumedetect','-f','null','-'],capture_output=True,text=True,check=True).stderr
+        loud=sp.run(['ffmpeg','-hide_banner','-i',str(candidate),'-vn','-af','volumedetect','-f','null','-'],capture_output=True,text=True,check=True).stderr
         (self.diagnostic/'volume.txt').write_text(loud);m=re.search(r'mean_volume:\s*(-?[\d.]+) dB',loud);p=re.search(r'max_volume:\s*(-?[\d.]+) dB',loud)
-        if not m or not p or float(m[1])< -57 or float(p[1])>-0.1:raise RuntimeError('Audio silence or possible clipping: inspect diagnostics before delivery.')
         duration=float(meta['format']['duration'])
+        self.audio_by_scene(candidate,duration)
+        if not m or not p or float(m[1])< -57 or float(p[1])>-0.1:raise RuntimeError('Audio silence or possible clipping: inspect diagnostics before delivery.')
         if duration<60:raise RuntimeError('Capture too short.')
         # Detect a silent outro independently of the overall recording level.
-        tail=sp.run(['ffmpeg','-hide_banner','-ss',str(max(0,duration-8)),'-i',str(final),
+        tail=sp.run(['ffmpeg','-hide_banner','-ss',str(max(0,duration-8)),'-i',str(candidate),
                      '-t','6','-vn','-af','volumedetect','-f','null','-'],capture_output=True,text=True,check=True).stderr
         (self.diagnostic/'outro-volume.txt').write_text(tail)
         tail_mean=re.search(r'mean_volume:\s*(-?[\d.]+) dB',tail)
         if not tail_mean or float(tail_mean[1])< -57:raise RuntimeError('Audio is silent during the outro: inspect diagnostics before delivery.')
         (self.folder/'YouTube.txt').write_text(self.title+'\n\n'+self.description+'\nSuggested visibility: Unlisted\n')
-        run('ffmpeg','-hide_banner','-loglevel','error','-y','-ss','00:00:35','-i',final,'-frames:v','1',self.folder/'thumbnail-preview.jpg')
+        run('ffmpeg','-hide_banner','-loglevel','error','-y','-ss','00:00:35','-i',candidate,'-frames:v','1',self.folder/'thumbnail-preview.jpg')
+        candidate.replace(final)
         self.raw.unlink(missing_ok=True);print('Hybrid recording and four selectable SRTs generated; visually review before publishing.',flush=True)
     def cleanup(self):
         self.close_capture()
@@ -224,10 +249,17 @@ class Recorder:
             # It is a diagnostic only, never the approved final video.
             self.close_capture()
             if hasattr(self,'raw') and self.raw.is_file():
-                shutil.move(self.raw,self.diagnostic/'partial-capture.mkv')
+                partial=self.diagnostic/'partial-capture.mkv'
+                shutil.move(self.raw,partial)
                 if self.cues:
-                    self.cues[-1][1]=self.elapsed()
-                    write_captions(self.cues,self.diagnostic,self.prefix,self.translations)
+                    try:
+                        duration=float(output('ffprobe','-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',partial).strip())
+                        if self.cues[-1][1]<=self.cues[-1][0]:
+                            self.cues[-1][1]=min(self.elapsed(),duration)
+                        self.audio_by_scene(partial,duration,'scene-audio-partial.json')
+                        write_captions(self.cues,self.diagnostic,self.prefix,self.translations)
+                    except Exception:
+                        (self.diagnostic/'partial-diagnostics-error.txt').write_text(traceback.format_exc())
             raise
         finally:self.cleanup()
 
