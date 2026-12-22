@@ -23,8 +23,8 @@ TRANSLATIONS={
     ],
     "Download at www.ixi-audio.net.": [
         "Descárgalo en www.ixi-audio.net.",
-        "Sæktu Lauki á www.ixi-audio.net.",
-        "Deskargatu Lauki www.ixi-audio.net webgunean."
+        "Sæktu Slicer á www.ixi-audio.net.",
+        "Deskargatu Slicer www.ixi-audio.net webgunean."
     ],
     "Record your performance directly to a stereo WAV file.": [
         "Graba tu interpretación directamente en un archivo WAV estéreo.",
@@ -238,7 +238,7 @@ class SlicerRecorder(Recorder):
         path=wait_for(lambda:next(iter(self.work.rglob('Demo-performance*.wav')),None),'saved performance WAV',10)
         meta=json.loads(output('ffprobe','-v','error','-show_streams','-of','json',path))
         if not any(s.get('channels')==2 for s in meta['streams']):raise RuntimeError('Performance WAV is not stereo.')
-        self.begin('15-formats',FORMATS);self.ctrl('play');self.hold(5);self.end_scene()
+        self.begin('15-formats',FORMATS);self.hold(5);self.end_scene()
         self.begin('16-download',DOWNLOAD);self.hold(4);self.end_scene();self.cues[-1][1]=self.elapsed()
 
 
@@ -250,3 +250,4 @@ def self_test(folder):
     g=Geometry(259,115,1288,814)
     assert g.compact and all(g.x<=x<g.x+g.w and g.y<=y<g.y+g.h for x,y in g.controls().values())
     assert all(g.ax<=x<g.ax+g.aw and g.ay<=y<g.ay+g.ah for x,y in map(g.point,BOXES+NODES))
+
