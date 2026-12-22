@@ -38,7 +38,7 @@ Keep the audio playing through the outro with the short final fade.
   percussive sounds. The new combo selector is used for turn and sampling source.
 - Common engine: Xvfb then isolated D-Bus (order important for chooser),
   named dummy JACK server, native JUCE GUI via xdotool, FFmpeg video and stereo
-  JACK audio. Audio stack is not reconfigured. All three profiles pass offline
+  JACK audio. Audio stack is not reconfigured. All five profiles pass offline
   tests; synthetic encoding verified fixed English caption pixels. A finished
   video has a successful caption check and non-silent outro check.
   Native capture is the remaining verification, not implied by offline tests.
@@ -61,14 +61,18 @@ Keep the audio playing through the outro with the short final fade.
   captions and stereo confirmed; the existing-video path preserved its
   video bitstream. Native audio still requires the user's rehearsal.
 
-- StockSynth and GrainBox: editorial storyboards with four-language
-  caption text, planned musical actions and source textures, YouTube
-  metadata and thumbnail guidance are now in
-  [storyboards/stocksynth.md](storyboards/stocksynth.md) and
-  [storyboards/grainbox.md](storyboards/grainbox.md). These are not
-  automated profiles yet: pin their release versions, inspect native
-  session schemas and geometry, implement the actions using the shared
-  engine, test off-line and rehearse the real GUI/audio capture locally.
+- StockSynth v0.2.1 and GrainBox v0.1.0: implemented independent native
+  profiles, calibrated against those exact source tags. StockSynth imports
+  sixteen sound boxes with four original textures, loads a fifth sample
+  on-screen, explores microphone movement, range, modes, harmonic grid,
+  auto movement and output resampling. GrainBox imports two source sounds
+  and performs granular position/duration/density/rate, random modulation,
+  stereo and reverb, then two-space output resampling. Each verifies native
+  saved session structure, assigned recorded sample, control movement and
+  non-silent stereo Rec WAV. All five profiles pass offline tests, including
+  all four caption tracks. The storyboards now include restored full caption
+  text and the executable profile links. Native GUI and sound capture are
+  **not yet locally verified** for either new profile.
 
 ## Next steps
 
@@ -87,5 +91,10 @@ Keep the audio playing through the outro with the short final fade.
    `./record-demo.sh spindrum /path/to/Standalone/SpinDrum`. Verify real spins
    have the different turn lengths and the resampled sound, and audio is
    present. Adjust scene controls against the actual native version as needed.
-4. Continue by adding independent native profiles to apps/ with the shared
+4. Run `./record-demo.sh stocksynth /path/to/Standalone/StockSynth` and
+   `./record-demo.sh grainbox /path/to/Standalone/GrainBox` with the tagged
+   versions listed above. Inspect diagnostics/ if any native action fails.
+   Check saved-session.json, resample-volume.txt, performance-wav-volume.txt,
+   scene-audio.json, loudness.json and screenshots. Review music and captions.
+5. Continue by adding independent native profiles to apps/ with the shared
    engine; keep source-tag-specific geometry and verify native interaction.
