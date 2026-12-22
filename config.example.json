@@ -1,4 +1,6 @@
 {
   "lauki": "/absolute/path/to/Standalone/Lauki",
-  "slicer": "/absolute/path/to/Standalone/Slicer"
+  "slicer": "/absolute/path/to/Standalone/Slicer",
+  "spindrum": "/absolute/path/to/Standalone/SpinDrum"
 }
+
