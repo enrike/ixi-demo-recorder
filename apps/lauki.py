@@ -164,7 +164,7 @@ class LaukiRecorder(Recorder):
         if saved.get('global',{}).get('pitchGrid')!='scale':raise RuntimeError('Scale grid was not applied.')
         self.begin('12-wav','Record your performance directly to a stereo WAV file.');self.ctrl('rec_wav');self.hold(5);self.ctrl('rec_wav');self.hold(1.5);self.end_scene()
         if not list(self.home.rglob('lauki_*.wav')):raise RuntimeError('No performance WAV found: check Rec WAV screenshot.')
-        self.begin('13-formats',FORMATS);self.key('Escape');self.hold(5);self.end_scene()
+        self.begin('13-formats',FORMATS);self.hold(5);self.end_scene()
         self.begin('14-download',DOWNLOAD);self.hold(4);self.end_scene();self.cues[-1][1]=self.elapsed()
     def right(self):return self.geo.right
 
@@ -176,3 +176,4 @@ def self_test(folder):
     g=Geometry(259,31,1288,984)
     assert all(g.x<=x<g.x+g.w and g.y<=y<g.y+g.h for x,y in g.controls().values())
     assert all(g.ax<=x<g.ax+g.aw and g.ay<=y<g.ay+g.ah for x,y in map(g.pad,PTS.values()))
+
