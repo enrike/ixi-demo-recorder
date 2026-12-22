@@ -49,6 +49,51 @@ class Recorder:
         self.ctrl(ctrl);sleep(.25);self.key('Home')
         for _ in range(index):self.key('Down')
         self.key('Return');sleep(.35)
+    def select_combo(self,name,index,count):
+        # JUCE's popup does not implement Home as "first item". Selecting by
+        # mouse avoids keyboard focus/hover races. These two menus have a
+        # single column of equal-height items and fit the Xvfb screen.
+        def windows():
+            return set(re.findall(r'^\s+(0x[0-9a-f]+)\s',output('xwininfo','-root','-tree'),re.M))
+        before=windows()
+        x,y=self.controls[name];self.ctrl(name);sleep(.4)
+        self.snapshot('menu-'+name)
+        candidates=[]
+        for win in windows()-before:
+            try:
+                info=output('xwininfo','-id',win)
+                if 'IsViewable' not in info:continue
+                def value(label):return int(re.search(rf'{label}:\s*(-?\d+)',info)[1])
+                px,py,w,h=(value(k) for k in ('Absolute upper-left X','Absolute upper-left Y','Width','Height'))
+                if 40<=w<=400 and 14*count<=h<=42*count+12 and px-15<=x<=px+w+15 and py-30<=y<=py+h+30:
+                    candidates.append((w*h,px,py,w,h))
+            except Exception:
+                continue
+        if not candidates:
+            # Close the menu, then nudge the focused JUCE ComboBox. Unlike
+            # PopupMenu, its Up/Down navigation clamps at the endpoints.
+            self.key('Escape');sleep(.3)
+            for _ in range(count):self.key('Up')
+            for _ in range(index):self.key('Down')
+            self.snapshot('menu-'+name+'-selected')
+            print(f'{name}: selected index {index} using closed combo navigation',flush=True)
+            return
+        _,px,py,w,h=min(candidates)
+        row=(h-4)/count
+        self.click((px+w//2,round(py+2+(index+.5)*row)));sleep(.35)
+        self.snapshot('menu-'+name+'-selected')
+        print(f'{name}: clicked item {index+1}/{count} in popup {px},{py} {w}x{h}',flush=True)
+
+    def verify_sample_audio(self,path):
+        import subprocess
+        info=subprocess.run(['ffmpeg','-hide_banner','-i',str(path),'-af','volumedetect','-f','null','-'],
+                            capture_output=True,text=True,check=True).stderr
+        (self.diagnostic/'resample-volume.txt').write_text(info)
+        level=re.search(r'max_volume:\s*(-?[\d.]+) dB',info)
+        if not level or float(level[1])< -55:
+            raise RuntimeError('Resampled WAV is silent: check menu-source-selected.png and resample-volume.txt.')
+        print('Resampled audio peak:',level[1],'dB',flush=True)
+
     def elapsed(self):return time.monotonic()-self.t0
     def begin(self,name,text):
         now=self.elapsed();print(f'{now:6.1f}: {name}',flush=True)
