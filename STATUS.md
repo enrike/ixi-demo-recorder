@@ -43,7 +43,12 @@ Keep the audio playing through the outro with the short final fade.
   video has a successful caption check and non-silent outro check.
   Native capture is the remaining verification, not implied by offline tests.
 - Failed runs retain diagnostics/partial-capture.mkv, SRTs, scene screenshots,
-  logs and now error.txt. Do not deliver a failed capture as a final demo.
+  logs and error.txt. Unvalidated encoded MP4s stay in diagnostics/ until all
+  checks pass. Per-scene audio levels (mean/peak dBFS) are recorded in
+  scene-audio.json or scene-audio-partial.json, useful for identifying the
+  onset of silence. Offline tests and synthetic FFmpeg silence detection and
+  a mocked delivery gate passed; no new native recordings were run.
+  Do not deliver a failed capture as a final demo.
 
 ## Next steps
 
@@ -53,7 +58,7 @@ Keep the audio playing through the outro with the short final fade.
    config.local.json for shorter commands. If it fails, get error.txt and
    relevant diagnostics: saved-session.json, menu-layers.png,
    menu-layers-selected.png, menu-source.png, menu-source-selected.png,
-   resample-volume.txt, 99-failure.png, ffmpeg-capture.log. Do not remove
+   resample-volume.txt, scene-audio-partial.json, 99-failure.png, ffmpeg-capture.log. Do not remove
    checks just to claim success; inspect the actual state. The mouse popup
    selector is source-informed but needs native verification. If the sampling
    source was wrong, correct it; do not replace actual audio with fake music.
