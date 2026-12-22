@@ -7,7 +7,7 @@ from pathlib import Path
 from engine.captions import INTRO, LANGUAGES, write_captions, read_srt, write_fixed_english, hybrid_from_clean
 
 ROOT=Path(__file__).resolve().parent
-PROFILES={'lauki':('apps.lauki','LaukiRecorder'), 'slicer':('apps.slicer','SlicerRecorder')}
+PROFILES={'lauki':('apps.lauki','LaukiRecorder'), 'slicer':('apps.slicer','SlicerRecorder'), 'spindrum':('apps.spindrum','SpinDrumRecorder')}
 
 
 def profile(name):
@@ -65,7 +65,7 @@ def main():
         for name in ([a.app] if a.app else PROFILES):test_one(name)
         print('No native GUI or audio capture was included in these offline tests.');return
     if a.hybrid_from:hybrid_from_clean(a.hybrid_from);return
-    if not a.app:p.error('Choose an application: lauki or slicer')
+    if not a.app:p.error('Choose an application: lauki, slicer or spindrum')
     mod,cls=profile(a.app);bin=binary_for(a.app,a.binary)
     if not bin.is_file() or not os.access(bin,os.X_OK):
         p.error(f'Executable not found: {bin}. Supply the path to {cls.app_name} {cls.version} standalone or configure config.local.json.')
@@ -86,3 +86,4 @@ def main():
 
 
 if __name__=='__main__':main()
+
