@@ -9,15 +9,8 @@ Local, repeatable recordings of ixi audio's native Linux standalone applications
 | `lauki` | [Lauki v0.3.2](https://github.com/enrike/Lauki/releases/tag/v0.3.2) | Migrated from the successful original recorder; centralized version offline-tested, full capture still to be checked |
 | `slicer` | [Slicer v0.4.1](https://github.com/enrike/Slicer/releases/tag/v0.4.1) | Offline-tested; first local run incomplete, pending native validation |
 | `spindrum` | [SpinDrum v0.2.0](https://github.com/enrike/SpinDrum/releases/tag/v0.2.0) | Polyrhythmic source-calibrated storyboard; offline-tested, native capture not yet verified |
-
-### Upcoming applications — storyboards
-
-The following editorial storyboards (including English fixed captions,
-Spanish/Icelandic/Basque translations and YouTube metadata) are ready for
-native profile implementation. They are **not yet available as CLI profiles**:
-
-- [StockSynth](storyboards/stocksynth.md) — spatial microphone, heterogeneous looping and autonomous sound field (~2:33).
-- [GrainBox](storyboards/grainbox.md) — two granular spaces, modulation, reverb and recursive resampling (~2:56).
+| `stocksynth` | [StockSynth v0.2.1](https://github.com/enrike/StockSynth/releases/tag/v0.2.1) | [Spatial storyboard](storyboards/stocksynth.md); implemented, offline-tested; local capture pending |
+| `grainbox` | [GrainBox v0.1.0](https://github.com/enrike/GrainBox/releases/tag/v0.1.0) | [Granular storyboard](storyboards/grainbox.md); implemented, offline-tested; local capture pending |
 
 The release versions matter: UI coordinates and session schemas are specific to those binaries. This is a recording tool, not a simulator or reimplementation of either application.
 
@@ -45,6 +38,8 @@ Point the recorder at the standalone binary from the appropriate release:
 ./record-demo.sh lauki /path/to/Standalone/Lauki
 ./record-demo.sh slicer /path/to/Standalone/Slicer
 ./record-demo.sh spindrum /path/to/Standalone/SpinDrum
+./record-demo.sh stocksynth /path/to/Standalone/StockSynth
+./record-demo.sh grainbox /path/to/Standalone/GrainBox
 ```
 
 Or create an ignored local `config.local.json` with paths to your standalone binaries, using `config.example.json` as a template. Then just run:
@@ -53,6 +48,8 @@ Or create an ignored local `config.local.json` with paths to your standalone bin
 ./record-demo.sh lauki
 ./record-demo.sh slicer
 ./record-demo.sh spindrum
+./record-demo.sh stocksynth
+./record-demo.sh grainbox
 ```
 
 Results go to `outputs/<application>/<timestamp>/` on your computer. Each new run has a separate folder. For a different destination, add `--output /path/to/new-directory`.
@@ -116,6 +113,10 @@ engine/audio.py          Two-pass loudness measurement, fixed gain and verificat
 apps/lauki.py            Original Lauki scenes, controls, translations
 apps/slicer.py           Slicer scenes, controls, translations
 apps/spindrum.py         SpinDrum polyrhythmic scenes, controls, translations
+apps/stocksynth.py       StockSynth spatial microphone performance
+apps/grainbox.py         GrainBox two-space granular performance
+apps/_native.py          Shared native session/audio proof helpers for the new profiles
+storyboards/            Multilingual editorial storyboards
 config.example.json      Template for local executable paths
 ```
 
