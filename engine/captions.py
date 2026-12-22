@@ -1,6 +1,6 @@
 """Common multilingual tracks, fixed English band and hybrid encoding."""
 from pathlib import Path
-import json, re, tempfile
+import json, re, subprocess, tempfile
 from .util import run, output
 
 INTRO = 'ixi audio is an experimental music software and artistic research project.'
@@ -69,6 +69,27 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     (folder/'fixed-en.ass').write_text(header+'\n'.join(events)+'\n',encoding='utf-8')
 
 
+def media_duration(path):
+    return float(output('ffprobe','-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',path).strip())
+
+
+def verify_fixed_captions(path, cues):
+    # Inspect rendered pixels in the band, not just the presence of SRT files.
+    duration=media_duration(path)
+    indexes=sorted(set((0,len(cues)//2,len(cues)-1)))
+    for i in indexes:
+        a,b,_=cues[i]
+        t=(a+min(b,duration))/2
+        if t<a or t>=duration:
+            raise RuntimeError(f'Caption {i+1} falls outside the video.')
+        cmd=['ffmpeg','-v','error','-ss',str(t),'-i',str(path),'-vf',
+             'crop=1920:80:0:858,format=gray','-frames:v','1','-f','rawvideo','-pix_fmt','gray','-']
+        buf=subprocess.run(cmd,check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE).stdout
+        if len(buf)!=1920*80 or sum(v>180 for v in buf)<70:
+            raise RuntimeError(f'Fixed English caption not visible at {t:.2f}s.')
+    print('Fixed English captions verified in rendered frames.',flush=True)
+
+
 def encode_hybrid(src, final, cues, from_clean=False):
     """Render fixed English, leaving a separate lower area for optional captions.
 
@@ -80,9 +101,10 @@ def encode_hybrid(src, final, cues, from_clean=False):
     if src==final:raise ValueError('Refusing to overwrite source footage.')
     with tempfile.TemporaryDirectory(prefix='ixi-caption-') as tmp:
         folder=Path(tmp);write_fixed_english(cues,folder)
-        filt=('crop=1920:970:0:0,' if from_clean else '')+'scale=1920:854:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1920:1080:(ow-iw)/2:0:color=0x1b2026,ass=fixed-en.ass'
-        audio=['-c:a','copy'] if from_clean else ['-c:a','aac','-b:a','256k']
+        filt='setpts=PTS-STARTPTS,'+('crop=1920:970:0:0,' if from_clean else '')+'scale=1920:854:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1920:1080:(ow-iw)/2:0:color=0x1b2026,ass=fixed-en.ass'
+        audio=['-c:a','copy'] if from_clean else ['-af',f'afade=t=out:st={max(0,media_duration(src)-1.5):.3f}:d=1.5','-c:a','aac','-b:a','256k']
         run('ffmpeg','-hide_banner','-y','-loglevel','warning','-i',src,'-vf',filt,'-c:v','libx264','-preset','medium','-crf','19','-pix_fmt','yuv420p',*audio,'-movflags','+faststart',final,cwd=folder)
+    verify_fixed_captions(final,cues)
 
 
 def hybrid_from_clean(source):
@@ -100,5 +122,6 @@ def hybrid_from_clean(source):
     encode_hybrid(source,final,cues,from_clean=True)
     print('Hybrid video:',final,flush=True)
     print('Original video and four SRT files retained.',flush=True)
+
 
 
