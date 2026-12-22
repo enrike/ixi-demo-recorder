@@ -6,6 +6,8 @@ from datetime import datetime
 from pathlib import Path
 from engine.captions import INTRO, LANGUAGES, write_captions, read_srt, write_fixed_english, hybrid_from_clean
 
+from engine.audio import normalize_existing
+
 ROOT=Path(__file__).resolve().parent
 PROFILES={'lauki':('apps.lauki','LaukiRecorder'), 'slicer':('apps.slicer','SlicerRecorder'), 'spindrum':('apps.spindrum','SpinDrumRecorder')}
 
@@ -59,12 +61,14 @@ def main():
     p.add_argument('--output',type=Path)
     p.add_argument('--self-test',action='store_true')
     p.add_argument('--hybrid-from',type=Path,help='Convert an earlier clean demo; original audio and SRTs are preserved')
+    p.add_argument('--normalize-video',type=Path,help='Normalize an existing finished MP4 without re-encoding its video')
     p.add_argument('--internal',action='store_true',help=argparse.SUPPRESS)
     a=p.parse_args()
     if a.self_test:
         for name in ([a.app] if a.app else PROFILES):test_one(name)
         print('No native GUI or audio capture was included in these offline tests.');return
     if a.hybrid_from:hybrid_from_clean(a.hybrid_from);return
+    if a.normalize_video:normalize_existing(a.normalize_video);return
     if not a.app:p.error('Choose an application: lauki, slicer or spindrum')
     mod,cls=profile(a.app);bin=binary_for(a.app,a.binary)
     if not bin.is_file() or not os.access(bin,os.X_OK):
