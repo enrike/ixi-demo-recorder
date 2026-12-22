@@ -56,7 +56,7 @@ The launcher starts Xvfb first and then an isolated D-Bus session so the file ch
 - `<App>-demo-en.srt`, `-es.srt`, `-is.srt`, `-eu.srt`: selectable subtitles in English, Spanish, Icelandic and Basque with shared timestamps.
 - `YouTube.txt`: title and description.
 - `thumbnail-preview.jpg`: real frame from the video.
-- `diagnostics/`: scene screenshots, media checks, logs and native session proof. If a late scene fails, existing real footage is retained as `diagnostics/partial-capture.mkv` and the traceback as `diagnostics/error.txt`. A partial capture is not the final MP4 and has no fixed captions. Do not upload it.
+- `diagnostics/`: scene screenshots, media checks, logs and native session proof. If a late scene fails, existing real footage is retained as `diagnostics/partial-capture.mkv` and the traceback as `diagnostics/error.txt`. A partial capture is not the final MP4 and has no fixed captions. Do not upload it. An encoded video that fails validation stays in `diagnostics/unvalidated-hybrid.mp4` instead of receiving the final delivery name. The `scene-audio.json` (or `scene-audio-partial.json` on failed captures) lists measured mean and peak dBFS per caption/scene for locating audible or silent sections.
 
 Upload only the hybrid MP4, the selected language tracks and optional thumbnail to your own YouTube channel, initially Unlisted. Rendered English captions and non-silent outro audio are checked automatically; review the video, stereo sound and translations before publishing. The exact positioning of player subtitles depends on the viewer's selected font size and position.
 
