@@ -203,11 +203,28 @@ class Recorder:
                            'peak_dbfs':float(peak[1]) if peak else None})
         (self.diagnostic/name).write_text(json.dumps(report,indent=2),encoding='utf-8')
 
+    def check_raw_audio(self):
+        # Do not let gain normalization hide a silent or clipped native capture.
+        duration=float(output('ffprobe','-v','error','-show_entries','format=duration',
+                              '-of','default=noprint_wrappers=1:nokey=1',self.raw).strip())
+        for name,seek,length in [('raw-volume',0,duration),('raw-outro-volume',max(0,duration-8),6)]:
+            info=sp.run(['ffmpeg','-hide_banner','-ss',str(seek),'-i',str(self.raw),'-t',str(length),
+                         '-vn','-af','volumedetect','-f','null','-'],
+                        capture_output=True,text=True,check=True).stderr
+            (self.diagnostic/(name+'.txt')).write_text(info)
+            mean=re.search(r'mean_volume:\s*(-?[\d.]+) dB',info)
+            peak=re.search(r'max_volume:\s*(-?[\d.]+) dB',info)
+            if not mean or not peak or float(mean[1]) < -57:
+                raise RuntimeError(f'Native audio silence: inspect {name}.txt before normalizing.')
+            if float(peak[1]) > -.1:
+                raise RuntimeError(f'Possible clipping in native audio: inspect {name}.txt before normalizing.')
+
     def finish(self):
         self.close_capture();write_captions(self.cues,self.folder,self.prefix,self.translations)
         final=self.folder/(self.prefix+'-hybrid.mp4')
         # Keep the encoded candidate out of the delivery folder until ALL checks pass.
         candidate=self.diagnostic/'unvalidated-hybrid.mp4'
+        self.check_raw_audio()
         encode_hybrid(self.raw,candidate,self.cues)
         meta=json.loads(output('ffprobe','-v','error','-show_streams','-show_format','-of','json',candidate));(self.diagnostic/'ffprobe.json').write_text(json.dumps(meta,indent=2))
         vid=next(s for s in meta['streams'] if s['codec_type']=='video');audio=next(s for s in meta['streams'] if s['codec_type']=='audio');assert (vid['width'],vid['height'])==(1920,1080) and audio['channels']==2
