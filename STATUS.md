@@ -50,6 +50,17 @@ Keep the audio playing through the outro with the short final fade.
   a mocked delivery gate passed; no new native recordings were run.
   Do not deliver a failed capture as a final demo.
 
+- Audio normalization: new captures measure final-faded source audio and
+  apply a single stereo gain in the encode pass, targeting -16 LUFS and
+  maximum -1 dBTP after AAC. Pre-encode peak headroom and maximum +24 dB
+  gain protect the original dynamics; no compressor or limiter. Raw audio
+  checks guard against normalizing a silent/clipped capture. The existing
+  `--normalize-video` mode can correct finished MP4s without re-encoding
+  the video; original files and SRTs remain untouched. Tested on synthetic
+  stereo media (-35.3 to -16.0 LUFS, -13.5 dBTP), with final fade, baked
+  captions and stereo confirmed; the existing-video path preserved its
+  video bitstream. Native audio still requires the user's rehearsal.
+
 ## Next steps
 
 1. On user's computer, inside this repo, run `git pull --ff-only` and
