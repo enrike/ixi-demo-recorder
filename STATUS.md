@@ -71,8 +71,16 @@ Keep the audio playing through the outro with the short final fade.
   saved session structure, assigned recorded sample, control movement and
   non-silent stereo Rec WAV. All five profiles pass offline tests, including
   all four caption tracks. The storyboards now include restored full caption
-  text and the executable profile links. Native GUI and sound capture are
-  **not yet locally verified** for either new profile.
+  text and the executable profile links. StockSynth native recording succeeded on the user's Ubuntu Studio on
+  2026-12-22 after changing session export to accept the native suggested
+  filename. Grid/source menus selected, non-silent resampled peak -21.1 dB,
+  native saved-session assertions and stereo Rec WAV checks passed; fixed
+  English caption pixels verified. Finished hybrid and four SRTs generated.
+  Recorded audio normalized from -33.1 to -17.9 LUFS, true peak -2.0 dBTP,
+  +15.2 dB fixed gain, limited by peak headroom. The user found the earlier
+  partial audio good; review the finished video before publication. D-Bus
+  and portal warnings did not prevent successful export. GrainBox's native
+  recording remains pending.
 
 ## Next steps
 
@@ -91,9 +99,9 @@ Keep the audio playing through the outro with the short final fade.
    `./record-demo.sh spindrum /path/to/Standalone/SpinDrum`. Verify real spins
    have the different turn lengths and the resampled sound, and audio is
    present. Adjust scene controls against the actual native version as needed.
-4. Run `./record-demo.sh stocksynth /path/to/Standalone/StockSynth` and
+4. Review the completed StockSynth video. Run
    `./record-demo.sh grainbox /path/to/Standalone/GrainBox` with the tagged
-   versions listed above. Inspect diagnostics/ if any native action fails.
+   version listed above. Inspect diagnostics/ if any native action fails.
    Check saved-session.json, resample-volume.txt, performance-wav-volume.txt,
    scene-audio.json, loudness.json and screenshots. Review music and captions.
 5. Continue by adding independent native profiles to apps/ with the shared
