@@ -2,6 +2,7 @@
 from pathlib import Path
 import json, re, subprocess, tempfile
 from .util import run, output
+from .audio import normalization_plan, verify_normalization, write_report
 
 INTRO = 'ixi audio is an experimental music software and artistic research project.'
 FORMATS = 'Available as standalone, VST3, LV2 and AU (macOS).'
@@ -95,16 +96,25 @@ def encode_hybrid(src, final, cues, from_clean=False):
 
     The previous clean version had its 970-pixel content at the top; crop that
     known padding when converting it. Retain the original AAC audio unchanged
-    on a conversion. A fresh capture uses actual JACK PCM audio.
+    on a conversion. A fresh capture uses actual JACK PCM audio with a
+    measured constant gain, preserving dynamics and the final fade.
     """
     src=Path(src).resolve();final=Path(final).resolve()
     if src==final:raise ValueError('Refusing to overwrite source footage.')
     with tempfile.TemporaryDirectory(prefix='ixi-caption-') as tmp:
         folder=Path(tmp);write_fixed_english(cues,folder)
         filt='setpts=PTS-STARTPTS,'+('crop=1920:970:0:0,' if from_clean else '')+'scale=1920:854:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1920:1080:(ow-iw)/2:0:color=0x1b2026,ass=fixed-en.ass'
-        audio=['-c:a','copy'] if from_clean else ['-af',f'afade=t=out:st={max(0,media_duration(src)-1.5):.3f}:d=1.5','-c:a','aac','-b:a','256k']
+        if from_clean:
+            audio=['-c:a','copy']
+        else:
+            fade=f'afade=t=out:st={max(0,media_duration(src)-1.5):.3f}:d=1.5'
+            audio_filter,report=normalization_plan(src,fade)
+            report_path=final.parent/'loudness.json'
+            write_report(report_path,report)
+            audio=['-af',audio_filter,'-c:a','aac','-b:a','256k']
         run('ffmpeg','-hide_banner','-y','-loglevel','warning','-i',src,'-vf',filt,'-c:v','libx264','-preset','medium','-crf','19','-pix_fmt','yuv420p',*audio,'-movflags','+faststart',final,cwd=folder)
     verify_fixed_captions(final,cues)
+    if not from_clean:verify_normalization(final,report,report_path)
 
 
 def hybrid_from_clean(source):
