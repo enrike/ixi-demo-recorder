@@ -1,6 +1,7 @@
 {
   "lauki": "/absolute/path/to/Standalone/Lauki",
   "slicer": "/absolute/path/to/Standalone/Slicer",
-  "spindrum": "/absolute/path/to/Standalone/SpinDrum"
+  "spindrum": "/absolute/path/to/Standalone/SpinDrum",
+  "stocksynth": "/absolute/path/to/Standalone/StockSynth",
+  "grainbox": "/absolute/path/to/Standalone/GrainBox"
 }
-
