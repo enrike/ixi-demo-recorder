@@ -228,7 +228,7 @@ class SpinDrumRecorder(Recorder):
         sleep(.45)
 
     def turn(self,beats):
-        self.menu('turn',TURN_CHOICES.index(beats))
+        self.select_combo('turn',TURN_CHOICES.index(beats),len(TURN_CHOICES))
 
     def hold_spin(self,p,seconds):
         self.select(p);self.x('keydown','e')
@@ -271,8 +271,10 @@ class SpinDrumRecorder(Recorder):
         self.begin('10-mute','Mute one spin, then bring it back into the changing rhythm.');self.select(B_MOVED);self.key('z');self.hold(3);self.key('z');self.hold(3);self.end_scene()
         self.begin('11-region','Shorten the sample region and reverse it for a different texture.');self.select(C);self.drag(self.controls['region_end'],(round(self.geo.left+.74*(self.geo.right-self.geo.left)),self.controls['region_end'][1]),2);self.ctrl('reverse_on');self.hold(5);self.end_scene()
         self.begin('12-drift','Let the different cycles drift against each other.');self.deselect();self.hold(8);self.end_scene()
-        self.begin('13-resample','Resample the tangled rhythm into a new sound.');self.deselect();self.menu('source',3);self.ctrl('record');self.hold(5.5);self.ctrl('record');self.hold(3);self.end_scene()
-        if not list(self.home.rglob('rec-*.wav')):raise RuntimeError('No resampled WAV found: check Sampling screenshots.')
+        self.begin('13-resample','Resample the tangled rhythm into a new sound.');self.deselect();self.select_combo('source',3,5);self.ctrl('record');self.hold(5.5);self.ctrl('record');self.hold(3);self.end_scene()
+        resampled=sorted(self.home.rglob('rec-*.wav'))
+        if not resampled:raise RuntimeError('No resampled WAV found: check Sampling screenshots.')
+        self.verify_sample_audio(resampled[-1])
         self.begin('14-four','Use the resampled rhythm in a fourth spin with a seven-beat turn.');self.create(4,D);self.turn(7)
         # Quiet the longer resampled sound so overlapping repeats do not swamp the mix.
         self.select(D)
