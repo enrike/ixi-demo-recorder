@@ -83,7 +83,7 @@ source .venv/bin/activate
 
 FishTank records the actual desktop browser canvas (1280×720) and Web Audio
 as objects, motion, colour, trails, resonance and shared situations change.
-Txalaparta uses a 390×844 portrait viewport with touch emulation, the app in
+Txalaparta uses a 390×844 portrait viewport with touch emulation, captured as an exact crop inside a larger Xvfb screen to accommodate Chromium's minimum outer-window width, the app in
 Euskara, and the application's own virtual player in direct mode rather
 than an actual microphone. It demonstrates tempo, varied phrases, imitation,
 intention and learned phrase memory. Both export a centered 1920×1080 video
