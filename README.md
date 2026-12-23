@@ -1,6 +1,6 @@
 # ixi demo recorder
 
-Local, repeatable recordings of ixi audio's native Linux standalone applications. The repository contains only code, storyboards, translations and instructions. It does not contain videos or audio recordings and never uploads to YouTube.
+Local, repeatable recordings of ixi audio's native Linux standalone and browser applications. The repository contains only code, storyboards, translations and instructions. It does not contain videos or audio recordings and never uploads to YouTube.
 
 ## Applications
 
@@ -11,8 +11,10 @@ Local, repeatable recordings of ixi audio's native Linux standalone applications
 | `spindrum` | [SpinDrum v0.2.0](https://github.com/enrike/SpinDrum/releases/tag/v0.2.0) | Polyrhythmic source-calibrated storyboard; offline-tested, native capture not yet verified |
 | `stocksynth` | [StockSynth v0.2.1](https://github.com/enrike/StockSynth/releases/tag/v0.2.1) | [Spatial storyboard](storyboards/stocksynth.md); implemented, offline-tested; local capture pending |
 | `grainbox` | [GrainBox v0.1.0](https://github.com/enrike/GrainBox/releases/tag/v0.1.0) | [Granular storyboard](storyboards/grainbox.md); implemented, offline-tested; local capture pending |
+| `fishtank` | [FishTank 3.0 online](https://enrike.ixi-audio.net/FishTank/) | Desktop browser; live capture pending |
+| `txalaparta` | [Txalaparta online](https://enrike.ixi-audio.net/Txalaparta/) | Portrait touch emulation with permanent Euskara captions; live capture pending |
 
-The release versions matter: UI coordinates and session schemas are specific to those binaries. This is a recording tool, not a simulator or reimplementation of either application.
+The native release versions matter: UI coordinates and session schemas are specific to those binaries. This is a recording tool, not a simulator or reimplementation of the applications.
 
 ## Install on Ubuntu Studio / Ubuntu
 
@@ -29,6 +31,25 @@ apt -s install xvfb xauth xdotool x11-utils x11-xserver-utils openbox zenity dbu
 ```
 
 If safe, install missing packages using `sudo apt install`. The scripts must never be run as root. The existing PipeWire/JACK configuration is not changed. The capture uses its own named JACK2 dummy server; a system-wide PipeWire-JACK replacement may need local troubleshooting rather than changing the audio stack.
+
+## Optional: install the web recorder
+
+Use the existing Ubuntu Studio PulseAudio-compatible server (PipeWire-Pulse
+or PulseAudio), not a new audio server. Install missing utilities only:
+
+```sh
+sudo apt install python3-venv pulseaudio-utils
+python3 -m venv .venv
+source .venv/bin/activate
+pip install playwright
+python -m playwright install chromium
+```
+
+With the virtual environment active, verify `pactl info` works as your
+regular user. The web recorder uses Chromium in Xvfb, a temporary stereo
+null sink, and its monitor through FFmpeg. It does not change the default
+sink or capture the physical microphone. It removes its temporary sink
+when finished; the native JACK path is unchanged.
 
 ## Record
 
@@ -52,6 +73,29 @@ Or create an ignored local `config.local.json` with paths to your standalone bin
 ./record-demo.sh grainbox
 ```
 
+### Online applications
+
+```sh
+source .venv/bin/activate
+./record-demo.sh fishtank
+./record-demo.sh txalaparta
+```
+
+FishTank records the actual desktop browser canvas (1280×720) and Web Audio
+as objects, motion, colour, trails, resonance and shared situations change.
+Txalaparta uses a 390×844 portrait viewport with touch emulation, the app in
+Euskara, and the application's own virtual player in direct mode rather
+than an actual microphone. It demonstrates tempo, varied phrases, imitation,
+intention and learned phrase memory. Both export a centered 1920×1080 video
+with original stereo sound, final fade, four SRTs and YouTube metadata.
+Txalaparta has permanent Euskara captions; FishTank and native apps retain
+English permanent captions. Web demos end with their online URL, not a
+native plug-in availability claim. This is browser emulation, not an actual
+Android/iOS device test. The browser uses a clean temporary profile.
+
+An optional URL may be supplied as the second argument, configured in
+`config.local.json`, or set via `IXI_FISHTANK_URL` / `IXI_TXALAPARTA_URL`.
+
 To record all configured or available applications sequentially:
 
 ```sh
@@ -61,7 +105,7 @@ To record all configured or available applications sequentially:
 Set each executable path once in `config.local.json` (see
 `config.example.json`), use the existing `IXI_<APP>_BIN` environment
 variables, or place executable binaries under `executables/`.
-The batch runs each configured executable in its own Xvfb/D-Bus/JACK session.
+The batch runs each configured native executable in its own Xvfb/D-Bus/JACK session, then the two web profiles in separate Xvfb/D-Bus/browser sessions if the optional web dependencies are installed.
 Unavailable executable paths are reported as skipped; a failed capture does
 not stop the remaining apps. A final summary lists results and output
 directories. The command exits nonzero if any attempted recording fails
@@ -73,13 +117,13 @@ The launcher starts Xvfb first and then an isolated D-Bus session so the file ch
 
 ## Output
 
-- `<App>-demo-hybrid.mp4`: 1080p video, actual stereo output, fixed English explanation band and normalized stereo audio. Space below the band is left for optional YouTube captions.
+- `<App>-demo-hybrid.mp4`: 1080p video, actual stereo output, permanent explanation band (English, or Euskara for Txalaparta) and normalized stereo audio. Space below the band is left for optional YouTube captions.
 - `<App>-demo-en.srt`, `-es.srt`, `-is.srt`, `-eu.srt`: selectable subtitles in English, Spanish, Icelandic and Basque with shared timestamps.
 - `YouTube.txt`: title and description.
 - `thumbnail-preview.jpg`: real frame from the video.
 - `diagnostics/`: scene screenshots, media checks, logs and native session proof. If a late scene fails, existing real footage is retained as `diagnostics/partial-capture.mkv` and the traceback as `diagnostics/error.txt`. A partial capture is not the final MP4 and has no fixed captions. Do not upload it. An encoded video that fails validation stays in `diagnostics/unvalidated-hybrid.mp4` instead of receiving the final delivery name. The `scene-audio.json` (or `scene-audio-partial.json` on failed captures) lists measured mean and peak dBFS per caption/scene for locating audible or silent sections.
 
-Upload only the hybrid MP4, the selected language tracks and optional thumbnail to your own YouTube channel, initially Unlisted. Rendered English captions and non-silent outro audio are checked automatically; review the video, stereo sound and translations before publishing. The exact positioning of player subtitles depends on the viewer's selected font size and position.
+Upload only the hybrid MP4, the selected language tracks and optional thumbnail to your own YouTube channel, initially Unlisted. Rendered permanent captions and non-silent outro audio are checked automatically; review the video, stereo sound and translations before publishing. The exact positioning of player subtitles depends on the viewer's selected font size and position.
 
 To convert an earlier clean video from the initial Lauki recorder without recording again:
 
