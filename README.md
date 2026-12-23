@@ -121,6 +121,30 @@ Results go to `outputs/<application>/<timestamp>/` on your computer. Each new ru
 
 The launcher starts Xvfb first and then an isolated D-Bus session so the file chooser appears **inside the virtual desktop**. The app runs with a disposable HOME and a private named JACK server. Do not interact with its file dialogs manually; the script generates original sounds and handles the interaction.
 
+## ixi audio historical documentary
+
+The separate `ixi-history` profile records the actual ixi website, its
+historical news frames, the original instrument pages, the two founders'
+artistic and research trajectories, and the 2026 revival. English is
+permanent and EN/ES/IS/EU SRTs are exported. This is not included in
+either `all` or `all-web`.
+
+```sh
+source .venv/bin/activate
+./record-demo.sh ixi-history
+# Or choose your own local soundtrack (audio or video):
+./record-demo.sh ixi-history --soundtrack /path/to/your-music.wav
+```
+
+With no soundtrack argument the recorder uses the latest validated
+`outputs/fishtank/*/FishTank-demo-hybrid.mp4`. Set `IXI_HISTORY_SOUNDTRACK`
+or supply a file if it is stored elsewhere. The website itself is
+silent; the sound is explicitly credited as a separate local soundtrack,
+not live website audio. Long tracks are trimmed to the video; shorter
+tracks repeat with 1.5-second crossfades. The common loudness and final
+fade checks still apply. The selected audio file stays local.
+Historical sources are listed in the generated YouTube description.
+
 ## Output
 
 - `<App>-demo-hybrid.mp4`: 1080p video, actual stereo output, permanent explanation band (English, or Euskara for Txalaparta) and normalized stereo audio. Space below the band is left for optional YouTube captions.
