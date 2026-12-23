@@ -156,7 +156,7 @@ def main():
     test_one(a.app)
     print(f'Capturing {cls.app_name} {cls.version} into {folder}',flush=True)
     # Start D-Bus after Xvfb has set DISPLAY; keep the real desktop untouched.
-    w,h=cls.size if web else (1800,1040)
+    w,h=cls.screen_size() if web else (1800,1040)
     cmd=['xvfb-run','-a','-s',f'-screen 0 {w}x{h}x24 -nolisten tcp',
          'dbus-run-session','--','env','-u','WAYLAND_DISPLAY','GDK_BACKEND=x11','GTK_USE_PORTAL=0',
          sys.executable,str(Path(__file__).resolve()),a.app,str(bin),'--output',str(folder),'--internal']
