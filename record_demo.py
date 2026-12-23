@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Local launcher for ixi audio's native demo profiles."""
+"""Local launcher for ixi audio's native and web demo profiles."""
 from __future__ import annotations
 import argparse, ast, importlib, inspect, json, os, shutil, subprocess, sys, tempfile, textwrap
 from datetime import datetime
+from urllib.parse import urlparse
 from pathlib import Path
-from engine.captions import INTRO, LANGUAGES, write_captions, read_srt, write_fixed_english, hybrid_from_clean
+from engine.captions import INTRO, LANGUAGES, write_captions, read_srt, write_fixed_english, hybrid_from_clean, localized_cues
 
 from engine.audio import normalize_existing
 
 ROOT=Path(__file__).resolve().parent
 PROFILES={'lauki':('apps.lauki','LaukiRecorder'), 'slicer':('apps.slicer','SlicerRecorder'), 'spindrum':('apps.spindrum','SpinDrumRecorder'), 'stocksynth':('apps.stocksynth','StockSynthRecorder'), 'grainbox':('apps.grainbox','GrainBoxRecorder')}
+WEB_PROFILES={'fishtank':('apps.fishtank','FishTankRecorder'),'txalaparta':('apps.txalaparta','TxalapartaRecorder')}
+PROFILES.update(WEB_PROFILES)
 
 
 def profile(name):
@@ -38,8 +41,15 @@ def test_one(name):
         for lang in LANGUAGES:
             track=read_srt(folder/f'{prefix}-{lang}.srt')
             assert [x[:2] for x in track]==[x[:2] for x in cues]
-        write_fixed_english(base,folder)
-        assert 'VST3' in (folder/'fixed-en.ass').read_text(encoding='utf-8')
+        language=getattr(cls,'baked_language','en')
+        baked=localized_cues(base,cls.translations,language)
+        assert baked==read_srt(folder/f'{prefix}-{language}.srt')
+        write_fixed_english(baked,folder)
+        ass=(folder/'fixed-en.ass').read_text(encoding='utf-8')
+        if name in WEB_PROFILES:
+            assert cls.url.rstrip('/').split('://')[1] in ass and 'VST3' not in ass
+            assert language==('eu' if name=='txalaparta' else 'en')
+        else:assert 'VST3' in ass
     print(f'{cls.app_name} {cls.version}: offline scene, samples, layout and four-caption tests passed.')
 
 
@@ -54,16 +64,42 @@ def binary_for(name, user_path):
     return ROOT/'executables'/profile(name)[1].app_name
 
 
+def web_url_for(name, user_url):
+    value=user_url or os.environ.get('IXI_'+name.upper()+'_URL')
+    cfg=ROOT/'config.local.json'
+    if not value and cfg.exists():value=json.loads(cfg.read_text()).get(name)
+    value=value or profile(name)[1].url
+    parsed=urlparse(value)
+    if parsed.scheme not in ('http','https') or not parsed.hostname:
+        raise ValueError(f'Invalid web app URL: {value}')
+    return value
+
+
+def web_dependencies():
+    missing=[cmd for cmd in ('xvfb-run','dbus-run-session','xauth','xdotool','xwininfo','xsetroot','xset','openbox','pactl','ffmpeg','ffprobe','import') if not shutil.which(cmd)]
+    try:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            if not Path(pw.chromium.executable_path).is_file():missing.append('Playwright Chromium (python -m playwright install chromium)')
+    except ImportError:missing.append('Python playwright (see README)')
+    if missing:raise RuntimeError('Missing web dependencies: '+', '.join(missing))
+
+
 def record_all(output_root=None):
-    """Run configured native executables one at a time in independent sessions."""
+    """Run native and web profiles one at a time in independent sessions."""
     results=[]
     for name in PROFILES:
         try:
-            binary=binary_for(name,None)
+            binary=web_url_for(name,None) if name in WEB_PROFILES else binary_for(name,None)
         except (OSError,ValueError,TypeError) as err:
             print(f'[{name}] Configuration error: {err}',flush=True)
             results.append((name,'FAILED',str(err)));continue
-        if not binary.is_file() or not os.access(binary,os.X_OK):
+        if name in WEB_PROFILES:
+            try:web_dependencies()
+            except RuntimeError as err:
+                print(f'[{name}] Skipped: {err}',flush=True)
+                results.append((name,'SKIPPED',str(err)));continue
+        elif not binary.is_file() or not os.access(binary,os.X_OK):
             print(f'[{name}] Skipped: executable not found or not executable: {binary}',flush=True)
             results.append((name,'SKIPPED',str(binary)));continue
         folder=(output_root or ROOT/'outputs')/name/datetime.now().strftime('%Y%m%d-%H%M%S')
@@ -84,7 +120,7 @@ def record_all(output_root=None):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('app',nargs='?',choices=tuple(PROFILES)+('all',))
-    p.add_argument('binary',nargs='?',help='Path to the released native standalone')
+    p.add_argument('binary',nargs='?',help='Path to the released native standalone, or URL for a web profile')
     p.add_argument('--output',type=Path)
     p.add_argument('--self-test',action='store_true')
     p.add_argument('--hybrid-from',type=Path,help='Convert an earlier clean demo; original audio and SRTs are preserved')
@@ -93,27 +129,33 @@ def main():
     a=p.parse_args()
     if a.self_test:
         for name in (PROFILES if a.app in (None,'all') else [a.app]):test_one(name)
-        print('No native GUI or audio capture was included in these offline tests.');return
+        print('No live GUI or audio capture was included in these offline tests.');return
     if a.hybrid_from:hybrid_from_clean(a.hybrid_from);return
     if a.normalize_video:normalize_existing(a.normalize_video);return
     if a.app=='all':
         if a.binary or a.internal:p.error('For all, configure executable paths in config.local.json; do not supply a single binary.')
         sys.exit(record_all(a.output))
     if not a.app:p.error('Choose an application: '+', '.join(PROFILES)+', all')
-    mod,cls=profile(a.app);bin=binary_for(a.app,a.binary)
-    if not bin.is_file() or not os.access(bin,os.X_OK):
+    mod,cls=profile(a.app);web=a.app in WEB_PROFILES
+    try:bin=web_url_for(a.app,a.binary) if web else binary_for(a.app,a.binary)
+    except (ValueError,TypeError) as err:p.error(str(err))
+    if not web and (not bin.is_file() or not os.access(bin,os.X_OK)):
         p.error(f'Executable not found: {bin}. Supply the path to {cls.app_name} {cls.version} standalone or configure config.local.json.')
     folder=(a.output or ROOT/'outputs'/a.app/datetime.now().strftime('%Y%m%d-%H%M%S')).expanduser().resolve()
     if a.internal:
         cls(bin,folder).run();return
-    for cmd in ('xvfb-run','dbus-run-session','xauth','xdotool','xwininfo','xsetroot','xset','openbox','zenity','jackd','jack_lsp','jack_connect','ffmpeg','ffprobe','import'):
+    if web:
+        try:web_dependencies()
+        except RuntimeError as err:p.error(str(err))
+    for cmd in (() if web else ('xvfb-run','dbus-run-session','xauth','xdotool','xwininfo','xsetroot','xset','openbox','zenity','jackd','jack_lsp','jack_connect','ffmpeg','ffprobe','import')):
         if not shutil.which(cmd):p.error('Missing command: '+cmd+' (see README)')
     if folder.exists() and any(folder.iterdir()):
         p.error(f'Output directory is not empty: {folder}. Choose a new directory.')
     test_one(a.app)
     print(f'Capturing {cls.app_name} {cls.version} into {folder}',flush=True)
     # Start D-Bus after Xvfb has set DISPLAY; keep the real desktop untouched.
-    cmd=['xvfb-run','-a','-s','-screen 0 1800x1040x24 -nolisten tcp',
+    w,h=cls.size if web else (1800,1040)
+    cmd=['xvfb-run','-a','-s',f'-screen 0 {w}x{h}x24 -nolisten tcp',
          'dbus-run-session','--','env','-u','WAYLAND_DISPLAY','GDK_BACKEND=x11','GTK_USE_PORTAL=0',
          sys.executable,str(Path(__file__).resolve()),a.app,str(bin),'--output',str(folder),'--internal']
     os.execvp(cmd[0],cmd)
