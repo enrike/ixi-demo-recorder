@@ -1,6 +1,6 @@
 """StockSynth v0.2.1: native spatial performance; verify locally before publication."""
 import json, math
-from engine.captions import INTRO, FORMATS, DOWNLOAD
+from engine.captions import INTRO, FORMATS, DOWNLOAD, FORMAT_TRANSLATIONS, FORMAT_DESCRIPTION
 from engine.util import sleep
 from ._native import PanelGeometry, NativeRecorder, make_library, sample_refs, check_samples
 
@@ -30,12 +30,12 @@ TRANSLATIONS={
     C11:["Auto move permite que el micrófono recorra el campo y este suene por sí solo.","Auto move lætur hljóðnemann reika og svæðið spila af sjálfu sér.","Auto move aukerak mikrofonoa noraezean ibiltzen uzten du, eremuak bere kasa jo dezan."],
     C12:["Remuestrea la salida del instrumento y asígnala a una caja.","Endursamplaðu úttak hljóðfærisins og úthlutaðu því á reit.","Berriz lagindu tresnaren irteera eta esleitu kutxa bati."],
     C13:["Guarda el campo como sesión y graba la interpretación en WAV estéreo.","Vistaðu svæðið sem vinnulotu og taktu flutninginn upp í steríó WAV.","Gorde eremua saio gisa eta grabatu emanaldia WAV estereo formatuan."],
-    FORMATS:["Disponible en versión autónoma, VST3, LV2 y AU (macOS).","Fæst sem sjálfstætt forrit og sem VST3-, LV2- og AU-viðbætur (AU á macOS).","Aplikazio autonomo gisa eta VST3, LV2 eta AU (macOS) plugin gisa eskuragarri."],
+    FORMATS: FORMAT_TRANSLATIONS,
     DOWNLOAD:["Descárgalo en www.ixi-audio.net.","Sæktu forritið á www.ixi-audio.net.","Deskargatu www.ixi-audio.net webgunean."],
 }
 
 TITLE='StockSynth — A Spatial Sound Instrument | ixi audio demo'
-DESCRIPTION=('StockSynth is a spatial sound instrument by ixi audio. Move a virtual microphone through sixteen sound boxes, explore pitch and stereo position, change playback modes, let the microphone wander and resample the result. A native recreation of an ixi audio instrument first made in 2004. Available as Standalone, VST3, LV2 and AU (macOS).\n\nDownload: https://github.com/enrike/StockSynth/releases\nMore about ixi audio: https://www.ixi-audio.net/\n')
+DESCRIPTION=('StockSynth is a spatial sound instrument by ixi audio. Move a virtual microphone through sixteen sound boxes, explore pitch and stereo position, change playback modes, let the microphone wander and resample the result. A native recreation of an ixi audio instrument first made in 2004. ' + FORMAT_DESCRIPTION + '\n\nDownload: https://github.com/enrike/StockSynth/releases\nMore about ixi audio: https://www.ixi-audio.net/\n')
 
 # Field positions use x left-to-right, y bottom-to-top, as native Model.
 BOXES=[(.15,.16),(.38,.20),(.63,.14),(.84,.19),
@@ -133,7 +133,7 @@ class StockSynthRecorder(NativeRecorder):
         # than guessing the snapped position. Centre/auto buttons preserve selection.
         resampled=self.record_resample(6);self.hold(3);self.end_scene()
         self.begin('13-session',C13);state=self.save_native();self.proof(state,resampled);self.record_wav();self.end_scene()
-        self.begin('14-formats',FORMATS);self.hold(5);self.end_scene()
+        self.begin('14-formats',FORMATS);self.hold(7);self.end_scene()
         self.begin('15-download',DOWNLOAD);self.hold(5);self.end_scene();self.cues[-1][1]=self.elapsed()
 
 def self_test(folder):
