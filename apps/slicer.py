@@ -6,21 +6,17 @@ import json, math, shutil, struct, wave
 from pathlib import Path
 from engine.recorder import Recorder
 from engine.util import sleep, wait_for, output, SAMPLE_RATE
-from engine.captions import INTRO, FORMATS, DOWNLOAD
+from engine.captions import INTRO, FORMATS, DOWNLOAD, FORMAT_TRANSLATIONS, FORMAT_DESCRIPTION
 
 TITLE='Slicer — Sample Slicing | ixi audio demo'
-DESCRIPTION=('Slicer is a spatial sample-slicing instrument by ixi audio. Transform one sound into layered, evolving loops with control nodes, stereo movement and live resampling. Available as Standalone, VST3, LV2 (Linux) and AU (macOS).\n\nDownload: https://github.com/enrike/Slicer/releases\nMore about ixi audio: https://www.ixi-audio.net/\n')
+DESCRIPTION=('Slicer is a spatial sample-slicing instrument by ixi audio. Transform one sound into layered, evolving loops with control nodes, stereo movement and live resampling. ' + FORMAT_DESCRIPTION + '\n\nDownload: https://github.com/enrike/Slicer/releases\nMore about ixi audio: https://www.ixi-audio.net/\n')
 TRANSLATIONS={
     "ixi audio is an experimental music software and artistic research project.": [
         "ixi audio es un proyecto de software musical\nexperimental e investigación artística.",
         "ixi audio er verkefni á sviði tilraunakennds\ntónlistarhugbúnaðar og listrænna rannsókna.",
         "ixi audio musika-software esperimentala eta\nikerketa artistikoa uztartzen dituen proiektua da."
     ],
-    "Available as standalone, VST3, LV2 and AU (macOS).": [
-        "Disponible en versión autónoma (standalone),\nVST3, LV2 y AU (macOS).",
-        "Fæst sem sjálfstætt forrit og sem\nVST3-, LV2- og AU-viðbætur (AU á macOS).",
-        "Aplikazio autonomo (standalone) gisa eta\nVST3, LV2 eta AU (macOS) plugin gisa eskuragarri."
-    ],
+    FORMATS: FORMAT_TRANSLATIONS,
     "Download at www.ixi-audio.net.": [
         "Descárgalo en www.ixi-audio.net.",
         "Sæktu Slicer á www.ixi-audio.net.",
@@ -240,7 +236,7 @@ class SlicerRecorder(Recorder):
         path=wait_for(lambda:next(iter(self.work.rglob('Demo-performance*.wav')),None),'saved performance WAV',10)
         meta=json.loads(output('ffprobe','-v','error','-show_streams','-of','json',path))
         if not any(s.get('channels')==2 for s in meta['streams']):raise RuntimeError('Performance WAV is not stereo.')
-        self.begin('15-formats',FORMATS);self.hold(5);self.end_scene()
+        self.begin('15-formats',FORMATS);self.hold(7);self.end_scene()
         self.begin('16-download',DOWNLOAD);self.hold(4);self.end_scene();self.cues[-1][1]=self.elapsed()
 
 
