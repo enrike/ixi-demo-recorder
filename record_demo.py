@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Local launcher for ixi audio's native demo profiles."""
 from __future__ import annotations
-import argparse, ast, importlib, inspect, json, os, shutil, sys, tempfile, textwrap
+import argparse, ast, importlib, inspect, json, os, shutil, subprocess, sys, tempfile, textwrap
 from datetime import datetime
 from pathlib import Path
 from engine.captions import INTRO, LANGUAGES, write_captions, read_srt, write_fixed_english, hybrid_from_clean
@@ -54,9 +54,36 @@ def binary_for(name, user_path):
     return ROOT/'executables'/profile(name)[1].app_name
 
 
+def record_all(output_root=None):
+    """Run configured native executables one at a time in independent sessions."""
+    results=[]
+    for name in PROFILES:
+        try:
+            binary=binary_for(name,None)
+        except (OSError,ValueError,TypeError) as err:
+            print(f'[{name}] Configuration error: {err}',flush=True)
+            results.append((name,'FAILED',str(err)));continue
+        if not binary.is_file() or not os.access(binary,os.X_OK):
+            print(f'[{name}] Skipped: executable not found or not executable: {binary}',flush=True)
+            results.append((name,'SKIPPED',str(binary)));continue
+        folder=(output_root or ROOT/'outputs')/name/datetime.now().strftime('%Y%m%d-%H%M%S')
+        folder=folder.expanduser().resolve()
+        print(f'\n=== Recording {name} ===',flush=True)
+        cmd=[sys.executable,str(Path(__file__).resolve()),name,str(binary),'--output',str(folder)]
+        try:
+            code=subprocess.run(cmd).returncode
+        except OSError as err:
+            print(f'[{name}] Failed to launch: {err}',flush=True)
+            results.append((name,'FAILED',str(err)));continue
+        results.append((name,'OK' if code==0 else f'FAILED ({code})',str(folder)))
+    print('\n=== Batch summary ===',flush=True)
+    for name,status,detail in results:print(f'{name:12} {status:12} {detail}',flush=True)
+    return 0 if any(status=='OK' for _,status,_ in results) and all(status in ('OK','SKIPPED') for _,status,_ in results) else 1
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('app',nargs='?',choices=PROFILES)
+    p.add_argument('app',nargs='?',choices=tuple(PROFILES)+('all',))
     p.add_argument('binary',nargs='?',help='Path to the released native standalone')
     p.add_argument('--output',type=Path)
     p.add_argument('--self-test',action='store_true')
@@ -65,11 +92,14 @@ def main():
     p.add_argument('--internal',action='store_true',help=argparse.SUPPRESS)
     a=p.parse_args()
     if a.self_test:
-        for name in ([a.app] if a.app else PROFILES):test_one(name)
+        for name in (PROFILES if a.app in (None,'all') else [a.app]):test_one(name)
         print('No native GUI or audio capture was included in these offline tests.');return
     if a.hybrid_from:hybrid_from_clean(a.hybrid_from);return
     if a.normalize_video:normalize_existing(a.normalize_video);return
-    if not a.app:p.error('Choose an application: '+', '.join(PROFILES))
+    if a.app=='all':
+        if a.binary or a.internal:p.error('For all, configure executable paths in config.local.json; do not supply a single binary.')
+        sys.exit(record_all(a.output))
+    if not a.app:p.error('Choose an application: '+', '.join(PROFILES)+', all')
     mod,cls=profile(a.app);bin=binary_for(a.app,a.binary)
     if not bin.is_file() or not os.access(bin,os.X_OK):
         p.error(f'Executable not found: {bin}. Supply the path to {cls.app_name} {cls.version} standalone or configure config.local.json.')
