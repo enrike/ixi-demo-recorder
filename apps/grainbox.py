@@ -1,6 +1,6 @@
 """GrainBox v0.1.0: native two-space granular performance; native rehearsal pending."""
 import json
-from engine.captions import INTRO, FORMATS, DOWNLOAD
+from engine.captions import INTRO, FORMATS, DOWNLOAD, FORMAT_TRANSLATIONS, FORMAT_DESCRIPTION
 from ._native import PanelGeometry, NativeRecorder, make_library, sample_refs, check_samples
 
 C02="GrainBox is a granular instrument with two independent sound spaces."
@@ -29,12 +29,12 @@ TRANSLATIONS={
     C11:["Los dos espacios suenan conjuntamente, con controles y reverberación independientes.","Bæði svæðin spila saman með sjálfstæðum stýringum og bergmálshljómi.","Bi eremuek batera jotzen dute, kontrol eta erreberberazio independenteekin."],
     C12:["Remuestrea los dos espacios y vuelve a granularizar el sonido resultante.","Endursamplaðu bæði svæðin og kornavinnðu hljóðið sem verður til aftur.","Berriz lagindu bi eremuak eta bihurtu sortutako soinua berriro grano."],
     C13:["Guarda los dos espacios en una sesión y graba la interpretación en WAV estéreo.","Vistaðu bæði svæðin í vinnulotu og taktu flutninginn upp í steríó WAV.","Gorde bi eremuak saio batean eta grabatu emanaldia WAV estereo formatuan."],
-    FORMATS:["Disponible en versión autónoma, VST3, LV2 y AU (macOS).","Fæst sem sjálfstætt forrit og sem VST3-, LV2- og AU-viðbætur (AU á macOS).","Aplikazio autonomo gisa eta VST3, LV2 eta AU (macOS) plugin gisa eskuragarri."],
+    FORMATS: FORMAT_TRANSLATIONS,
     DOWNLOAD:["Descárgalo en www.ixi-audio.net.","Sæktu forritið á www.ixi-audio.net.","Deskargatu www.ixi-audio.net webgunean."],
 }
 
 TITLE='GrainBox — Two Granular Sound Spaces | ixi audio demo'
-DESCRIPTION=('GrainBox is a granular instrument by ixi audio. Transform two sounds into independent clouds of grains, explore duration, density, rate, randomness, stereo spread and reverb, then resample the mixture and granulate it again. A native recreation of an ixi audio instrument first made in 2004 in SuperCollider. Available as Standalone, VST3, LV2 and AU (macOS).\n\nDownload: https://github.com/enrike/GrainBox/releases\nMore about ixi audio: https://www.ixi-audio.net/\n')
+DESCRIPTION=('GrainBox is a granular instrument by ixi audio. Transform two sounds into independent clouds of grains, explore duration, density, rate, randomness, stereo spread and reverb, then resample the mixture and granulate it again. A native recreation of an ixi audio instrument first made in 2004 in SuperCollider. ' + FORMAT_DESCRIPTION + '\n\nDownload: https://github.com/enrike/GrainBox/releases\nMore about ixi audio: https://www.ixi-audio.net/\n')
 
 # Names, order and axes match the v0.1.0 Model.h kBoxes array. Coordinates
 # are normalized, y bottom to top. Unused axes are still saved in sessions.
@@ -117,7 +117,7 @@ class GrainBoxRecorder(NativeRecorder):
         self.begin('12-resample',C12);self.ctrl('space_b');resampled=self.record_resample(7)
         self.box(1,4,(.53,.28));self.box(1,0,(.36,.63));self.hold(3);self.end_scene()
         self.begin('13-session',C13);state=self.save_native();self.proof(state,resampled);self.record_wav();self.end_scene()
-        self.begin('14-formats',FORMATS);self.hold(5);self.end_scene()
+        self.begin('14-formats',FORMATS);self.hold(7);self.end_scene()
         self.begin('15-download',DOWNLOAD);self.hold(5);self.end_scene();self.cues[-1][1]=self.elapsed()
 
 def self_test(folder):
