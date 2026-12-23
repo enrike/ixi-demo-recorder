@@ -17,6 +17,12 @@ class WebRecorder(Recorder):
     baked_language='en'
     url: str
 
+    @classmethod
+    def screen_size(cls):
+        # Chromium cannot open an ordinary desktop window as narrow as a phone.
+        # Give it room for the real mobile viewport and its browser chrome.
+        return (900,1050) if cls.mobile else cls.size
+
     def __init__(self,url,folder):
         self.host_audio_env=os.environ.copy()
         self.host_audio_env['LC_ALL']='C'
@@ -32,6 +38,7 @@ class WebRecorder(Recorder):
         self.browser=None
         self.pw=None
         self.page=None
+        self.capture_origin=(0,0)
 
     def pactl(self,*args):
         return sp.run(['pactl',*args],env=self.host_audio_env,capture_output=True,text=True,check=True).stdout
@@ -54,12 +61,14 @@ class WebRecorder(Recorder):
         from playwright.sync_api import sync_playwright
         self.pw=sync_playwright().start()
         w,h=self.size
-        args=['--start-fullscreen','--window-position=0,0',f'--window-size={w},{h}',
+        sw,sh=self.screen_size()
+        args=['--window-position=0,0',f'--window-size={sw},{sh}',
               '--force-device-scale-factor=1','--no-first-run','--disable-dev-shm-usage',
               '--autoplay-policy=user-gesture-required']
         # A browser test input cannot ever expose the real microphone to the site.
         # Txalaparta switches immediately to its own built-in virtual player in direct mode.
         if self.mobile:args+=['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']
+        else:args+=['--start-fullscreen']
         self.browser=self.pw.chromium.launch(headless=False,args=args,env=self.env,
                                               ignore_default_args=['--mute-audio'])
         context=self.browser.new_context(viewport={'width':w,'height':h},
@@ -74,7 +83,7 @@ class WebRecorder(Recorder):
         if response is not None and not response.ok:
             raise RuntimeError(f'Cannot load live web application: HTTP {response.status}')
         self.page.bring_to_front();sleep(1)
-        self.fullscreen()
+        if not self.mobile:self.fullscreen()
         self.prepare_page()
         self.page.bring_to_front()
         actual=self.page.evaluate('''() => ({width:innerWidth,height:innerHeight,
@@ -82,9 +91,62 @@ class WebRecorder(Recorder):
         (self.diagnostic/'browser-viewport.json').write_text(json.dumps(actual,indent=2))
         if (actual['width'],actual['height'])!=self.size or (self.mobile and not actual['touch']):
             raise RuntimeError('Browser viewport/emulation did not match profile; see browser-viewport.json.')
-        if not self.window_fills_screen():
+        if self.mobile:
+            self.window_fills_screen() # save actual outer geometry for diagnostics
+            self.capture_origin=self.locate_mobile_viewport()
+        elif not self.window_fills_screen():
             raise RuntimeError('Browser lost fullscreen after page preparation; see browser-window.txt.')
         self.snapshot('00-browser')
+
+    @staticmethod
+    def locate_colour_rect(raw, screen, size, colour):
+        """Locate an unscaled, unobscured viewport rectangle in a root RGB image."""
+        sw,sh=screen;w,h=size
+        if len(raw)!=sw*sh*3:raise ValueError('Unexpected root screenshot dimensions')
+        pattern=bytes(colour)*w
+        matches=[]
+        for y in range(sh):
+            row=raw[y*sw*3:(y+1)*sw*3]
+            x=row.find(pattern)
+            if x<0 or x%3:continue
+            if (x>=3 and row[x-3:x]==bytes(colour)) or row[x+len(pattern):x+len(pattern)+3]==bytes(colour):
+                continue
+            matches.append((x//3,y))
+        if len(matches)==h and all(x==matches[0][0] and y==matches[0][1]+i
+                                   for i,(x,y) in enumerate(matches)):
+            return matches[0]
+        raise ValueError('Mobile viewport is clipped, scaled or obscured.')
+
+    def locate_mobile_viewport(self):
+        # Before recording, briefly cover the live page with a solid calibration
+        # rectangle. This identifies the actual X11 pixel origin of the mobile
+        # viewport without assuming toolbar height, window borders or centering.
+        # The overlay is always removed and never appears in the recording.
+        w,h=self.size;colour=(41,237,177)
+        marker=self.page.evaluate_handle("""({w,h,colour}) => {
+            const e=document.createElement('div');
+            e.style.cssText='all:initial!important;position:fixed!important;top:0!important;left:0!important;'
+                +'width:'+w+'px!important;height:'+h+'px!important;'
+                +'background:rgb('+colour.join(',')+')!important;z-index:2147483647!important;'
+                +'pointer-events:none!important;display:block!important;opacity:1!important;'
+                +'margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;';
+            document.documentElement.append(e);return e;
+        }""",{'w':w,'h':h,'colour':list(colour)})
+        try:
+            self.page.wait_for_timeout(600)
+            raw=sp.run(['import','-window','root','-depth','8','rgb:-'],check=True,
+                       stdout=sp.PIPE,stderr=sp.PIPE).stdout
+            try:origin=self.locate_colour_rect(raw,self.screen_size(),self.size,colour)
+            except ValueError as err:
+                self.snapshot('mobile-calibration-failed')
+                raise RuntimeError(str(err)+' See diagnostics/mobile-calibration-failed.png.') from err
+            (self.diagnostic/'mobile-capture.json').write_text(json.dumps({
+                'screen':self.screen_size(),'viewport':self.size,'origin':origin},indent=2))
+            return origin
+        finally:
+            marker.evaluate('(e)=>e.remove()')
+            marker.dispose()
+            self.page.wait_for_timeout(300)
 
     def window_fills_screen(self):
         active=output('xdotool','getactivewindow').strip()
@@ -141,11 +203,11 @@ class WebRecorder(Recorder):
     def prepare_page(self):pass
 
     def start_capture(self):
-        w,h=self.size
+        w,h=self.size;x,y=self.capture_origin
         self.raw=self.folder/'capture.mkv';self.t0=time.monotonic()
         self.cap=self.proc('ffmpeg-capture','ffmpeg','-hide_banner','-y','-loglevel','warning',
                            '-thread_queue_size','512','-f','x11grab','-draw_mouse','0' if self.mobile else '1',
-                           '-framerate','30','-video_size',f'{w}x{h}','-i',f'{os.environ["DISPLAY"]}+0,0',
+                           '-framerate','30','-video_size',f'{w}x{h}','-i',f'{os.environ["DISPLAY"]}+{x},{y}',
                            '-thread_queue_size','1024','-f','pulse','-sample_rate','48000','-channels','2',
                            '-i',self.sink+'.monitor','-c:v','libx264','-preset','ultrafast','-crf','17',
                            '-pix_fmt','yuv420p','-c:a','pcm_s16le',self.raw)
