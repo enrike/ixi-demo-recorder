@@ -1,4 +1,4 @@
-# ixi demo recorder — handoff (2026-12-22)
+# ixi demo recorder — handoff (2026-12-23)
 
 ## Goal and constraints
 
@@ -116,3 +116,17 @@ Keep the audio playing through the outro with the short final fade.
    scene-audio.json, loudness.json and screenshots. Review music and captions.
 5. Continue by adding independent native profiles to apps/ with the shared
    engine; keep source-tag-specific geometry and verify native interaction.
+
+## Web demos (2026-12-23)
+
+- FishTank: actual online site, 1280×720 desktop viewport; scripted population,
+  motion, colour, trails, sound controls and shareable session code. Permanent English.
+- Txalaparta: actual online site, 390×844 portrait touch emulation, Basque UI and
+  permanent Euskara captions; English, Spanish, Icelandic and Basque SRTs.
+  Uses the built-in virtual player in direct mode, not physical microphone input.
+  Checks that real human/virtual-player and machine hits appear in the app log.
+- Both use the shared hybrid encoder, normalization, stereo/outro checks and metadata;
+  web capture uses isolated temporary Pulse/PipeWire null sink and FFmpeg monitor.
+  Close with the online URL rather than native plug-in formats. No app repository edited.
+- Optional Playwright Chromium dependencies; see README. Both join the batch command.
+- First live captures remain to be tested on Ubuntu Studio.
