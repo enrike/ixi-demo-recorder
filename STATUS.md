@@ -136,3 +136,16 @@ Keep the audio playing through the outro with the short final fade.
   900×1050 Xvfb desktop, then measure the exact mobile viewport origin with
   a removable calibration rectangle before recording the cropped X11 region.
   Synthetic crop-location tests passed; the first real mobile capture remains pending.
+
+## ixi audio historical documentary (2026-12-23)
+
+- Independent `ixi-history` profile, outside both batches. Records the actual
+  classic frameset pages and selected related public sites, with four-language
+  captions and the common 1080p hybrid delivery. Founding in London in 2000,
+  first instruments from 2001, workshops, ixiQuarks/ixi lang, both founders'
+  subsequent trajectories, and the 2026 revival. Historical references in metadata.
+- Since the website is silent, use a local soundtrack, default latest FishTank
+  hybrid, or explicit --soundtrack. Repeats with crossfades if necessary and
+  uses the common loudness and final fade. No recordings uploaded.
+- Offline caption tests and synthetic soundtrack mux/loop passed; live website
+  navigation, sound choice and final video need local review.
