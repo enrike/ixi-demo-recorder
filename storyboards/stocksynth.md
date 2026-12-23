@@ -10,7 +10,7 @@ A spatial composition rather than a conventional synthesizer demonstration: star
 
 **YouTube title:** StockSynth — A Spatial Sound Instrument | ixi audio demo
 
-**Description:** StockSynth is a spatial sound instrument by ixi audio. Move a virtual microphone through a field of sixteen sound boxes, explore pitch and stereo position, change playback modes, let the microphone wander autonomously and resample the resulting sound. A native recreation of an ixi audio instrument first made in 2004. Available as Standalone, VST3, LV2 and AU (macOS). Download: https://github.com/enrike/StockSynth/releases — https://www.ixi-audio.net/
+**Description:** StockSynth is a spatial sound instrument by ixi audio. Move a virtual microphone through a field of sixteen sound boxes, explore pitch and stereo position, change playback modes, let the microphone wander autonomously and resample the resulting sound. A native recreation of an ixi audio instrument first made in 2004. Available for Windows, macOS and Linux as standalone applications and plug-ins in VST3, LV2 and AU formats (AU is macOS-only; formats vary by platform). Download: https://github.com/enrike/StockSynth/releases — https://www.ixi-audio.net/
 
 **Thumbnail:** a real frame from scene 11, with the microphone circle overlapping multiple visibly sounding coloured boxes; avoid modal file dialogs.
 
@@ -31,7 +31,7 @@ A spatial composition rather than a conventional synthesizer demonstration: star
 | 11 | 01:39–01:55 | Increase range enough to cover the populated field along the autonomous route; enable Auto move (A). Allow music to develop without mouse intervention. Turn Auto move off and put microphone near the cluster centre if it wanders into an empty area. | Auto move lets the microphone wander and the field play itself. |
 | 12 | 01:55–02:10 | Select one box only; choose internal output as Sampling source, record about 6 seconds of the evolving mix, stop and wait for the real sample to be assigned. Keep other boxes sounding and bring the new sample into the microphone circle. | Resample the instrument's own output and assign it to a box. |
 | 13 | 02:10–02:21 | Save native session, then demonstrate Rec WAV for a few seconds. Keep Play active and microphone placed where at least two sources sound. | Save the field as a session and record your performance to stereo WAV. |
-| 14 | 02:21–02:27 | Keep final layered texture audible; leave controls still. | Available as standalone, VST3, LV2 and AU (macOS). |
+| 14 | 02:21–02:27 | Keep final layered texture audible; leave controls still. | Windows, macOS and Linux — standalone and plug-ins.<br>VST3, LV2 and AU (macOS); formats vary by platform. |
 | 15 | 02:27–02:33 | Continue the same real sound; apply the common 1.5 s fade only at export. | Download at www.ixi-audio.net. |
 
 ## Translated subtitles
@@ -53,7 +53,7 @@ Use the same scene IDs and actual recorded cue times for all four UTF-8 SRT trac
 | 11 | Auto move permite que el micrófono recorra el campo y este suene por sí solo. | Auto move lætur hljóðnemann reika og svæðið spila af sjálfu sér. | Auto move aukerak mikrofonoa noraezean ibiltzen uzten du, eremuak bere kasa jo dezan. |
 | 12 | Remuestrea la salida del instrumento y asígnala a una caja. | Endursamplaðu úttak hljóðfærisins og úthlutaðu því á reit. | Berriz lagindu tresnaren irteera eta esleitu kutxa bati. |
 | 13 | Guarda el campo como sesión y graba la interpretación en WAV estéreo. | Vistaðu svæðið sem vinnulotu og taktu flutninginn upp í steríó WAV. | Gorde eremua saio gisa eta grabatu emanaldia WAV estereo formatuan. |
-| 14 | Disponible en versión autónoma, VST3, LV2 y AU (macOS). | Fæst sem sjálfstætt forrit og sem VST3-, LV2- og AU-viðbætur (AU á macOS). | Aplikazio autonomo gisa eta VST3, LV2 eta AU (macOS) plugin gisa eskuragarri. |
+| 14 | Windows, macOS y Linux — aplicación autónoma y plugins.<br>VST3, LV2 y AU (macOS); según la plataforma. | Windows, macOS og Linux — sjálfstætt forrit og viðbætur.<br>VST3, LV2 og AU (macOS); eftir stýrikerfi. | Windows, macOS eta Linux — aplikazio autonomoa eta pluginak.<br>VST3, LV2 eta AU (macOS); plataformaren arabera. |
 | 15 | Descárgalo en www.ixi-audio.net. | Sæktu forritið á www.ixi-audio.net. | Deskargatu www.ixi-audio.net webgunean. |
 
 ## Native verification and output
