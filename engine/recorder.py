@@ -226,7 +226,8 @@ class Recorder:
         candidate=self.diagnostic/'unvalidated-hybrid.mp4'
         self.check_raw_audio()
         language=getattr(self,'baked_language','en')
-        encode_hybrid(self.raw,candidate,localized_cues(self.cues,self.translations,language),baked_language=language)
+        encode_hybrid(self.raw,candidate,localized_cues(self.cues,self.translations,language),baked_language=language,
+                      audio_options=getattr(self,'audio_options',None))
         meta=json.loads(output('ffprobe','-v','error','-show_streams','-show_format','-of','json',candidate));(self.diagnostic/'ffprobe.json').write_text(json.dumps(meta,indent=2))
         vid=next(s for s in meta['streams'] if s['codec_type']=='video');audio=next(s for s in meta['streams'] if s['codec_type']=='audio');assert (vid['width'],vid['height'])==(1920,1080) and audio['channels']==2
         loud=sp.run(['ffmpeg','-hide_banner','-i',str(candidate),'-vn','-af','volumedetect','-f','null','-'],capture_output=True,text=True,check=True).stderr
