@@ -54,7 +54,7 @@ class WebRecorder(Recorder):
         from playwright.sync_api import sync_playwright
         self.pw=sync_playwright().start()
         w,h=self.size
-        args=['--kiosk','--window-position=0,0',f'--window-size={w},{h}',
+        args=['--start-fullscreen','--window-position=0,0',f'--window-size={w},{h}',
               '--force-device-scale-factor=1','--no-first-run','--disable-dev-shm-usage',
               '--autoplay-policy=user-gesture-required']
         # A browser test input cannot ever expose the real microphone to the site.
@@ -74,6 +74,7 @@ class WebRecorder(Recorder):
         if response is not None and not response.ok:
             raise RuntimeError(f'Cannot load live web application: HTTP {response.status}')
         self.page.bring_to_front();sleep(1)
+        self.fullscreen()
         self.prepare_page()
         self.page.bring_to_front()
         actual=self.page.evaluate('''() => ({width:innerWidth,height:innerHeight,
@@ -81,14 +82,51 @@ class WebRecorder(Recorder):
         (self.diagnostic/'browser-viewport.json').write_text(json.dumps(actual,indent=2))
         if (actual['width'],actual['height'])!=self.size or (self.mobile and not actual['touch']):
             raise RuntimeError('Browser viewport/emulation did not match profile; see browser-viewport.json.')
-        # In kiosk mode the page must fill the Xvfb screen, with no browser chrome.
+        if not self.window_fills_screen():
+            raise RuntimeError('Browser lost fullscreen after page preparation; see browser-window.txt.')
+        self.snapshot('00-browser')
+
+    def window_fills_screen(self):
         active=output('xdotool','getactivewindow').strip()
         geometry=output('xwininfo','-id',active)
         (self.diagnostic/'browser-window.txt').write_text(geometry)
         def number(label):return int(re.search(rf'{label}:\s*(-?\d+)',geometry)[1])
-        if (number('Absolute upper-left X'),number('Absolute upper-left Y'),number('Width'),number('Height'))!=(0,0,w,h):
-            raise RuntimeError('Browser did not cover the Xvfb screen in kiosk mode; see browser-window.txt.')
-        self.snapshot('00-browser')
+        return (number('Absolute upper-left X'),number('Absolute upper-left Y'),
+                number('Width'),number('Height'))==(0,0,*self.size)
+
+    def fullscreen(self):
+        # Startup fullscreen alone is insufficient: Playwright creates the page after
+        # startup and may size its outer window to viewport + browser chrome.
+        # Move the existing browser window into true fullscreen, then wait
+        # for Openbox to apply the geometry before recording the X11 root.
+        cdp=self.page.context.new_cdp_session(self.page)
+        win=cdp.send('Browser.getWindowForTarget')
+        wid=win['windowId']
+        (self.diagnostic/'browser-window-before.json').write_text(json.dumps(win,indent=2))
+        def set_state(state):
+            cdp.send('Browser.setWindowBounds',{'windowId':wid,'bounds':{'windowState':state}})
+        def ready():
+            bounds=cdp.send('Browser.getWindowBounds',{'windowId':wid})
+            (self.diagnostic/'browser-window-cdp.json').write_text(json.dumps(bounds,indent=2))
+            return self.window_fills_screen() and bounds['bounds'].get('windowState')=='fullscreen'
+        try:
+            if ready():return
+            # Reset a stale fullscreen state to let the window manager
+            # apply the transition again with the page's actual window.
+            if win['bounds'].get('windowState')!='normal':
+                set_state('normal');sleep(.5)
+            set_state('fullscreen')
+            try:wait_for(ready,'Chromium fullscreen geometry',8);return
+            except RuntimeError:
+                # A normal Chrome window can also enter fullscreen via its
+                # real keyboard shortcut. Do not toggle an already-fullscreen state.
+                self.page.bring_to_front()
+                if cdp.send('Browser.getWindowBounds',{'windowId':wid})['bounds'].get('windowState')=='fullscreen':
+                    set_state('normal');sleep(.5)
+                run('xdotool','key','F11')
+                wait_for(ready,'Chromium fullscreen geometry (F11)',8)
+        finally:cdp.detach()
+
 
     def log(self,line):
         with (self.diagnostic/'browser.log').open('a',encoding='utf-8') as f:f.write(line+'\n')
