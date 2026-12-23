@@ -13,8 +13,9 @@ ROOT=Path(__file__).resolve().parent
 PROFILES={'lauki':('apps.lauki','LaukiRecorder'), 'slicer':('apps.slicer','SlicerRecorder'), 'spindrum':('apps.spindrum','SpinDrumRecorder'), 'stocksynth':('apps.stocksynth','StockSynthRecorder'), 'grainbox':('apps.grainbox','GrainBoxRecorder')}
 WEB_PROFILES={'fishtank':('apps.fishtank','FishTankRecorder'),'txalaparta':('apps.txalaparta','TxalapartaRecorder')}
 NATIVE_PROFILES=tuple(PROFILES)
-PROFILES.update(WEB_PROFILES)
 BATCH_PROFILES={'all':NATIVE_PROFILES,'all-web':tuple(WEB_PROFILES)}
+WEB_PROFILES['ixi-history']=('apps.ixi_history','IxiHistoryRecorder')
+PROFILES.update(WEB_PROFILES)
 
 
 def profile(name):
@@ -49,7 +50,8 @@ def test_one(name):
         write_fixed_english(baked,folder)
         ass=(folder/'fixed-en.ass').read_text(encoding='utf-8')
         if name in WEB_PROFILES:
-            assert cls.url.rstrip('/').split('://')[1] in ass and 'VST3' not in ass
+            assert cls.url.rstrip('/').split('://')[1] in ass
+            if name!='ixi-history':assert 'VST3' not in ass
             assert language==('eu' if name=='txalaparta' else 'en')
         else:assert 'VST3' in ass
     print(f'{cls.app_name} {cls.version}: offline scene, samples, layout and four-caption tests passed.')
@@ -119,16 +121,29 @@ def record_all(output_root=None, names=NATIVE_PROFILES):
     return 0 if any(status=='OK' for _,status,_ in results) and all(status in ('OK','SKIPPED') for _,status,_ in results) else 1
 
 
+def history_soundtrack(user_path):
+    value=user_path or os.environ.get('IXI_HISTORY_SOUNDTRACK')
+    if value:
+        path=Path(value).expanduser().resolve()
+        if path.is_file():return path
+        raise ValueError(f'Soundtrack not found: {path}')
+    candidates=list((ROOT/'outputs'/'fishtank').glob('*/FishTank-demo-hybrid.mp4'))
+    if candidates:return max(candidates,key=lambda p:p.stat().st_mtime).resolve()
+    raise ValueError('Record FishTank first, or specify an existing audio/video file with --soundtrack PATH.')
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('app',nargs='?',choices=tuple(PROFILES)+tuple(BATCH_PROFILES))
     p.add_argument('binary',nargs='?',help='Path to the released native standalone, or URL for a web profile')
     p.add_argument('--output',type=Path)
+    p.add_argument('--soundtrack',type=Path,help='Local audio/video music file for ixi-history only; defaults to the latest finished FishTank demo')
     p.add_argument('--self-test',action='store_true')
     p.add_argument('--hybrid-from',type=Path,help='Convert an earlier clean demo; original audio and SRTs are preserved')
     p.add_argument('--normalize-video',type=Path,help='Normalize an existing finished MP4 without re-encoding its video')
     p.add_argument('--internal',action='store_true',help=argparse.SUPPRESS)
     a=p.parse_args()
+    if a.soundtrack and a.app!='ixi-history':p.error('--soundtrack is only for ixi-history')
     if a.self_test:
         for name in (PROFILES if a.app is None else BATCH_PROFILES.get(a.app,(a.app,))):test_one(name)
         print('No live GUI or audio capture was included in these offline tests.');return
@@ -144,8 +159,12 @@ def main():
     if not web and (not bin.is_file() or not os.access(bin,os.X_OK)):
         p.error(f'Executable not found: {bin}. Supply the path to {cls.app_name} {cls.version} standalone or configure config.local.json.')
     folder=(a.output or ROOT/'outputs'/a.app/datetime.now().strftime('%Y%m%d-%H%M%S')).expanduser().resolve()
+    soundtrack=None
+    if a.app=='ixi-history':
+        try:soundtrack=history_soundtrack(a.soundtrack)
+        except (ValueError,OSError) as err:p.error(str(err))
     if a.internal:
-        cls(bin,folder).run();return
+        (cls(bin,folder,soundtrack) if soundtrack else cls(bin,folder)).run();return
     if web:
         try:web_dependencies()
         except RuntimeError as err:p.error(str(err))
@@ -160,6 +179,7 @@ def main():
     cmd=['xvfb-run','-a','-s',f'-screen 0 {w}x{h}x24 -nolisten tcp',
          'dbus-run-session','--','env','-u','WAYLAND_DISPLAY','GDK_BACKEND=x11','GTK_USE_PORTAL=0',
          sys.executable,str(Path(__file__).resolve()),a.app,str(bin),'--output',str(folder),'--internal']
+    if soundtrack:cmd+=['--soundtrack',str(soundtrack)]
     os.execvp(cmd[0],cmd)
 
 
