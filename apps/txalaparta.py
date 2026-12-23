@@ -75,3 +75,12 @@ class TxalapartaRecorder(WebRecorder):
 def self_test(folder):
     assert TxalapartaRecorder.size==(390,844) and TxalapartaRecorder.mobile
     assert TxalapartaRecorder.baked_language=='eu' and TxalapartaRecorder.url.startswith('https://')
+
+    # The physical Chromium window is larger than the mobile viewport. Ensure
+    # the recorder can locate an offset, exact-size viewport before capture.
+    sw,sh=TxalapartaRecorder.screen_size();w,h=TxalapartaRecorder.size
+    colour=(41,237,177);bg=bytes((15,18,24));x,y=60,85
+    assert sw>=x+w and sh>=y+h
+    rows=[bg*sw for _ in range(sh)]
+    rows[y:y+h]=[bg*x+bytes(colour)*w+bg*(sw-x-w)]*h
+    assert TxalapartaRecorder.locate_colour_rect(b''.join(rows),(sw,sh),(w,h),colour)==(x,y)
