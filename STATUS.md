@@ -128,5 +128,5 @@ Keep the audio playing through the outro with the short final fade.
 - Both use the shared hybrid encoder, normalization, stereo/outro checks and metadata;
   web capture uses isolated temporary Pulse/PipeWire null sink and FFmpeg monitor.
   Close with the online URL rather than native plug-in formats. No app repository edited.
-- Optional Playwright Chromium dependencies; see README. Both join the batch command.
+- Optional Playwright Chromium dependencies; see README. The separate `all-web` batch records both web profiles; `all` remains native-only.
 - First live captures remain to be tested on Ubuntu Studio.
