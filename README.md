@@ -96,7 +96,7 @@ Android/iOS device test. The browser uses a clean temporary profile.
 An optional URL may be supplied as the second argument, configured in
 `config.local.json`, or set via `IXI_FISHTANK_URL` / `IXI_TXALAPARTA_URL`.
 
-To record all configured or available applications sequentially:
+To record all configured or available **native standalone applications only** sequentially:
 
 ```sh
 ./record-demo.sh all
@@ -105,7 +105,13 @@ To record all configured or available applications sequentially:
 Set each executable path once in `config.local.json` (see
 `config.example.json`), use the existing `IXI_<APP>_BIN` environment
 variables, or place executable binaries under `executables/`.
-The batch runs each configured native executable in its own Xvfb/D-Bus/JACK session, then the two web profiles in separate Xvfb/D-Bus/browser sessions if the optional web dependencies are installed.
+This batch runs each configured native executable in its own Xvfb/D-Bus/JACK session. FishTank and Txalaparta are excluded, even when web dependencies are installed. To record just the two web applications in separate browser sessions, activate the virtual environment and run:
+
+```sh
+./record-demo.sh all-web
+```
+
+Both batch commands accept `--output`.
 Unavailable executable paths are reported as skipped; a failed capture does
 not stop the remaining apps. A final summary lists results and output
 directories. The command exits nonzero if any attempted recording fails
