@@ -120,7 +120,7 @@ Keep the audio playing through the outro with the short final fade.
 ## Web demos (2026-12-23)
 
 - FishTank: actual online site, 1280×720 desktop viewport; scripted population,
-  motion, colour, trails, sound controls and shareable session code. Permanent English.
+  motion, colour, trails, proximity resonances and shareable session code (hidden audio controls omitted). Permanent English.
 - Txalaparta: actual online site, 390×844 portrait touch emulation, Basque UI and
   permanent Euskara captions; English, Spanish, Icelandic and Basque SRTs.
   Uses the built-in virtual player in direct mode, not physical microphone input.
