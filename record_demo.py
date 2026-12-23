@@ -15,6 +15,7 @@ WEB_PROFILES={'fishtank':('apps.fishtank','FishTankRecorder'),'txalaparta':('app
 NATIVE_PROFILES=tuple(PROFILES)
 BATCH_PROFILES={'all':NATIVE_PROFILES,'all-web':tuple(WEB_PROFILES)}
 WEB_PROFILES['ixi-history']=('apps.ixi_history','IxiHistoryRecorder')
+WEB_PROFILES['fishtank-ambient']=('apps.fishtank_ambient','FishTankAmbientRecorder')
 PROFILES.update(WEB_PROFILES)
 
 
@@ -28,6 +29,9 @@ def test_one(name):
     mod,cls=profile(name)
     with tempfile.TemporaryDirectory(prefix='ixi-test-') as tmp:
         folder=Path(tmp);mod.self_test(folder)
+        if getattr(cls,'audio_only',False):
+            print(f'{cls.app_name}: offline sparse soundtrack settings passed.')
+            return
         # Ensure every actual scene message has all three translations.
         tree=ast.parse(textwrap.dedent(inspect.getsource(cls.perform)))
         messages=[INTRO]
@@ -127,9 +131,16 @@ def history_soundtrack(user_path):
         path=Path(value).expanduser().resolve()
         if path.is_file():return path
         raise ValueError(f'Soundtrack not found: {path}')
-    candidates=list((ROOT/'outputs'/'fishtank').glob('*/FishTank-demo-hybrid.mp4'))
+    base=ROOT/'outputs'/'fishtank-ambient'
+    candidates=list(base.glob('*/FishTank-ambient.wav'))
     if candidates:return max(candidates,key=lambda p:p.stat().st_mtime).resolve()
-    raise ValueError('Record FishTank first, or specify an existing audio/video file with --soundtrack PATH.')
+    folder=base/datetime.now().strftime('%Y%m%d-%H%M%S')
+    print('Creating a separate sparse FishTank soundtrack for the documentary...',flush=True)
+    subprocess.run([sys.executable,str(Path(__file__).resolve()),'fishtank-ambient',
+                    '--output',str(folder)],check=True)
+    path=folder/'FishTank-ambient.wav'
+    if not path.is_file():raise ValueError('The sparse soundtrack was not produced successfully.')
+    return path.resolve()
 
 
 def main():
@@ -137,7 +148,7 @@ def main():
     p.add_argument('app',nargs='?',choices=tuple(PROFILES)+tuple(BATCH_PROFILES))
     p.add_argument('binary',nargs='?',help='Path to the released native standalone, or URL for a web profile')
     p.add_argument('--output',type=Path)
-    p.add_argument('--soundtrack',type=Path,help='Local audio/video music file for ixi-history only; defaults to the latest finished FishTank demo')
+    p.add_argument('--soundtrack',type=Path,help='Local audio/video music file for ixi-history only; defaults to the separate sparse FishTank soundtrack')
     p.add_argument('--self-test',action='store_true')
     p.add_argument('--hybrid-from',type=Path,help='Convert an earlier clean demo; original audio and SRTs are preserved')
     p.add_argument('--normalize-video',type=Path,help='Normalize an existing finished MP4 without re-encoding its video')
@@ -162,7 +173,7 @@ def main():
     soundtrack=None
     if a.app=='ixi-history':
         try:soundtrack=history_soundtrack(a.soundtrack)
-        except (ValueError,OSError) as err:p.error(str(err))
+        except (ValueError,OSError,subprocess.CalledProcessError) as err:p.error(str(err))
     if a.internal:
         (cls(bin,folder,soundtrack) if soundtrack else cls(bin,folder)).run();return
     if web:
