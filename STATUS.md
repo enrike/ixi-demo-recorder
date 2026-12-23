@@ -13,7 +13,8 @@ The deliverable for each demo is a 1920x1080 hybrid MP4 with permanent English
 subtitles below the app and room below that for optional YouTube captions.
 Provide matching UTF-8 SRT tracks in English, Spanish, Icelandic, and Basque,
 a title/description, and a real thumbnail preview. Start with an explanation
-of ixi audio; close with Standalone, VST3, LV2 and AU (macOS), and the ixi URL.
+of ixi audio; close with Windows, macOS and Linux availability as standalone
+and plug-ins (VST3, LV2, AU on macOS; formats vary by platform), and the ixi URL.
 Keep the audio playing through the outro with the short final fade.
 
 ## Current state
@@ -81,6 +82,15 @@ Keep the audio playing through the outro with the short final fade.
   partial audio good; review the finished video before publication. D-Bus
   and portal warnings did not prevent successful export. GrainBox's native
   recording remains pending.
+
+- Common closing caption now names the three platforms and all plug-in
+  formats, with matching Spanish, Icelandic and Basque translations. The
+  format scene holds seven seconds. Existing baked MP4s are not changed.
+- `./record-demo.sh all` processes all configured executable profiles
+  sequentially, skips missing binaries, continues after failures and prints
+  a result summary. Five offline tests and mocked batch sequencing passed;
+  the new two-line caption fits in the rendered English band. Native batch
+  capture remains to be tested on the user's machine.
 
 ## Next steps
 
