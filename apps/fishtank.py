@@ -10,9 +10,9 @@ C07="Trails leave traces on screen and introduce stereo echoes."
 C08="Objects also excite resonances when they pass close to one another."
 C09="Share generates a link and a session code for the current situation."
 C_RANDOM="Random creates a new audiovisual situation instantly."
-C_LOAD="Paste a saved code or link and press Load to restore that situation."
+C_LOAD="Load returns immediately to the saved situation."
 C_MORPH="Morph gradually transforms the current situation into a random one (30 s to 5 min)."
-C_TARGET="Morph into smoothly approaches a situation specified by a saved code or link."
+C_TARGET="With Morph into, choose the destination yourself using a saved link or code."
 C10="Let the system evolve without further intervention."
 C11="Play FishTank online in your browser. No installation required."
 C12="enrike.ixi-audio.net/FishTank"
@@ -27,9 +27,9 @@ TRANSLATIONS={
     C08:["Los objetos también excitan resonancias al pasar cerca unos de otros.","Hlutirnir örva einnig ómun þegar þeir fara nálægt hver öðrum.","Objektuek elkarrengandik hurbil igarotzean ere erresonantziak pizten dituzte."],
     C09:["Share genera un enlace y un código de sesión para la situación actual.","Share býr til vefslóð og lotukóða fyrir núverandi stöðu.","Share botoiak uneko egoeraren esteka eta saio-kodea sortzen ditu."],
     C_RANDOM:["Random crea al instante una nueva situación audiovisual.","Random býr samstundis til nýja hljóð- og myndræna stöðu.","Random botoiak berehala ikus-entzunezko egoera berri bat sortzen du."],
-    C_LOAD:["Pega un código o enlace guardado y pulsa Load para restaurar esa situación.","Límdu inn vistaðan kóða eða vefslóð og ýttu á Load til að endurheimta stöðuna.","Itsatsi gordetako kode edo esteka bat eta sakatu Load egoera berreskuratzeko."],
+    C_LOAD:["Load recupera de inmediato la situación guardada.","Load endurheimtir vistuðu stöðuna samstundis.","Load botoiak berehala berreskuratzen du gordetako egoera."],
     C_MORPH:["Morph transforma gradualmente la situación en otra aleatoria (de 30 s a 5 min).","Morph breytir stöðunni smám saman í aðra af handahófi (30 sek. til 5 mín.).","Morph botoiak egoera pixkanaka ausazko beste egoera batera eraldatzen du (30 s-tik 5 min-ra)."],
-    C_TARGET:["Morph into transforma suavemente la situación hacia otra definida por un código o enlace.","Morph into færir stöðuna smám saman í átt að stöðu sem vistuð vefslóð eða kóði skilgreinir.","Morph into botoiak egoera pixkanaka gordetako kode edo esteka batek zehaztutako egoerara hurbiltzen du."],
+    C_TARGET:["Con Morph into, elige tú la situación de destino mediante un enlace o código guardado.","Með Morph into getur þú valið áfangastöðuna með vistaðri vefslóð eða kóða.","Morph into botoiarekin helmugako egoera zeuk aukeratzen duzu, gordetako esteka edo kode baten bidez."],
     C10:["Deja que el sistema evolucione sin intervenir más.","Leyfðu kerfinu að þróast án frekari íhlutunar.","Utzi sistemari bere kabuz garatzen."],
     C11:["Usa FishTank en línea desde el navegador. No requiere instalación.","Notaðu FishTank á netinu í vafranum. Engrar uppsetningar er þörf.","Erabili FishTank sarean, arakatzailean. Ez du instalaziorik behar."],
     C12:["enrike.ixi-audio.net/FishTank","enrike.ixi-audio.net/FishTank","enrike.ixi-audio.net/FishTank"],
@@ -101,20 +101,19 @@ class FishTankRecorder(WebRecorder):
         (self.diagnostic/'session-url.txt').write_text(link,encoding='utf-8')
         self.hold(6);self.tap('#closeSituation');self.end_scene()
         self.begin('10-random',C_RANDOM);self.reveal();self.tap('#randomize');self.hold(8);self.end_scene()
-        self.begin('11-morph-into',C_TARGET);self.restore(link,'#morphIntoSituation')
+        self.begin('11-morph',C_MORPH);self.reveal();self.tap('#morphSituation')
         self.page.locator('#morphStatus').wait_for(state='visible')
         self.hold(20);self.end_scene()
         self.stop_morph()
-        self.begin('12-restore',C_LOAD);self.restore(code);self.hold(7);self.end_scene()
-        self.begin('13-morph',C_MORPH);self.reveal();self.tap('#morphSituation')
+        self.begin('12-morph-into',C_TARGET);self.restore(link,'#morphIntoSituation')
         self.page.locator('#morphStatus').wait_for(state='visible')
         self.hold(20);self.end_scene()
         self.stop_morph()
         # Restore the known audible situation before the final listening passage.
-        self.begin('14-restore-for-outro',C_LOAD);self.restore(code);self.hold(3);self.end_scene()
-        self.begin('15-listen',C10);self.hold(11);self.end_scene()
-        self.begin('16-online',C11);self.hold(7);self.end_scene()
-        self.begin('17-link',C12);self.hold(5);self.end_scene();self.cues[-1][1]=self.elapsed()
+        self.begin('13-restore',C_LOAD);self.restore(code);self.hold(7);self.end_scene()
+        self.begin('14-listen',C10);self.hold(11);self.end_scene()
+        self.begin('15-online',C11);self.hold(7);self.end_scene()
+        self.begin('16-link',C12);self.hold(5);self.end_scene();self.cues[-1][1]=self.elapsed()
 
 def self_test(folder):
     assert FishTankRecorder.size==(1280,720) and not FishTankRecorder.mobile
