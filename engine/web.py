@@ -86,6 +86,7 @@ class WebRecorder(Recorder):
         if not self.mobile:self.fullscreen()
         self.prepare_page()
         self.page.bring_to_front()
+        if self.mobile:self.enlarge_mobile_window()
         actual=self.page.evaluate('''() => ({width:innerWidth,height:innerHeight,
               touch:navigator.maxTouchPoints,screen:[screen.width,screen.height],url:location.href})''')
         (self.diagnostic/'browser-viewport.json').write_text(json.dumps(actual,indent=2))
@@ -98,18 +99,61 @@ class WebRecorder(Recorder):
             raise RuntimeError('Browser lost fullscreen after page preparation; see browser-window.txt.')
         self.snapshot('00-browser')
 
+    def enlarge_mobile_window(self):
+        # Playwright sizes the outer window to viewport + an estimated Chrome
+        # toolbar height. On real X11 the estimate can leave 12 px clipped.
+        # Resize the already-created normal window, preserving the emulated
+        # viewport metrics. Leave generous space below the page.
+        sw,sh=self.screen_size();w,h=self.size
+        target_w=min(sw-24,w+260);target_h=min(sh-24,h+156)
+        active=output('xdotool','getactivewindow').strip()
+        def ready():
+            geometry=output('xwininfo','-id',active)
+            (self.diagnostic/'browser-window.txt').write_text(geometry)
+            def number(label):return int(re.search(rf'{label}:\s*(-?\d+)',geometry)[1])
+            return number('Width')>=w+80 and number('Height')>=h+130
+        if not ready():
+            session=self.page.context.new_cdp_session(self.page)
+            try:
+                win=session.send('Browser.getWindowForTarget')
+                if win['bounds'].get('windowState')!='normal':
+                    session.send('Browser.setWindowBounds',{'windowId':win['windowId'],
+                                 'bounds':{'windowState':'normal'}})
+                    self.page.wait_for_timeout(300)
+                session.send('Browser.setWindowBounds',{'windowId':win['windowId'],
+                             'bounds':{'left':0,'top':0,'width':target_w,'height':target_h}})
+            except Exception as err:
+                self.log('Mobile host CDP resize: '+str(err))
+            finally:session.detach()
+            try:wait_for(ready,'larger Chromium mobile host window',5)
+            except RuntimeError:
+                run('xdotool','windowsize',active,target_w,target_h)
+                wait_for(ready,'larger Chromium mobile host window (X11)',5)
+        self.page.wait_for_timeout(500)
+
     @staticmethod
     def locate_colour_rect(raw, screen, size, colour):
         """Locate an unscaled, unobscured viewport rectangle in a root RGB image."""
         sw,sh=screen;w,h=size
         if len(raw)!=sw*sh*3:raise ValueError('Unexpected root screenshot dimensions')
-        pattern=bytes(colour)*w
+        # X11 and Chrome can apply a colour-profile conversion. Identify the
+        # dominant nearby solid colour in the raw screenshot before enforcing
+        # exact pixel geometry. Keep the tolerance narrow and verify all rows.
+        from collections import Counter
+        candidates=Counter()
+        for y in range(0,sh,12):
+            for x in range(0,sw,12):
+                i=(y*sw+x)*3;pixel=raw[i:i+3]
+                if all(abs(a-b)<=24 for a,b in zip(pixel,colour)):candidates[pixel]+=1
+        if candidates:colour=candidates.most_common(1)[0][0]
+        colour=bytes(colour)
+        pattern=colour*w
         matches=[]
         for y in range(sh):
             row=raw[y*sw*3:(y+1)*sw*3]
             x=row.find(pattern)
             if x<0 or x%3:continue
-            if (x>=3 and row[x-3:x]==bytes(colour)) or row[x+len(pattern):x+len(pattern)+3]==bytes(colour):
+            if (x>=3 and row[x-3:x]==colour) or row[x+len(pattern):x+len(pattern)+3]==colour:
                 continue
             matches.append((x//3,y))
         if len(matches)==h and all(x==matches[0][0] and y==matches[0][1]+i
