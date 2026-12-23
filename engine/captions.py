@@ -104,7 +104,7 @@ def verify_fixed_captions(path, cues, language='en'):
     print(f'Fixed {language} captions verified in rendered frames.',flush=True)
 
 
-def encode_hybrid(src, final, cues, from_clean=False, baked_language='en'):
+def encode_hybrid(src, final, cues, from_clean=False, baked_language='en', audio_options=None):
     """Render permanent captions, leaving a separate lower area for optional captions.
 
     The previous clean version had its 970-pixel content at the top; crop that
@@ -121,7 +121,7 @@ def encode_hybrid(src, final, cues, from_clean=False, baked_language='en'):
             audio=['-c:a','copy']
         else:
             fade=f'afade=t=out:st={max(0,media_duration(src)-1.5):.3f}:d=1.5'
-            audio_filter,report=normalization_plan(src,fade)
+            audio_filter,report=normalization_plan(src,fade,**(audio_options or {}))
             report_path=final.parent/'loudness.json'
             write_report(report_path,report)
             audio=['-af',audio_filter,'-c:a','aac','-b:a','256k']
