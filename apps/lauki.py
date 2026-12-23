@@ -3,12 +3,11 @@ import json, shutil, tempfile, wave
 from pathlib import Path
 from engine.recorder import Recorder
 from engine.util import sleep, wait_for, write_sample, SAMPLE_RATE
-from engine.captions import INTRO, FORMATS, DOWNLOAD, LANGUAGES, write_captions, read_srt, write_fixed_english
+from engine.captions import INTRO, FORMATS, DOWNLOAD, FORMAT_TRANSLATIONS, FORMAT_DESCRIPTION, LANGUAGES, write_captions, read_srt, write_fixed_english
 
 TITLE = 'Lauki — Spatial Sampler | ixi audio demo'
-DESCRIPTION = ('Lauki is a spatial sampler by ixi audio. Explore sound, pitch and stereo space through a field of playable pads, with live looping, sample editing and resampling. Available as a standalone instrument and as VST3, LV2 and AU plug-ins (formats vary by platform).\n\nDownload: https://github.com/enrike/Lauki/releases\nMore about ixi audio: https://www.ixi-audio.net/\n')
+DESCRIPTION = ('Lauki is a spatial sampler by ixi audio. Explore sound, pitch and stereo space through a field of playable pads, with live looping, sample editing and resampling. ' + FORMAT_DESCRIPTION + '\n\nDownload: https://github.com/enrike/Lauki/releases\nMore about ixi audio: https://www.ixi-audio.net/\n')
 INTRO = 'ixi audio is an experimental music software and artistic research project.'
-FORMATS = 'Available as standalone, VST3, LV2 and AU (macOS).'
 DOWNLOAD = 'Download at www.ixi-audio.net.'
 TRANSLATIONS = {
     "ixi audio is an experimental music software and artistic research project.": [
@@ -71,11 +70,7 @@ TRANSLATIONS = {
         "Taktu flutninginn upp beint í steríó WAV-skrá.",
         "Grabatu zure emanaldia zuzenean WAV estereo fitxategi batean."
     ],
-    "Available as standalone, VST3, LV2 and AU (macOS).": [
-        "Disponible en versión autónoma (standalone),\nVST3, LV2 y AU (macOS).",
-        "Fæst sem sjálfstætt forrit og sem\nVST3-, LV2- og AU-viðbætur (AU á macOS).",
-        "Aplikazio autonomo (standalone) gisa eta\nVST3, LV2 eta AU (macOS) plugin gisa eskuragarri."
-    ],
+    FORMATS: FORMAT_TRANSLATIONS,
     "Download at www.ixi-audio.net.": [
         "Descárgalo en www.ixi-audio.net.",
         "Sæktu Lauki á www.ixi-audio.net.",
@@ -164,7 +159,7 @@ class LaukiRecorder(Recorder):
         if saved.get('global',{}).get('pitchGrid')!='scale':raise RuntimeError('Scale grid was not applied.')
         self.begin('12-wav','Record your performance directly to a stereo WAV file.');self.ctrl('rec_wav');self.hold(5);self.ctrl('rec_wav');self.hold(1.5);self.end_scene()
         if not list(self.home.rglob('lauki_*.wav')):raise RuntimeError('No performance WAV found: check Rec WAV screenshot.')
-        self.begin('13-formats',FORMATS);self.hold(5);self.end_scene()
+        self.begin('13-formats',FORMATS);self.hold(7);self.end_scene()
         self.begin('14-download',DOWNLOAD);self.hold(4);self.end_scene();self.cues[-1][1]=self.elapsed()
     def right(self):return self.geo.right
 
