@@ -137,12 +137,16 @@ source .venv/bin/activate
 ```
 
 With no soundtrack argument the recorder uses the latest validated
-`outputs/fishtank/*/FishTank-demo-hybrid.mp4`. Set `IXI_HISTORY_SOUNDTRACK`
+`outputs/fishtank-ambient/*/FishTank-ambient.wav`, creating it automatically
+if none exists. To record a fresh three-minute ambient soundtrack separately,
+run `./record-demo.sh fishtank-ambient`. This uses 16 objects, slow motion,
+low event density, limited polyphony and long resonances in the actual FishTank
+sound engine. It records only stereo WAV, not a video or hidden audio controls.
+The normal FishTank demo is unchanged. Set `IXI_HISTORY_SOUNDTRACK`
 or supply a file if it is stored elsewhere. The website itself is
 silent; the sound is explicitly credited as a separate local soundtrack,
 not live website audio. Long tracks are trimmed to the video; shorter
-tracks repeat with 1.5-second crossfades. The common loudness and final
-fade checks still apply. The selected audio file stays local.
+tracks repeat with 1.5-second crossfades. The documentary targets -23 LUFS and -6 dBTP maximum, with the common final fade and validation. Native and ordinary web demos keep their existing loudness targets. The selected audio file stays local.
 Historical sources are listed in the generated YouTube description.
 
 ## Output
