@@ -149,3 +149,9 @@ Keep the audio playing through the outro with the short final fade.
   uses the common loudness and final fade. No recordings uploaded.
 - Offline caption tests and synthetic soundtrack mux/loop passed; live website
   navigation, sound choice and final video need local review.
+
+- Historical documentary soundtrack revised: default separate FishTank-ambient
+  WAV (auto-created if absent), not the energetic FishTank demo. 16 slow objects,
+  18% density, event rate 1/s, 4 encounter voices, 5 s decay, 65–1800 Hz range.
+  History normalization alone targets -23 LUFS and -6 dBTP. Both batches remain
+  unchanged. Live sparse soundtrack needs local listening review.
