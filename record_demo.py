@@ -12,7 +12,9 @@ from engine.audio import normalize_existing
 ROOT=Path(__file__).resolve().parent
 PROFILES={'lauki':('apps.lauki','LaukiRecorder'), 'slicer':('apps.slicer','SlicerRecorder'), 'spindrum':('apps.spindrum','SpinDrumRecorder'), 'stocksynth':('apps.stocksynth','StockSynthRecorder'), 'grainbox':('apps.grainbox','GrainBoxRecorder')}
 WEB_PROFILES={'fishtank':('apps.fishtank','FishTankRecorder'),'txalaparta':('apps.txalaparta','TxalapartaRecorder')}
+NATIVE_PROFILES=tuple(PROFILES)
 PROFILES.update(WEB_PROFILES)
+BATCH_PROFILES={'all':NATIVE_PROFILES,'all-web':tuple(WEB_PROFILES)}
 
 
 def profile(name):
@@ -85,10 +87,10 @@ def web_dependencies():
     if missing:raise RuntimeError('Missing web dependencies: '+', '.join(missing))
 
 
-def record_all(output_root=None):
-    """Run native and web profiles one at a time in independent sessions."""
+def record_all(output_root=None, names=NATIVE_PROFILES):
+    """Run only the selected batch profiles in independent sessions."""
     results=[]
-    for name in PROFILES:
+    for name in names:
         try:
             binary=web_url_for(name,None) if name in WEB_PROFILES else binary_for(name,None)
         except (OSError,ValueError,TypeError) as err:
@@ -119,7 +121,7 @@ def record_all(output_root=None):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('app',nargs='?',choices=tuple(PROFILES)+('all',))
+    p.add_argument('app',nargs='?',choices=tuple(PROFILES)+tuple(BATCH_PROFILES))
     p.add_argument('binary',nargs='?',help='Path to the released native standalone, or URL for a web profile')
     p.add_argument('--output',type=Path)
     p.add_argument('--self-test',action='store_true')
@@ -128,14 +130,14 @@ def main():
     p.add_argument('--internal',action='store_true',help=argparse.SUPPRESS)
     a=p.parse_args()
     if a.self_test:
-        for name in (PROFILES if a.app in (None,'all') else [a.app]):test_one(name)
+        for name in (PROFILES if a.app is None else BATCH_PROFILES.get(a.app,(a.app,))):test_one(name)
         print('No live GUI or audio capture was included in these offline tests.');return
     if a.hybrid_from:hybrid_from_clean(a.hybrid_from);return
     if a.normalize_video:normalize_existing(a.normalize_video);return
-    if a.app=='all':
-        if a.binary or a.internal:p.error('For all, configure executable paths in config.local.json; do not supply a single binary.')
-        sys.exit(record_all(a.output))
-    if not a.app:p.error('Choose an application: '+', '.join(PROFILES)+', all')
+    if a.app in BATCH_PROFILES:
+        if a.binary or a.internal:p.error('For batch recording, use config.local.json; do not supply a single path or URL.')
+        sys.exit(record_all(a.output,BATCH_PROFILES[a.app]))
+    if not a.app:p.error('Choose an application: '+', '.join(PROFILES)+', all, all-web')
     mod,cls=profile(a.app);web=a.app in WEB_PROFILES
     try:bin=web_url_for(a.app,a.binary) if web else binary_for(a.app,a.binary)
     except (ValueError,TypeError) as err:p.error(str(err))
