@@ -3,5 +3,7 @@
   "slicer": "/absolute/path/to/Standalone/Slicer",
   "spindrum": "/absolute/path/to/Standalone/SpinDrum",
   "stocksynth": "/absolute/path/to/Standalone/StockSynth",
-  "grainbox": "/absolute/path/to/Standalone/GrainBox"
+  "grainbox": "/absolute/path/to/Standalone/GrainBox",
+  "fishtank": "https://enrike.ixi-audio.net/FishTank/",
+  "txalaparta": "https://enrike.ixi-audio.net/Txalaparta/"
 }
