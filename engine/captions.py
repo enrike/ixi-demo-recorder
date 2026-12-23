@@ -33,6 +33,13 @@ def write_captions(cues, folder, prefix, translations):
         (folder/f'{prefix}-{lang}.srt').write_text('\n'.join(lines),encoding='utf-8')
 
 
+def localized_cues(cues, translations, language='en'):
+    """Select the permanent subtitle language, preserving the recorded timing."""
+    index=LANGUAGES.index(language)
+    if index==0:return cues
+    return [[a,b,translations[english][index-1]] for a,b,english in cues]
+
+
 def read_srt(path):
     """Read the UTF-8 SRT emitted by this recorder, preserving exact timing."""
     def seconds(stamp_text):
@@ -57,7 +64,7 @@ def ass_stamp(sec):
 
 
 def write_fixed_english(cues, folder):
-    """Keep the English line(s) below the app, above the player caption area."""
+    """Keep the permanent caption line(s) below the app, above the player caption area."""
     header='''[Script Info]
 ScriptType: v4.00+
 PlayResX: 1920
@@ -80,7 +87,7 @@ def media_duration(path):
     return float(output('ffprobe','-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',path).strip())
 
 
-def verify_fixed_captions(path, cues):
+def verify_fixed_captions(path, cues, language='en'):
     # Inspect rendered pixels in the band, not just the presence of SRT files.
     duration=media_duration(path)
     indexes=sorted(set((0,len(cues)//2,len(cues)-1)))
@@ -93,12 +100,12 @@ def verify_fixed_captions(path, cues):
              'crop=1920:80:0:858,format=gray','-frames:v','1','-f','rawvideo','-pix_fmt','gray','-']
         buf=subprocess.run(cmd,check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE).stdout
         if len(buf)!=1920*80 or sum(v>180 for v in buf)<70:
-            raise RuntimeError(f'Fixed English caption not visible at {t:.2f}s.')
-    print('Fixed English captions verified in rendered frames.',flush=True)
+            raise RuntimeError(f'Fixed {language} caption not visible at {t:.2f}s.')
+    print(f'Fixed {language} captions verified in rendered frames.',flush=True)
 
 
-def encode_hybrid(src, final, cues, from_clean=False):
-    """Render fixed English, leaving a separate lower area for optional captions.
+def encode_hybrid(src, final, cues, from_clean=False, baked_language='en'):
+    """Render permanent captions, leaving a separate lower area for optional captions.
 
     The previous clean version had its 970-pixel content at the top; crop that
     known padding when converting it. Retain the original AAC audio unchanged
@@ -119,7 +126,7 @@ def encode_hybrid(src, final, cues, from_clean=False):
             write_report(report_path,report)
             audio=['-af',audio_filter,'-c:a','aac','-b:a','256k']
         run('ffmpeg','-hide_banner','-y','-loglevel','warning','-i',src,'-vf',filt,'-c:v','libx264','-preset','medium','-crf','19','-pix_fmt','yuv420p',*audio,'-movflags','+faststart',final,cwd=folder)
-    verify_fixed_captions(final,cues)
+    verify_fixed_captions(final,cues,baked_language)
     if not from_clean:verify_normalization(final,report,report_path)
 
 
