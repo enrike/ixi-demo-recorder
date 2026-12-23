@@ -10,7 +10,7 @@ A gradual transformation from isolated granules into a dense, spatially varied s
 
 **YouTube title:** GrainBox — Two Granular Sound Spaces | ixi audio demo
 
-**Description:** GrainBox is a granular instrument by ixi audio. Transform two sounds into independent clouds of grains, explore duration, density, rate, randomness, stereo spread and reverb, then resample the mixture and granulate it again. A native recreation of an ixi audio instrument first made in 2004 in SuperCollider. Available as Standalone, VST3, LV2 and AU (macOS). Download: https://github.com/enrike/GrainBox/releases — https://www.ixi-audio.net/
+**Description:** GrainBox is a granular instrument by ixi audio. Transform two sounds into independent clouds of grains, explore duration, density, rate, randomness, stereo spread and reverb, then resample the mixture and granulate it again. A native recreation of an ixi audio instrument first made in 2004 in SuperCollider. Available for Windows, macOS and Linux as standalone applications and plug-ins in VST3, LV2 and AU formats (AU is macOS-only; formats vary by platform). Download: https://github.com/enrike/GrainBox/releases — https://www.ixi-audio.net/
 
 **Thumbnail:** a real frame from scene 11 showing both waveforms, active grain marks and the coloured control boxes, with no dialogs.
 
@@ -31,7 +31,7 @@ A gradual transformation from isolated granules into a dense, spatially varied s
 | 11 | 02:00–02:16 | Alternate active A/B with Tab, then move one or two controls slowly in each. Let the two textures coexist with different density, speed and reverb for at least 8 seconds; do not rush this listening passage. | Both spaces play together, with independent controls and reverb. |
 | 12 | 02:16–02:33 | Select B as active. Set Sampling source to GrainBox output; record the combined sounds for about 7 seconds, stop, wait for the new sample in B. Keep A running. Move blue and orange in B to fragment the resampled mixture again. | Resample both spaces, then granulate the resulting sound again. |
 | 13 | 02:33–02:44 | Save native session and demonstrate Rec WAV; audition a final balanced mixture. Keep the two spaces active. | Save both spaces in a session and record the performance to stereo WAV. |
-| 14 | 02:44–02:50 | Leave a steady two-space texture audible underneath the format caption. | Available as standalone, VST3, LV2 and AU (macOS). |
+| 14 | 02:44–02:50 | Leave a steady two-space texture audible underneath the format caption. | Windows, macOS and Linux — standalone and plug-ins.<br>VST3, LV2 and AU (macOS); formats vary by platform. |
 | 15 | 02:50–02:56 | Leave sound running through the website caption; apply the common 1.5 s fade in post only. | Download at www.ixi-audio.net. |
 
 ## Translated subtitles
@@ -53,7 +53,7 @@ Use the same scene IDs and actual recorded cue times for all four UTF-8 SRT trac
 | 11 | Los dos espacios suenan conjuntamente, con controles y reverberación independientes. | Bæði svæðin spila saman með sjálfstæðum stýringum og bergmálshljómi. | Bi eremuek batera jotzen dute, kontrol eta erreberberazio independenteekin. |
 | 12 | Remuestrea los dos espacios y vuelve a granularizar el sonido resultante. | Endursamplaðu bæði svæðin og kornavinnðu hljóðið sem verður til aftur. | Berriz lagindu bi eremuak eta bihurtu sortutako soinua berriro grano. |
 | 13 | Guarda los dos espacios en una sesión y graba la interpretación en WAV estéreo. | Vistaðu bæði svæðin í vinnulotu og taktu flutninginn upp í steríó WAV. | Gorde bi eremuak saio batean eta grabatu emanaldia WAV estereo formatuan. |
-| 14 | Disponible en versión autónoma, VST3, LV2 y AU (macOS). | Fæst sem sjálfstætt forrit og sem VST3-, LV2- og AU-viðbætur (AU á macOS). | Aplikazio autonomo gisa eta VST3, LV2 eta AU (macOS) plugin gisa eskuragarri. |
+| 14 | Windows, macOS y Linux — aplicación autónoma y plugins.<br>VST3, LV2 y AU (macOS); según la plataforma. | Windows, macOS og Linux — sjálfstætt forrit og viðbætur.<br>VST3, LV2 og AU (macOS); eftir stýrikerfi. | Windows, macOS eta Linux — aplikazio autonomoa eta pluginak.<br>VST3, LV2 eta AU (macOS); plataformaren arabera. |
 | 15 | Descárgalo en www.ixi-audio.net. | Sæktu forritið á www.ixi-audio.net. | Deskargatu www.ixi-audio.net webgunean. |
 
 ## Native verification and output
