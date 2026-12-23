@@ -55,6 +55,7 @@ TRANSLATIONS={
 class IxiHistoryRecorder(WebRecorder):
     app_name='ixi-history';version='2000–2026';url='https://www.ixi-audio.net/'
     size=(1024,600);baked_language='en'
+    audio_options={'target_lufs':-23.0,'maximum_true_peak':-6.0}
     title='ixi audio — 25 years of experimental musical instruments (2001–2026)'
     description=('A short history of ixi audio, founded in London in 2000 by Enrike Hurtado and Thor Magnusson. From early graphic instruments and the international workshops to ixiQuarks, ixi lang, independent artistic research and the 2026 software revival. Recorded from the actual website and its archives. Historical reconstructions and current applications remain experimental. Plug-in formats vary by platform (AU is macOS-only).\n\n'
                  'https://www.ixi-audio.net/\nhttps://nime.org/proc/nime2005_magnusson/\nhttps://www.buchsenhausen.at/en/fellow/ixi-software-enrike-hurtado-und-thor-magnusson/\nhttps://www.ixi-audio.net/txalaparta/digital/index_es.html\nhttps://thormagnusson.github.io/threnoscope/\nhttps://iil.is/\nhttps://enrike.ixi-audio.net/\n')
@@ -137,7 +138,7 @@ class IxiHistoryRecorder(WebRecorder):
             '-t',str(end-trim),'-map','0:a:0','-vn','-af','volume=-3dB','-ac','2','-ar','48000','-c:a','pcm_s16le',segment)
         seglen=media_duration(segment)
         overlap=1.5
-        count=max(1,math.ceil((length+2-overlap)/(seglen-overlap)))
+        count=max(1,math.ceil((length+25-overlap)/(seglen-overlap)))
         looped=segment
         if count>1:
             looped=self.work/'soundtrack-loop.wav'
@@ -151,14 +152,27 @@ class IxiHistoryRecorder(WebRecorder):
                 '-map',f'[{last}]','-c:a','pcm_s16le',looped)
         if media_duration(looped)<length:
             raise RuntimeError('Soundtrack is shorter than the web recording after crossfading.')
+        # Sparse music may have gaps. Choose an offset whose final few seconds
+        # actually contain resonance, rather than ending on an accidental silence.
+        offset=0
+        if self.soundtrack.name=='FishTank-ambient.wav':
+            import re, subprocess as sp
+            max_offset=min(24,int(media_duration(looped)-length))
+            for shift in range(0,max_offset+1,2):
+                result=sp.run(['ffmpeg','-hide_banner','-ss',str(max(0,length+shift-8)),
+                    '-i',str(looped),'-t','6','-af','volumedetect','-f','null','-'],
+                     capture_output=True,text=True,check=True)
+                mean=re.search(r'mean_volume:\\s*(-?[\\d.]+) dB',result.stderr)
+                if mean and float(mean[1])>-52:
+                    offset=shift;break
         candidate=self.folder/'capture-with-soundtrack.mkv'
-        run('ffmpeg','-hide_banner','-y','-loglevel','error','-i',self.raw,'-i',looped,
+        run('ffmpeg','-hide_banner','-y','-loglevel','error','-i',self.raw,'-ss',str(offset),'-i',looped,
             '-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','pcm_s16le','-shortest',candidate)
         if media_duration(candidate)<length-.5:
             raise RuntimeError('Soundtrack mux unexpectedly shortened the web recording.')
         self.raw.unlink();candidate.replace(self.raw)
         self.description+='\nSoundtrack: '+self.soundtrack.name+' (local audio supplied for this documentary; not the audio of the website).\n'
-        (self.diagnostic/'soundtrack.json').write_text(json.dumps({'file':str(self.soundtrack),'source_duration':source_length,'trim_start':trim,'crossfade_seconds':overlap,'repetitions':count},indent=2))
+        (self.diagnostic/'soundtrack.json').write_text(json.dumps({'file':str(self.soundtrack),'source_duration':source_length,'trim_start':trim,'crossfade_seconds':overlap,'repetitions':count,'offset_seconds':offset},indent=2))
 
     def finish(self):
         self.close_capture()
