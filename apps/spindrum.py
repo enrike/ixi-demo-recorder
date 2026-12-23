@@ -7,21 +7,17 @@ import json, math, random, shutil, struct, wave
 from pathlib import Path
 from engine.recorder import Recorder
 from engine.util import sleep, wait_for, SAMPLE_RATE
-from engine.captions import INTRO, FORMATS, DOWNLOAD
+from engine.captions import INTRO, FORMATS, DOWNLOAD, FORMAT_TRANSLATIONS, FORMAT_DESCRIPTION
 
 TITLE='SpinDrum — Rotating Polyrhythms | ixi audio demo'
-DESCRIPTION=('SpinDrum by ixi audio is an experimental rhythm instrument: each rotating square triggers a sound, and independently timed spins create polyrhythms, phasing, shifting textures and unexpected patterns. Move the spins in stereo space, manipulate pitch, pause individual rotations and resample the result. Available as standalone, VST3, LV2 and AU (macOS).\n\nDownload: https://github.com/enrike/SpinDrum/releases\nMore about ixi audio: https://www.ixi-audio.net/\n')
+DESCRIPTION=('SpinDrum by ixi audio is an experimental rhythm instrument: each rotating square triggers a sound, and independently timed spins create polyrhythms, phasing, shifting textures and unexpected patterns. Move the spins in stereo space, manipulate pitch, pause individual rotations and resample the result. ' + FORMAT_DESCRIPTION + '\n\nDownload: https://github.com/enrike/SpinDrum/releases\nMore about ixi audio: https://www.ixi-audio.net/\n')
 TRANSLATIONS={
     "ixi audio is an experimental music software and artistic research project.": [
         "ixi audio es un proyecto de software musical\nexperimental e investigación artística.",
         "ixi audio er verkefni á sviði tilraunakennds\ntónlistarhugbúnaðar og listrænna rannsókna.",
         "ixi audio musika-software esperimentala eta\nikerketa artistikoa uztartzen dituen proiektua da."
     ],
-    "Available as standalone, VST3, LV2 and AU (macOS).": [
-        "Disponible en versión autónoma (standalone),\nVST3, LV2 y AU (macOS).",
-        "Fæst sem sjálfstætt forrit og sem\nVST3-, LV2- og AU-viðbætur (AU á macOS).",
-        "Aplikazio autonomo (standalone) gisa eta\nVST3, LV2 eta AU (macOS) plugin gisa eskuragarri."
-    ],
+    FORMATS: FORMAT_TRANSLATIONS,
     "Download at www.ixi-audio.net.": [
         "Descárgalo en www.ixi-audio.net.",
         "Sæktu SpinDrum á www.ixi-audio.net.",
@@ -283,7 +279,7 @@ class SpinDrumRecorder(Recorder):
         self.begin('15-session','Save the spins, samples, settings and their phases as a session.');self.ctrl('save');self.choose(self.home/'Documents'/'Demo-performance.json');self.hold(3);self.end_scene();self.save_proof()
         self.begin('16-wav','Record your performance directly to a stereo WAV file.');self.ctrl('rec_wav');self.hold(6);self.ctrl('rec_wav');self.hold(1.5);self.end_scene()
         if not list(self.home.rglob('spindrum_*.wav')):raise RuntimeError('No recorded performance WAV found: check Rec WAV screenshot.')
-        self.begin('17-formats',FORMATS);self.deselect();self.hold(5);self.end_scene()
+        self.begin('17-formats',FORMATS);self.deselect();self.hold(7);self.end_scene()
         self.begin('18-download',DOWNLOAD);self.hold(4);self.end_scene();self.cues[-1][1]=self.elapsed()
 
 
