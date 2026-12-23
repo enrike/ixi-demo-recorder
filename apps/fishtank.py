@@ -7,7 +7,7 @@ C04="Change the number and size of objects to reshape the sound field."
 C05="Motion, rotation and orbit change the visual and acoustic behaviour."
 C06="The dominant colour changes the spectrum; the background changes the reverb."
 C07="Trails leave traces on screen and introduce stereo echoes."
-C08="Adjust harmonicity and decay to change the resonant sound."
+C08="Objects also excite resonances when they pass close to one another."
 C09="A situation can be shared as a URL or restored from a session code."
 C10="Let the system evolve without further intervention."
 C11="Play FishTank online in your browser. No installation required."
@@ -20,7 +20,7 @@ TRANSLATIONS={
     C05:["El movimiento, la rotación y la órbita cambian el comportamiento visual y acústico.","Hreyfing, snúningur og braut breyta sjónrænum og hljóðrænum eiginleikum.","Mugimenduak, biraketak eta orbitak portaera bisuala eta akustikoa aldatzen dute."],
     C06:["El color dominante modifica el espectro y el fondo modifica la reverberación.","Ráðandi litur breytir tíðnirófinu; bakgrunnurinn breytir endurómun.","Kolore nagusiak espektroa aldatzen du; atzealdeak erreberberazioa."],
     C07:["Las estelas dejan trazos en pantalla e introducen ecos estéreo.","Slóðir skilja eftir sig för á skjánum og bæta við steríóbergi.","Arrastoek markak uzten dituzte pantailan eta estereo-oihartzunak gehitzen dituzte."],
-    C08:["Ajusta la armonicidad y el decaimiento para cambiar el sonido resonante.","Stilltu samhljómun og deyfingu til að breyta ómuninni.","Doitu harmonikotasuna eta desintegrazioa soinu erresonantea aldatzeko."],
+    C08:["Los objetos también excitan resonancias al pasar cerca unos de otros.","Hlutirnir örva einnig ómun þegar þeir fara nálægt hver öðrum.","Objektuek elkarrengandik hurbil igarotzean ere erresonantziak pizten dituzte."],
     C09:["Una situación se puede compartir mediante una URL o restaurar con un código.","Hægt er að deila stöðu með vefslóð eða endurheimta hana með kóða.","Egoera bat URL baten bidez partekatu edo saio-kode batekin berreskura daiteke."],
     C10:["Deja que el sistema evolucione sin intervenir más.","Leyfðu kerfinu að þróast án frekari íhlutunar.","Utzi sistemari bere kabuz garatzen."],
     C11:["Usa FishTank en línea desde el navegador. No requiere instalación.","Notaðu FishTank á netinu í vafranum. Engrar uppsetningar er þörf.","Erabili FishTank sarean, arakatzailean. Ez du instalaziorik behar."],
@@ -66,12 +66,7 @@ class FishTankRecorder(WebRecorder):
         self.begin('07-trails',C07);self.reveal()
         if not self.page.locator('#trails').is_checked():self.tap('#trailsLabel')
         self.slider('#trailDuration',690,2.8);self.slider('#opacity',36,2);self.hold(7);self.end_scene()
-        self.begin('08-sound',C08);self.reveal()
-        for _ in range(4):self.page.keyboard.press('s');self.hold(.1)
-        self.page.locator('#audioPanel').wait_for(state='visible')
-        self.range('#audio-harmonicity',62,2.5);self.reveal();self.range('#audio-decay',3.4,2);self.hold(3)
-        if self.page.locator('#audioPanel').is_visible():self.tap('#audioClose')
-        self.end_scene()
+        self.begin('08-proximity',C08);self.hold(12);self.end_scene()
         self.begin('09-share',C09);self.reveal();self.tap('#shareSituation')
         code=self.page.locator('#situationCode').input_value()
         if not code.startswith(('FT1-','FT2-','FT3-')):raise RuntimeError('FishTank did not create its native session code.')
