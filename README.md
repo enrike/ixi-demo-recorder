@@ -52,6 +52,21 @@ Or create an ignored local `config.local.json` with paths to your standalone bin
 ./record-demo.sh grainbox
 ```
 
+To record all configured or available applications sequentially:
+
+```sh
+./record-demo.sh all
+```
+
+Set each executable path once in `config.local.json` (see
+`config.example.json`), use the existing `IXI_<APP>_BIN` environment
+variables, or place executable binaries under `executables/`.
+The batch runs each configured executable in its own Xvfb/D-Bus/JACK session.
+Unavailable executable paths are reported as skipped; a failed capture does
+not stop the remaining apps. A final summary lists results and output
+directories. The command exits nonzero if any attempted recording fails
+or none succeeds. Optional: `./record-demo.sh all --output /path/to/outputs`.
+
 Results go to `outputs/<application>/<timestamp>/` on your computer. Each new run has a separate folder. For a different destination, add `--output /path/to/new-directory`.
 
 The launcher starts Xvfb first and then an isolated D-Bus session so the file chooser appears **inside the virtual desktop**. The app runs with a disposable HOME and a private named JACK server. Do not interact with its file dialogs manually; the script generates original sounds and handles the interaction.
