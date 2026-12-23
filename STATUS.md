@@ -130,3 +130,9 @@ Keep the audio playing through the outro with the short final fade.
   Close with the online URL rather than native plug-in formats. No app repository edited.
 - Optional Playwright Chromium dependencies; see README. The separate `all-web` batch records both web profiles; `all` remains native-only.
 - First live captures remain to be tested on Ubuntu Studio.
+
+- Txalaparta mobile capture: the reported Chromium outer window was 510×929
+  for the intended 390×844 viewport; fullscreen timed out. Use a larger
+  900×1050 Xvfb desktop, then measure the exact mobile viewport origin with
+  a removable calibration rectangle before recording the cropped X11 region.
+  Synthetic crop-location tests passed; the first real mobile capture remains pending.
