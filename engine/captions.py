@@ -5,11 +5,11 @@ from .util import run, output
 from .audio import normalization_plan, verify_normalization, write_report
 
 INTRO = 'ixi audio is an experimental music software and artistic research project.'
-FORMATS = "Windows, macOS and Linux — standalone and plug-ins.\nVST3, LV2 and AU (macOS); formats vary by platform."
+FORMATS = "Available for Windows, macOS and Linux\nas a standalone app or plug-in (VST3, LV2 and AU)."
 FORMAT_TRANSLATIONS = [
-  "Windows, macOS y Linux — aplicación autónoma y plugins.\nVST3, LV2 y AU (macOS); según la plataforma.",
-  "Windows, macOS og Linux — sjálfstætt forrit og viðbætur.\nVST3, LV2 og AU (macOS); eftir stýrikerfi.",
-  "Windows, macOS eta Linux — aplikazio autonomoa eta pluginak.\nVST3, LV2 eta AU (macOS); plataformaren arabera."
+  "Disponible para Windows, macOS y Linux\ncomo aplicación autónoma o plugin (VST3, LV2 y AU).",
+  "Fæst fyrir Windows, macOS og Linux\nsem sjálfstætt forrit eða viðbót (VST3, LV2 og AU).",
+  "Windows, macOS eta Linuxerako eskuragarri,\naplikazio autonomo edo plugin gisa (VST3, LV2 eta AU)."
 ]
 FORMAT_DESCRIPTION = "Available for Windows, macOS and Linux as standalone applications and plug-ins in VST3, LV2 and AU formats (AU is macOS-only; formats vary by platform)."
 DOWNLOAD = 'Download at www.ixi-audio.net.'
