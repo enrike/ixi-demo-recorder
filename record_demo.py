@@ -3,7 +3,7 @@
 from __future__ import annotations
 import argparse, ast, importlib, inspect, json, os, shutil, subprocess, sys, tempfile, textwrap
 from datetime import datetime
-from urllib.parse import urlparse
+from urllib.parse import urlparse, unquote
 from pathlib import Path
 from engine.captions import INTRO, LANGUAGES, write_captions, read_srt, write_fixed_english, hybrid_from_clean, localized_cues
 
@@ -16,6 +16,7 @@ NATIVE_PROFILES=tuple(PROFILES)
 BATCH_PROFILES={'all':NATIVE_PROFILES,'all-web':tuple(WEB_PROFILES)}
 WEB_PROFILES['ixi-history']=('apps.ixi_history','IxiHistoryRecorder')
 WEB_PROFILES['fishtank-ambient']=('apps.fishtank_ambient','FishTankAmbientRecorder')
+WEB_PROFILES['circles']=('apps.circles','CirclesRecorder')
 PROFILES.update(WEB_PROFILES)
 
 
@@ -76,6 +77,21 @@ def web_url_for(name, user_url):
     value=user_url or os.environ.get('IXI_'+name.upper()+'_URL')
     cfg=ROOT/'config.local.json'
     if not value and cfg.exists():value=json.loads(cfg.read_text()).get(name)
+    if name=='circles':
+        if not value:
+            candidates=[ROOT.parent/n/'web'/'index.html' for n in ('Circles','circles')]
+            value=next((str(p) for p in candidates if p.is_file()),None)
+            if not value:raise ValueError('Circles: supply the path to Circles/web/index.html or set IXI_CIRCLES_URL.')
+        parsed=urlparse(value)
+        if parsed.scheme not in ('http','https'):
+            if parsed.scheme=='file' and parsed.netloc in ('','localhost'):
+                value=unquote(parsed.path)
+            elif parsed.scheme:
+                raise ValueError(f'Invalid Circles path or URL: {value}')
+            path=Path(value).expanduser().resolve()
+            if not path.is_file() or path.suffix.lower() not in ('.html','.htm'):
+                raise ValueError(f'Circles HTML file not found: {path}')
+            return path.as_uri()
     value=value or profile(name)[1].url
     parsed=urlparse(value)
     if parsed.scheme not in ('http','https') or not parsed.hostname:
@@ -146,7 +162,7 @@ def history_soundtrack(user_path):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('app',nargs='?',choices=tuple(PROFILES)+tuple(BATCH_PROFILES))
-    p.add_argument('binary',nargs='?',help='Path to the released native standalone, or URL for a web profile')
+    p.add_argument('binary',nargs='?',help='Path to the released native standalone, or URL for a web profile (Circles also accepts a local HTML file)')
     p.add_argument('--output',type=Path)
     p.add_argument('--soundtrack',type=Path,help='Local audio/video music file for ixi-history only; defaults to the separate sparse FishTank soundtrack')
     p.add_argument('--self-test',action='store_true')
