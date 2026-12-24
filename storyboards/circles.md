@@ -1,6 +1,6 @@
 # Circles — demo storyboard
 
-**Status:** storyboard ready; no recorder profile yet. This is format-independent and can be adapted to a released build without rewriting the narration. Target duration: approximately 3:30. Exact SRT timestamps must be collected during authentic GUI/stereo capture. Source: [Circles README](https://github.com/enrike/Circles/blob/0bd95195fc1b6b8e706e33f71a67e7606b1ae4c9/README.md), [controls and preset definitions](https://github.com/enrike/Circles/blob/0bd95195fc1b6b8e706e33f71a67e7606b1ae4c9/web/index.html) (24 Dec 2026).
+**Status:** storyboard and recorder profile implemented; offline checks passed, first complete local capture pending. This is format-independent and can be adapted to a released build without rewriting the narration. Target duration: approximately 3:30. Exact SRT timestamps must be collected during authentic GUI/stereo capture. Source: [Circles README](https://github.com/enrike/Circles/blob/0bd95195fc1b6b8e706e33f71a67e7606b1ae4c9/README.md), [controls and preset definitions](https://github.com/enrike/Circles/blob/0bd95195fc1b6b8e706e33f71a67e7606b1ae4c9/web/index.html) (24 Dec 2026).
 
 ## Musical direction
 
