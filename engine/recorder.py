@@ -3,7 +3,17 @@ from __future__ import annotations
 import json, os, re, shutil, signal, subprocess as sp, tempfile, time, traceback
 from pathlib import Path
 from .util import run, output, sleep, wait_for
-from .captions import INTRO, write_captions, encode_hybrid, localized_cues
+from .captions import INTRO, write_captions, encode_hybrid, localized_cues, media_duration
+
+def finalize_cues(cues, duration):
+    """Keep the last scene visible until the actual end of the captured media."""
+    if not cues or duration <= cues[-1][0]:
+        raise ValueError('Capture ended before the final caption could be displayed.')
+    cues[-1][1]=duration
+    # Do not invent timing for earlier scenes or paper over missing footage.
+    if any(b<=a or b>duration for a,b,_ in cues):
+        raise ValueError('Caption timing is outside the completed capture.')
+
 
 class Recorder:
     app_name: str
@@ -219,8 +229,10 @@ class Recorder:
             if float(peak[1]) > -.1:
                 raise RuntimeError(f'Possible clipping in native audio: inspect {name}.txt before normalizing.')
 
-    def finish(self):
-        self.close_capture();write_captions(self.cues,self.folder,self.prefix,self.translations)
+    def finish(self, keep_raw=False):
+        self.close_capture()
+        finalize_cues(self.cues,media_duration(self.raw))
+        write_captions(self.cues,self.folder,self.prefix,self.translations)
         final=self.folder/(self.prefix+'-hybrid.mp4')
         # Keep the encoded candidate out of the delivery folder until ALL checks pass.
         candidate=self.diagnostic/'unvalidated-hybrid.mp4'
@@ -246,7 +258,8 @@ class Recorder:
         thumbnail_time=next(((a+b)/2 for a,b,text in self.cues if text==getattr(self,'thumbnail_caption',None)),35)
         run('ffmpeg','-hide_banner','-loglevel','error','-y','-ss',str(min(thumbnail_time,duration-1)),'-i',candidate,'-frames:v','1',self.folder/'thumbnail-preview.jpg')
         candidate.replace(final)
-        self.raw.unlink(missing_ok=True);print('Hybrid recording and four selectable SRTs generated; visually review before publishing.',flush=True)
+        if not keep_raw:self.raw.unlink(missing_ok=True)
+        print('Hybrid recording and four selectable SRTs generated; visually review before publishing.',flush=True)
     def cleanup(self):
         self.close_capture()
         for p in reversed(self.procs):
