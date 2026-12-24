@@ -155,3 +155,10 @@ Keep the audio playing through the outro with the short final fade.
   18% density, event rate 1/s, 4 encounter voices, 5 s decay, 65–1800 Hz range.
   History normalization alone targets -23 LUFS and -6 dBTP. Both batches remain
   unchanged. Live sparse soundtrack needs local listening review.
+
+## Circles (2026-12-24)
+
+- [Multilingual demo storyboard](storyboards/circles.md) ready: proximity mixing,
+  motion, six sources, resonant plate, independent rhythms, pitch grids,
+  scrambling, resampling, session and final listening passage. Format-neutral
+  captions; no recorder automation yet. Calibrate against the actual release.
