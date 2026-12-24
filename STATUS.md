@@ -158,7 +158,4 @@ Keep the audio playing through the outro with the short final fade.
 
 ## Circles (2026-12-24)
 
-- [Multilingual demo storyboard](storyboards/circles.md) ready: proximity mixing,
-  motion, six sources, resonant plate, independent rhythms, pitch grids,
-  scrambling, resampling, session and final listening passage. Format-neutral
-  captions; no recorder automation yet. Calibrate against the actual release.
+- [Multilingual demo storyboard](storyboards/circles.md) and separate `circles` web recorder implemented for the current interface. Uses the user's local `Circles/web/index.html` (or supplied URL), real GUI and stereo audio, including resampling and session export. Four translated caption tracks and common encoder. Not included in either batch. Offline caption, path and batch checks passed; first complete capture pending on Ubuntu Studio. Run `./record-demo.sh circles ../Circles/web/index.html` with the web recorder virtual environment active.
