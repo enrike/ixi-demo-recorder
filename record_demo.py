@@ -8,6 +8,7 @@ from pathlib import Path
 from engine.captions import INTRO, LANGUAGES, write_captions, read_srt, write_fixed_english, hybrid_from_clean, localized_cues
 
 from engine.audio import normalize_existing
+from engine.recorder import Recorder, finalize_cues
 
 ROOT=Path(__file__).resolve().parent
 PROFILES={'lauki':('apps.lauki','LaukiRecorder'), 'slicer':('apps.slicer','SlicerRecorder'), 'spindrum':('apps.spindrum','SpinDrumRecorder'), 'stocksynth':('apps.stocksynth','StockSynthRecorder'), 'grainbox':('apps.grainbox','GrainBoxRecorder')}
@@ -26,6 +27,18 @@ def profile(name):
     return mod,getattr(mod,class_name)
 
 
+def scene_messages(mod,cls):
+    tree=ast.parse(textwrap.dedent(inspect.getsource(cls.perform)))
+    calls=sorted((n for n in ast.walk(tree) if isinstance(n,ast.Call)
+                  and isinstance(n.func,ast.Attribute) and n.func.attr=='begin'),
+                 key=lambda n:(n.lineno,n.col_offset))
+    messages=[INTRO]
+    for n in calls:
+        arg=n.args[1]
+        messages.append(arg.value if isinstance(arg,ast.Constant) else getattr(mod,arg.id))
+    return messages
+
+
 def test_one(name):
     mod,cls=profile(name)
     with tempfile.TemporaryDirectory(prefix='ixi-test-') as tmp:
@@ -34,12 +47,11 @@ def test_one(name):
             print(f'{cls.app_name}: offline sparse soundtrack settings passed.')
             return
         # Ensure every actual scene message has all three translations.
-        tree=ast.parse(textwrap.dedent(inspect.getsource(cls.perform)))
-        messages=[INTRO]
-        for n in ast.walk(tree):
-            if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and n.func.attr=='begin':
-                arg=n.args[1]
-                messages.append(arg.value if isinstance(arg,ast.Constant) else getattr(mod,arg.id))
+        messages=scene_messages(mod,cls)
+        # Regression test: the closing cue starts with identical endpoints.
+        timing=[[0,6,INTRO],[6,6,messages[-1]]]
+        finalize_cues(timing,15)
+        assert timing[-1]==[6,15,messages[-1]]
         for msg in messages:
             assert len(cls.translations[msg])==3 and all(cls.translations[msg])
         cues=[[i*6,(i+1)*6,msg] for i,msg in enumerate(messages)]
@@ -159,6 +171,44 @@ def history_soundtrack(user_path):
     return path.resolve()
 
 
+def recover_recording(name, requested):
+    """Finish an already completed capture using its exact saved subtitle timings."""
+    mod,cls=profile(name)
+    if getattr(cls,'audio_only',False):
+        raise ValueError('This profile does not produce a subtitled video.')
+    if requested=='latest':
+        paths=list((ROOT/'outputs'/name).glob('*/diagnostics/partial-capture.mkv'))
+        if not paths:raise ValueError('No saved partial capture found for '+name)
+        folder=max(paths,key=lambda p:p.stat().st_mtime).parent.parent
+    else:
+        folder=Path(requested).expanduser().resolve()
+        if folder.is_file() and folder.name=='partial-capture.mkv':
+            folder=folder.parent.parent
+    diag=folder/'diagnostics';raw=diag/'partial-capture.mkv'
+    prefix=cls.app_name+'-demo'
+    if not raw.is_file():raise ValueError('Saved capture not found: '+str(raw))
+    if (folder/(prefix+'-hybrid.mp4')).exists():
+        raise ValueError('A finished video already exists; refusing to overwrite it.')
+    error=diag/'error.txt'
+    if not error.is_file() or 'in finish' not in error.read_text(errors='replace'):
+        raise ValueError('Capture did not reach the final rendering phase; refusing to treat it as complete.')
+    captions=diag/(prefix+'-en.srt')
+    if not captions.is_file():captions=folder/(prefix+'-en.srt')
+    if not captions.is_file():
+        raise ValueError('The recorded subtitle timings are missing. Keep the partial capture and its diagnostics.')
+    cues=read_srt(captions)
+    if [c[2] for c in cues]!=scene_messages(mod,cls):
+        raise ValueError('Saved captions do not match all current demo scenes; no incomplete video will be marked finished.')
+    # Bypass the GUI/audio setup entirely; reuse just the common rendering
+    # path and its original stereo/loudness/subtitle/outro validation.
+    rec=cls.__new__(cls)
+    rec.folder=folder;rec.diagnostic=diag;rec.raw=raw
+    rec.prefix=prefix;rec.cues=cues;rec.cap=None
+    print('Recovering completed capture:',raw,flush=True)
+    Recorder.finish(rec,keep_raw=True)
+    print('Original recording retained:',raw,flush=True)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('app',nargs='?',choices=tuple(PROFILES)+tuple(BATCH_PROFILES))
@@ -168,8 +218,15 @@ def main():
     p.add_argument('--self-test',action='store_true')
     p.add_argument('--hybrid-from',type=Path,help='Convert an earlier clean demo; original audio and SRTs are preserved')
     p.add_argument('--normalize-video',type=Path,help='Normalize an existing finished MP4 without re-encoding its video')
+    p.add_argument('--recover',nargs='?',const='latest',help='Finish a saved complete capture after a rendering error; use latest or a run directory')
     p.add_argument('--internal',action='store_true',help=argparse.SUPPRESS)
     a=p.parse_args()
+    if a.recover is not None:
+        if a.app not in PROFILES or a.binary or a.output or a.soundtrack or a.internal or a.self_test or a.hybrid_from or a.normalize_video:
+            p.error('Use APP --recover [run directory] without other options.')
+        try:recover_recording(a.app,a.recover)
+        except (ValueError,OSError) as err:p.error(str(err))
+        return
     if a.soundtrack and a.app!='ixi-history':p.error('--soundtrack is only for ixi-history')
     if a.self_test:
         for name in (PROFILES if a.app is None else BATCH_PROFILES.get(a.app,(a.app,))):test_one(name)
