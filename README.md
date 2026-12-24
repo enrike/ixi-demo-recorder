@@ -119,7 +119,19 @@ uses the built-in Calm, Rhythm and Melody situations, actual controls, actual
 stereo audio, and checks output resampling and native session export.
 It generates the shared MP4, four SRTs, YouTube metadata and thumbnail
 under `outputs/circles/`. Excluded from both `all` and `all-web`.
-The first complete capture must be verified on Ubuntu Studio.
+The first complete capture reached all 16 scenes on Ubuntu Studio, but hit
+a final caption timing bug. The common recorder now uses the actual media
+duration for the closing subtitle. For a saved recording that completed
+every scene and failed only in the final rendering phase:
+
+```sh
+./record-demo.sh circles --recover
+```
+
+This selects the newest saved partial recording in `outputs/circles/`.
+Alternatively specify the exact run directory after `--recover`. The
+original capture remains in diagnostics, and the same encoder validates
+the audio and four captions without re-recording the application.
 
 To record all configured or available **native standalone applications only** sequentially:
 
