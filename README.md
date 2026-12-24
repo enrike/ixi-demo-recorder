@@ -12,6 +12,7 @@ Local, repeatable recordings of ixi audio's native Linux standalone and browser 
 | `stocksynth` | [StockSynth v0.2.1](https://github.com/enrike/StockSynth/releases/tag/v0.2.1) | [Spatial storyboard](storyboards/stocksynth.md); implemented, offline-tested; local capture pending |
 | `grainbox` | [GrainBox v0.1.0](https://github.com/enrike/GrainBox/releases/tag/v0.1.0) | [Granular storyboard](storyboards/grainbox.md); implemented, offline-tested; local capture pending |
 | `fishtank` | [FishTank 3.0 online](https://enrike.ixi-audio.net/FishTank/) | Desktop browser; live capture pending |
+| `circles` | [Circles](https://github.com/enrike/Circles) | Local app; 16-scene [storyboard](storyboards/circles.md), automated profile; local capture pending |
 | `txalaparta` | [Txalaparta online](https://enrike.ixi-audio.net/Txalaparta/) | Portrait touch emulation with permanent Euskara captions; live capture pending |
 
 The native release versions matter: UI coordinates and session schemas are specific to those binaries. This is a recording tool, not a simulator or reimplementation of the applications.
@@ -95,6 +96,30 @@ Android/iOS device test. The browser uses a clean temporary profile.
 
 An optional URL may be supplied as the second argument, configured in
 `config.local.json`, or set via `IXI_FISHTANK_URL` / `IXI_TXALAPARTA_URL`.
+
+### Circles (separate recording)
+
+Activate the same virtual environment used for FishTank and Txalaparta, then:
+
+```sh
+./record-demo.sh circles /path/to/Circles/web/index.html
+```
+
+If Circles is checked out next to this recorder, as `../Circles/web/index.html`,
+the path is discovered automatically:
+
+```sh
+./record-demo.sh circles
+```
+
+Optionally configure the local path in `config.local.json` or set
+`IXI_CIRCLES_URL` (an HTML file path or a URL). The file is opened directly
+by Chromium; the original Circles repository remains unchanged. The profile
+uses the built-in Calm, Rhythm and Melody situations, actual controls, actual
+stereo audio, and checks output resampling and native session export.
+It generates the shared MP4, four SRTs, YouTube metadata and thumbnail
+under `outputs/circles/`. Excluded from both `all` and `all-web`.
+The first complete capture must be verified on Ubuntu Studio.
 
 To record all configured or available **native standalone applications only** sequentially:
 
