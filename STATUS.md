@@ -159,3 +159,5 @@ Keep the audio playing through the outro with the short final fade.
 ## Circles (2026-12-24)
 
 - [Multilingual demo storyboard](storyboards/circles.md) and separate `circles` web recorder implemented for the current interface. Uses the user's local `Circles/web/index.html` (or supplied URL), real GUI and stereo audio, including resampling and session export. Four translated caption tracks and common encoder. Not included in either batch. Offline caption, path and batch checks passed; first complete capture pending on Ubuntu Studio. Run `./record-demo.sh circles ../Circles/web/index.html` with the web recorder virtual environment active.
+
+- First user Circles run reached scene 16 at 209.91 s and failed while writing its zero-duration closing caption, not during capture. Common finalization now seals that cue to the actual media duration. `./record-demo.sh circles --recover` reuses completed footage and the diagnostic SRTs, preserving the original and running the common final checks. Offline timing and recovery-path tests passed; the user must verify the recovered MP4.
