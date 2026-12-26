@@ -257,7 +257,7 @@ class WebRecorder(Recorder):
                            '-pix_fmt','yuv420p','-c:a','pcm_s16le',self.raw)
         sleep(1)
         if self.cap.poll() is not None:raise RuntimeError('FFmpeg browser capture failed to start.')
-        self.cues=[[0,0,INTRO]];self.scene_name='01-intro';self.hold(5);self.end_scene()
+        self.cues=[[0,0,getattr(self,'intro_caption',INTRO)]];self.scene_name='01-intro';self.hold(getattr(self,'intro_seconds',5));self.end_scene()
 
     def verify_audio_route(self):
         def routing():
@@ -313,3 +313,4 @@ class WebRecorder(Recorder):
                 except (OSError,sp.SubprocessError) as err:
                     self.log('Temporary sink cleanup: '+str(err))
                 super().cleanup()
+

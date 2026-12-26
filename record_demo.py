@@ -27,7 +27,13 @@ PROFILES['slicer-v041']=('apps.slicer','SlicerRecorder')
 PROFILES['grainbox-v01']=('apps.grainbox','GrainBoxRecorder')
 
 
-def profile(name):
+VERTICAL_PROFILES=(*NATIVE_PROFILES,'fishtank','txalaparta','clinamen')
+
+
+def profile(name,vertical=False):
+    if vertical:
+        mod=importlib.import_module('apps.vertical')
+        return mod,mod.PROFILES[name]
     module,class_name=PROFILES[name]
     mod=importlib.import_module(module)
     return mod,getattr(mod,class_name)
@@ -38,17 +44,17 @@ def scene_messages(mod,cls):
     calls=sorted((n for n in ast.walk(tree) if isinstance(n,ast.Call)
                   and isinstance(n.func,ast.Attribute) and n.func.attr=='begin'),
                  key=lambda n:(n.lineno,n.col_offset))
-    messages=[INTRO]
+    messages=[getattr(cls,'intro_caption',INTRO)]
     for n in calls:
         arg=n.args[1]
         messages.append(arg.value if isinstance(arg,ast.Constant) else getattr(mod,arg.id))
     return messages
 
 
-def test_one(name):
-    mod,cls=profile(name)
+def test_one(name,vertical=False):
+    mod,cls=profile(name,vertical)
     with tempfile.TemporaryDirectory(prefix='ixi-test-') as tmp:
-        folder=Path(tmp);mod.self_test(folder)
+        folder=Path(tmp);profile(name)[0].self_test(folder)
         if getattr(cls,'audio_only',False):
             print(f'{cls.app_name}: offline sparse soundtrack settings passed.')
             return
@@ -70,8 +76,14 @@ def test_one(name):
         language=getattr(cls,'baked_language','en')
         baked=localized_cues(base,cls.translations,language)
         assert baked==read_srt(folder/f'{prefix}-{language}.srt')
-        write_fixed_english(baked,folder)
-        ass=(folder/'fixed-en.ass').read_text(encoding='utf-8')
+        if vertical:
+            from engine.vertical import write_vertical_ass
+            write_vertical_ass(baked,folder,cls.app_name)
+            ass=(folder/'vertical.ass').read_text(encoding='utf-8')
+            assert 'PlayResX: 1080' in ass and 'PlayResY: 1920' in ass
+        else:
+            write_fixed_english(baked,folder)
+            ass=(folder/'fixed-en.ass').read_text(encoding='utf-8')
         if name in WEB_PROFILES:
             assert cls.url.rstrip('/').split('://')[1] in ass
             if name!='ixi-history':assert 'VST3' not in ass
@@ -128,7 +140,7 @@ def web_dependencies():
     if missing:raise RuntimeError('Missing web dependencies: '+', '.join(missing))
 
 
-def record_all(output_root=None, names=NATIVE_PROFILES):
+def record_all(output_root=None, names=NATIVE_PROFILES, vertical=False):
     """Run only the selected batch profiles in independent sessions."""
     results=[]
     for name in names:
@@ -145,10 +157,11 @@ def record_all(output_root=None, names=NATIVE_PROFILES):
         elif not binary.is_file() or not os.access(binary,os.X_OK):
             print(f'[{name}] Skipped: executable not found or not executable: {binary}',flush=True)
             results.append((name,'SKIPPED',str(binary)));continue
-        folder=(output_root or ROOT/'outputs')/name/datetime.now().strftime('%Y%m%d-%H%M%S')
+        folder=(output_root or (ROOT/'outputs'/'vertical' if vertical else ROOT/'outputs'))/name/datetime.now().strftime('%Y%m%d-%H%M%S')
         folder=folder.expanduser().resolve()
         print(f'\n=== Recording {name} ===',flush=True)
         cmd=[sys.executable,str(Path(__file__).resolve()),name,str(binary),'--output',str(folder)]
+        if vertical:cmd.append('--vertical')
         try:
             code=subprocess.run(cmd).returncode
         except OSError as err:
@@ -178,13 +191,13 @@ def history_soundtrack(user_path):
     return path.resolve()
 
 
-def recover_recording(name, requested):
+def recover_recording(name, requested, vertical=False):
     """Finish an already completed capture using its exact saved subtitle timings."""
-    mod,cls=profile(name)
+    mod,cls=profile(name,vertical)
     if getattr(cls,'audio_only',False):
         raise ValueError('This profile does not produce a subtitled video.')
     if requested=='latest':
-        paths=list((ROOT/'outputs'/name).glob('*/diagnostics/partial-capture.mkv'))
+        paths=list(((ROOT/'outputs'/'vertical' if vertical else ROOT/'outputs')/name).glob('*/diagnostics/partial-capture.mkv'))
         if not paths:raise ValueError('No saved partial capture found for '+name)
         folder=max(paths,key=lambda p:p.stat().st_mtime).parent.parent
     else:
@@ -192,9 +205,9 @@ def recover_recording(name, requested):
         if folder.is_file() and folder.name=='partial-capture.mkv':
             folder=folder.parent.parent
     diag=folder/'diagnostics';raw=diag/'partial-capture.mkv'
-    prefix=cls.app_name+'-demo'
+    prefix=cls.app_name+('-vertical' if vertical else '-demo')
     if not raw.is_file():raise ValueError('Saved capture not found: '+str(raw))
-    if (folder/(prefix+'-hybrid.mp4')).exists():
+    if (folder/(prefix+('.mp4' if vertical else '-hybrid.mp4'))).exists():
         raise ValueError('A finished video already exists; refusing to overwrite it.')
     error=diag/'error.txt'
     if not error.is_file() or 'in finish' not in error.read_text(errors='replace'):
@@ -221,6 +234,7 @@ def main():
     p.add_argument('app',nargs='?',choices=tuple(PROFILES)+tuple(BATCH_PROFILES))
     p.add_argument('binary',nargs='?',help='Path to the released native standalone, or URL for a web profile (Circles and Clinamen also accept a local HTML file)')
     p.add_argument('--output',type=Path)
+    p.add_argument('--vertical',action='store_true',help='Short portrait performance (1080x1920), for Reels and Shorts')
     p.add_argument('--soundtrack',type=Path,help='Local audio/video music file for ixi-history only; defaults to the separate sparse FishTank soundtrack')
     p.add_argument('--self-test',action='store_true')
     p.add_argument('--hybrid-from',type=Path,help='Convert an earlier clean demo; original audio and SRTs are preserved')
@@ -228,28 +242,33 @@ def main():
     p.add_argument('--recover',nargs='?',const='latest',help='Finish a saved complete capture after a rendering error; use latest or a run directory')
     p.add_argument('--internal',action='store_true',help=argparse.SUPPRESS)
     a=p.parse_args()
+    if a.vertical:
+        if a.app is not None and a.app not in VERTICAL_PROFILES and a.app not in BATCH_PROFILES:
+            p.error('--vertical is available for '+', '.join(VERTICAL_PROFILES)+', all, all-web')
+        if a.soundtrack or a.hybrid_from or a.normalize_video:
+            p.error('--vertical records a new short performance; incompatible with soundtrack and conversion options')
     if a.recover is not None:
         if a.app not in PROFILES or a.binary or a.output or a.soundtrack or a.internal or a.self_test or a.hybrid_from or a.normalize_video:
             p.error('Use APP --recover [run directory] without other options.')
-        try:recover_recording(a.app,a.recover)
+        try:recover_recording(a.app,a.recover,a.vertical)
         except (ValueError,OSError) as err:p.error(str(err))
         return
     if a.soundtrack and a.app!='ixi-history':p.error('--soundtrack is only for ixi-history')
     if a.self_test:
-        for name in (PROFILES if a.app is None else BATCH_PROFILES.get(a.app,(a.app,))):test_one(name)
+        for name in ((VERTICAL_PROFILES if a.vertical else PROFILES) if a.app is None else BATCH_PROFILES.get(a.app,(a.app,))):test_one(name,a.vertical)
         print('No live GUI or audio capture was included in these offline tests.');return
     if a.hybrid_from:hybrid_from_clean(a.hybrid_from);return
     if a.normalize_video:normalize_existing(a.normalize_video);return
     if a.app in BATCH_PROFILES:
         if a.binary or a.internal:p.error('For batch recording, use config.local.json; do not supply a single path or URL.')
-        sys.exit(record_all(a.output,BATCH_PROFILES[a.app]))
+        sys.exit(record_all(a.output,BATCH_PROFILES[a.app],a.vertical))
     if not a.app:p.error('Choose an application: '+', '.join(PROFILES)+', all, all-web')
-    mod,cls=profile(a.app);web=a.app in WEB_PROFILES
+    mod,cls=profile(a.app,a.vertical);web=a.app in WEB_PROFILES
     try:bin=web_url_for(a.app,a.binary) if web else binary_for(a.app,a.binary)
     except (ValueError,TypeError) as err:p.error(str(err))
     if not web and (not bin.is_file() or not os.access(bin,os.X_OK)):
         p.error(f'Executable not found: {bin}. Supply the path to {cls.app_name} {cls.version} standalone or configure config.local.json.')
-    folder=(a.output or ROOT/'outputs'/a.app/datetime.now().strftime('%Y%m%d-%H%M%S')).expanduser().resolve()
+    folder=(a.output or (ROOT/'outputs'/'vertical' if a.vertical else ROOT/'outputs')/a.app/datetime.now().strftime('%Y%m%d-%H%M%S')).expanduser().resolve()
     soundtrack=None
     if a.app=='ixi-history':
         try:soundtrack=history_soundtrack(a.soundtrack)
@@ -263,16 +282,18 @@ def main():
         if not shutil.which(cmd):p.error('Missing command: '+cmd+' (see README)')
     if folder.exists() and any(folder.iterdir()):
         p.error(f'Output directory is not empty: {folder}. Choose a new directory.')
-    test_one(a.app)
+    test_one(a.app,a.vertical)
     print(f'Capturing {cls.app_name} {cls.version} into {folder}',flush=True)
     # Start D-Bus after Xvfb has set DISPLAY; keep the real desktop untouched.
     w,h=cls.screen_size() if web else (1800,1040)
     cmd=['xvfb-run','-a','-s',f'-screen 0 {w}x{h}x24 -nolisten tcp',
          'dbus-run-session','--','env','-u','WAYLAND_DISPLAY','GDK_BACKEND=x11','GTK_USE_PORTAL=0',
          sys.executable,str(Path(__file__).resolve()),a.app,str(bin),'--output',str(folder),'--internal']
+    if a.vertical:cmd.append('--vertical')
     if soundtrack:cmd+=['--soundtrack',str(soundtrack)]
     os.execvp(cmd[0],cmd)
 
 
 if __name__=='__main__':main()
+
 

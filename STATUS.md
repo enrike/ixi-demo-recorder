@@ -191,3 +191,22 @@ The owner reported `RuntimeError: Timed out: native session file` in `spindrum_v
 - Source inspected: Lauki `main` 8683261 (merged SP-303-style Gate/Loop/Reverse, independent Gap and Detune controls, common pitch grid, Ctrl/middle-drag movement replacing Move mode, folding inspector, new Play/Stop and icon buttons). CMake still reads 0.3.2; the current main binary, not the old release, is needed. The default `lauki` profile uses the new controls; `lauki-v032` preserves the old release-compatible automation outside `all`.
 - [13-scene four-language storyboard](storyboards/lauki-current.md): independent loops, spatial gestures, unequal loop gaps, changing detune, sample-region/reverse, one-shot and held performance, Pelog tuning, actual output resampling into another pad, long uninterrupted listening. Uses the earlier recorder's local sample fixtures, not the development built-in test sound. No presets, file loading, external music or save/export scenes.
 - Shared native proof after capture checks pads/gaps/detune/region/gate/grid and resample assignment; portal/session errors are warnings only. Offline geometry, fixtures, subtitle and compatibility tests passed. Actual Ubuntu Studio capture remains to be tested. No original application source was altered.
+
+
+## Portrait social demos
+
+- Added `--vertical` for current native instruments, FishTank, Txalaparta and
+  Clinamen. Separate 30–45 s performance-first scripts; same native/browser
+  capture routes, shared audio normalization and 1.5 s fade, 1080×1920
+  compositor with geometry-based native field close-ups, multilingual SRTs
+  and burned EN (EU for Txalaparta). Text and cover image generated locally
+  for Reels / Shorts. Separate default output directory and recover option.
+- SpinDrum starts with three independent 3-, 5- and 7-hit cycles of 4, 3 and
+  5 beats per turn, then performs phase shifts, pitch/pan and cycle changes
+  instead of a fixed drum pattern. FishTank uses a restrained population
+  and movement; Txalaparta uses its real mobile viewport and virtual player.
+- All eight portrait offline profile checks passed. FFmpeg smoke test using
+  test pattern and non-musical synthetic noise verified portrait resolution,
+  full/field switching, stereo, burned captions and loudness. Live capture
+  and artistic review on Ubuntu Studio remain pending. No app repository
+  changed and no videos uploaded.

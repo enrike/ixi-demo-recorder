@@ -31,7 +31,7 @@ class Recorder:
     def __init__(self, binary, folder):
         self.binary=Path(binary).resolve();self.folder=folder.resolve();self.folder.mkdir(parents=True,exist_ok=True)
         self.diagnostic=self.folder/'diagnostics';self.diagnostic.mkdir(exist_ok=True)
-        self.cues=[];self.procs=[];self.t0=None;self.cap=None;self.prefix=f'{self.app_name}-demo';self.slug=self.app_name.lower()
+        self.cues=[];self.procs=[];self.t0=None;self.cap=None;self.prefix=f'{self.app_name}-vertical' if getattr(self,'vertical',False) else f'{self.app_name}-demo';self.slug=self.app_name.lower()
         self.work=Path(tempfile.mkdtemp(prefix=self.slug+'-demo-'));self.home=self.work/'home';self.home.mkdir()
         for n in ('Music','Documents','.config'): (self.home/n).mkdir()
         self.env=os.environ.copy();self.env.update(HOME=str(self.home),JACK_DEFAULT_SERVER=f'ixi_{self.slug}_demo_{os.getpid()}',JACK_NO_START_SERVER='1',XDG_CONFIG_HOME=str(self.home/'.config'),LANG='C.UTF-8')
@@ -185,7 +185,7 @@ class Recorder:
             ps=[n for n,props in self.port_lists().items() if n.startswith('ixiDemoCapture:') and 'input' in props];return sorted(ps)[:2] if len(ps)>=2 else None
         ins=wait_for(inputs,'FFmpeg JACK capture ports',10)
         for src,dst in zip(self.outputs,ins):run('jack_connect',src,dst)
-        sleep(1);self.cues=[[0,0,INTRO]];self.scene_name='01-intro';self.hold(5);self.end_scene()
+        sleep(1);self.cues=[[0,0,getattr(self,'intro_caption',INTRO)]];self.scene_name='01-intro';self.hold(getattr(self,'intro_seconds',5));self.end_scene()
     def close_capture(self):
         if self.cap and self.cap.poll() is None:
             self.cap.send_signal(signal.SIGINT)
@@ -233,28 +233,42 @@ class Recorder:
         self.close_capture()
         finalize_cues(self.cues,media_duration(self.raw))
         write_captions(self.cues,self.folder,self.prefix,self.translations)
-        final=self.folder/(self.prefix+'-hybrid.mp4')
+        vertical=getattr(self,'vertical',False)
+        final=self.folder/(self.prefix+('.mp4' if vertical else '-hybrid.mp4'))
         # Keep the encoded candidate out of the delivery folder until ALL checks pass.
         candidate=self.diagnostic/'unvalidated-hybrid.mp4'
         self.check_raw_audio()
         language=getattr(self,'baked_language','en')
-        encode_hybrid(self.raw,candidate,localized_cues(self.cues,self.translations,language),baked_language=language,
-                      audio_options=getattr(self,'audio_options',None))
+        baked=localized_cues(self.cues,self.translations,language)
+        if vertical:
+            from .vertical import encode_vertical
+            encode_vertical(self.raw,candidate,baked,self.app_name,self.cues,getattr(self,'focus_captions',()),
+                            baked_language=language,audio_options=getattr(self,'audio_options',None))
+        else:
+            encode_hybrid(self.raw,candidate,baked,baked_language=language,
+                          audio_options=getattr(self,'audio_options',None))
         meta=json.loads(output('ffprobe','-v','error','-show_streams','-show_format','-of','json',candidate));(self.diagnostic/'ffprobe.json').write_text(json.dumps(meta,indent=2))
-        vid=next(s for s in meta['streams'] if s['codec_type']=='video');audio=next(s for s in meta['streams'] if s['codec_type']=='audio');assert (vid['width'],vid['height'])==(1920,1080) and audio['channels']==2
+        vid=next(s for s in meta['streams'] if s['codec_type']=='video');audio=next(s for s in meta['streams'] if s['codec_type']=='audio');assert (vid['width'],vid['height'])==((1080,1920) if vertical else (1920,1080)) and audio['channels']==2
         loud=sp.run(['ffmpeg','-hide_banner','-i',str(candidate),'-vn','-af','volumedetect','-f','null','-'],capture_output=True,text=True,check=True).stderr
         (self.diagnostic/'volume.txt').write_text(loud);m=re.search(r'mean_volume:\s*(-?[\d.]+) dB',loud);p=re.search(r'max_volume:\s*(-?[\d.]+) dB',loud)
         duration=float(meta['format']['duration'])
         self.audio_by_scene(candidate,duration)
         if not m or not p or float(m[1])< -57 or float(p[1])>-0.1:raise RuntimeError('Audio silence or possible clipping: inspect diagnostics before delivery.')
-        if duration<60:raise RuntimeError('Capture too short.')
+        if duration<(25 if vertical else 60):raise RuntimeError('Capture too short.')
         # Detect a silent outro independently of the overall recording level.
         tail=sp.run(['ffmpeg','-hide_banner','-ss',str(max(0,duration-8)),'-i',str(candidate),
                      '-t','6','-vn','-af','volumedetect','-f','null','-'],capture_output=True,text=True,check=True).stderr
         (self.diagnostic/'outro-volume.txt').write_text(tail)
         tail_mean=re.search(r'mean_volume:\s*(-?[\d.]+) dB',tail)
         if not tail_mean or float(tail_mean[1])< -57:raise RuntimeError('Audio is silent during the outro: inspect diagnostics before delivery.')
-        (self.folder/'YouTube.txt').write_text(self.title+'\n\n'+self.description+'\nSuggested visibility: Unlisted\n')
+        if vertical:
+            short_title=self.app_name+' | ixi audio'
+            # Avoid a long tutorial description in the short social caption.
+            short_description=self.description.split('. ')[0]+'.\nwww.ixi-audio.net\n#ixiaudio #experimentalmusic #soundart'
+            (self.folder/'Instagram.txt').write_text(short_title+'\n\n'+short_description+'\n',encoding='utf-8')
+            (self.folder/'YouTube.txt').write_text(short_title+' #Shorts\n\n'+short_description+'\nSuggested visibility: Unlisted\n',encoding='utf-8')
+        else:
+            (self.folder/'YouTube.txt').write_text(self.title+'\n\n'+self.description+'\nSuggested visibility: Unlisted\n')
         thumbnail_time=next(((a+b)/2 for a,b,text in self.cues if text==getattr(self,'thumbnail_caption',None)),35)
         run('ffmpeg','-hide_banner','-loglevel','error','-y','-ss',str(min(thumbnail_time,duration-1)),'-i',candidate,'-frames:v','1',self.folder/'thumbnail-preview.jpg')
         candidate.replace(final)
@@ -295,6 +309,7 @@ class Recorder:
                         (self.diagnostic/'partial-diagnostics-error.txt').write_text(traceback.format_exc())
             raise
         finally:self.cleanup()
+
 
 
 

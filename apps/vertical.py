@@ -1,0 +1,188 @@
+"""Short, instrument-specific performances for portrait social videos."""
+import json
+from engine.captions import DOWNLOAD
+from apps import lauki_current as l, slicer_current as s, spindrum_v03 as d
+from apps import grainbox_current as g, stocksynth as k, clinamen as c
+from apps import fishtank as f, txalaparta as t
+
+INTRO_V = "ixi audio — experimental music software and artistic research."
+FORMATS_V = "Windows · macOS · Linux\nStandalone · VST3 · LV2 · AU"
+POLY = "Three, five and seven hits. Three different cycle lengths."
+COMMON = {
+    INTRO_V: ("ixi audio — software musical experimental e investigación artística.",
+              "ixi audio — tilraunakenndur tónlistarhugbúnaður og listrannsóknir.",
+              "ixi audio — musika-software esperimentala eta ikerketa artistikoa."),
+    FORMATS_V: ("Windows · macOS · Linux\nAutónomo · VST3 · LV2 · AU",
+                "Windows · macOS · Linux\nSjálfstætt · VST3 · LV2 · AU",
+                "Windows · macOS · Linux\nAutonomoa · VST3 · LV2 · AU"),
+    POLY: ("Tres, cinco y siete golpes. Tres ciclos de distinta duración.",
+           "Þrjú, fimm og sjö slög. Þrjár mislangar lotur.",
+           "Hiru, bost eta zazpi kolpe. Iraupen desberdineko hiru ziklo."),
+}
+
+# Reuse the reviewed multilingual wording from the full scripts.
+L_LAYERS, L_SPACE, L_GAP, L_LISTEN = l.LAYERS, l.SPACE, l.GAP, l.LISTEN
+S_LOOPS, S_FIELD = s.LOOPS, s.FIELD
+S_SLICE = "The white control node changes where the slices start."
+S_LENGTH = "The black control node changes slice length."
+S_PITCH = "The grey node controls pitch and its spread across layers."
+S_AUTO = "Automatic box movement makes the sound evolve on its own."
+D_PHASE, D_SPACE, D_TURN, D_LISTEN = d.PHASE, d.SPACE, d.TURN, d.LISTEN
+G_DENSITY, G_POSITION, G_RATE, G_TWO, G_FIELD = g.C04, g.C03, g.C05, g.C09, g.FIELD
+K_MIC, K_NEAR, K_AUTO, K_RANGE = k.C03, k.C04, k.C11, k.C06
+C_SWERVE, C_THROW, C_PLATE, C_END = c.C02, c.C06, c.C09, c.C19
+F_SOUND, F_MOTION, F_TRAILS, F_END = f.C03, f.C05, f.C07, f.C12
+F_LISTEN = f.C10
+T_VIRTUAL, T_SCORE, T_STYLE, T_INTENT, T_END = t.C04, t.C05, t.C07, t.C09, t.C12
+
+
+class VerticalMixin:
+    vertical = True
+    intro_caption = INTRO_V
+    intro_seconds = 3
+    focus_captions = ()
+
+    def start_capture(self):
+        # The field rectangle is relative to the real captured app window.
+        # Record it before any performance; never guess cropped screen coordinates.
+        if self.focus_captions and hasattr(self, 'geo'):
+            q = self.geo
+            rect = [(q.ax-q.x)//2*2, (q.ay-q.y)//2*2, q.aw//2*2, q.ah//2*2]
+            if min(rect[:2]) >= 0 and min(rect[2:]) > 0 and rect[0]+rect[2] <= q.w//2*2 and rect[1]+rect[3] <= q.h//2*2:
+                (self.diagnostic/'vertical-field.json').write_text(json.dumps(rect))
+        super().start_capture()
+
+
+class LaukiVertical(VerticalMixin, l.LaukiRecorder):
+    translations = dict(l.TRANSLATIONS, **COMMON)
+    focus_captions = (L_LAYERS, L_SPACE, L_LISTEN)
+    thumbnail_caption = L_SPACE
+    def perform(self):
+        self.begin('02-layers', L_LAYERS);self.click_pad('B');self.hold(1.5);self.click_pad('C');self.hold(2);self.click_pad('D');self.hold(3);self.end_scene()
+        self.begin('03-space', L_SPACE);self.move_pad('A',(.53,0));self.hold(1.5);self.move_pad('A',(.53,.58));self.hold(2);self.end_scene()
+        self.begin('04-gaps', L_GAP);self.select_pad('B');self.amount('gap',.62);self.select_pad('C');self.amount('gap',.71);self.hold(4);self.end_scene()
+        self.begin('05-listen', L_LISTEN);self.hold(5);self.end_scene()
+        self.begin('06-formats', FORMATS_V);self.hold(4);self.end_scene()
+        self.begin('07-link', DOWNLOAD);self.hold(3);self.end_scene()
+
+
+class SlicerVertical(VerticalMixin, s.SlicerRecorder):
+    translations = dict(s.TRANSLATIONS, **COMMON)
+    focus_captions = (S_LOOPS,S_SLICE,S_LENGTH,S_PITCH,S_AUTO,S_FIELD)
+    thumbnail_caption = S_PITCH
+    def perform(self):
+        self.begin('02-loops', S_LOOPS);self.hold(3);self.end_scene()
+        self.begin('03-start', S_SLICE);self.field(s.NODES[0],(.72,.16));self.hold(2);self.end_scene()
+        self.begin('04-length', S_LENGTH);self.field(s.NODES[1],(.25,.87));self.hold(2);self.end_scene()
+        self.begin('05-pitch', S_PITCH);self.field(s.NODES[2],(.42,.34));self.hold(1);self.field((.42,.34),(.65,.62));self.hold(2);self.end_scene()
+        self.begin('06-auto', S_AUTO);self.focus_field();self.key('a');self.hold(6);self.key('a');self.end_scene()
+        self.begin('07-listen', S_FIELD);self.hold(3);self.end_scene()
+        self.begin('08-formats', FORMATS_V);self.hold(4);self.end_scene()
+        self.begin('09-link', DOWNLOAD);self.hold(3);self.end_scene()
+
+
+class SpinDrumVertical(VerticalMixin, d.SpinDrumRecorder):
+    translations = dict(d.TRANSLATIONS, **COMMON)
+    focus_captions = (POLY,D_PHASE,D_SPACE,D_LISTEN)
+    thumbnail_caption = POLY
+    def prepare_files(self):
+        super().prepare_files()
+        state=json.loads(self.layout.read_text())
+        state['samples']=[{'path':str(self.sounds[name]),'name':self.sounds[name].name} for name in ('bass','metal','crackle')]
+        first=state['spins'][0]
+        state['spins']=[first, dict(first,x=d.B[0],y=d.B[1],squares=5,turnBeats=3,sample=1,phase=.17,volumeDb=-8),
+                        dict(first,x=d.C[0],y=d.C[1],squares=7,turnBeats=5,sample=2,phase=.41,volumeDb=-9)]
+        self.layout.write_text(json.dumps(state,indent=2))
+    def perform(self):
+        self.begin('02-cycles', POLY);self.hold(5);self.end_scene()
+        self.begin('03-phase', D_PHASE);self.hold_spin(d.C,.91);self.hold(2);self.hold_spin(d.A,1.37);self.hold(3);self.end_scene()
+        self.begin('04-space', D_SPACE);self.select(d.A);self.drag(self.geo.point(d.A),self.geo.point(d.A_MOVED));self.select(d.B);self.drag(self.geo.point(d.B),self.geo.point(d.B_MOVED));self.hold(3);self.end_scene()
+        self.begin('05-turn', D_TURN);self.select(d.B_MOVED);self.turn(6);self.hold(4);self.end_scene()
+        self.begin('06-listen', D_LISTEN);self.deselect();self.hold(4);self.end_scene()
+        self.begin('07-formats', FORMATS_V);self.hold(4);self.end_scene()
+        self.begin('08-link', DOWNLOAD);self.hold(3);self.end_scene()
+
+
+class GrainBoxVertical(VerticalMixin, g.GrainBoxRecorder):
+    translations = dict(g.TRANSLATIONS, **COMMON)
+    focus_captions = (G_DENSITY,G_POSITION,G_RATE,G_FIELD)
+    thumbnail_caption = G_FIELD
+    def perform(self):
+        self.begin('02-density', G_DENSITY);self.box(0,0,(.72,.38));self.hold(1);self.box(0,0,(.40,.86));self.hold(2);self.end_scene()
+        self.begin('03-position', G_POSITION);self.box(0,4,(.74,.28));self.hold(3);self.end_scene()
+        self.begin('04-rate', G_RATE);self.box(0,2,(.34,.30));self.hold(3);self.end_scene()
+        self.begin('05-second-space', G_TWO);self.x('mousemove',*self.geo.point(1,(.94,.92)),'click','--repeat',2,1);self.ctrl('space_b');self.ctrl('space_on');self.box(1,0,(.45,.64));self.hold(4);self.end_scene()
+        self.begin('06-clouds', G_FIELD);self.hold(5);self.end_scene()
+        self.begin('07-formats', FORMATS_V);self.hold(4);self.end_scene()
+        self.begin('08-link', DOWNLOAD);self.hold(3);self.end_scene()
+
+
+class StockSynthVertical(VerticalMixin, k.StockSynthRecorder):
+    translations = dict(k.TRANSLATIONS, **COMMON)
+    focus_captions = (K_MIC,K_NEAR)
+    thumbnail_caption = K_MIC
+    def perform(self):
+        self.begin('02-mic', K_MIC);self.visit((.24,.47),(.47,.67),(.70,.56));self.end_scene()
+        self.begin('03-near', K_NEAR);self.visit((.43,.57),(.32,.54));self.end_scene()
+        self.begin('04-range', K_RANGE);self.ctrl('range_high');self.hold(4);self.end_scene()
+        self.begin('05-auto', K_AUTO);self.ctrl('auto_on');self.hold(8);self.ctrl('auto_off');self.ctrl('centre');self.mic=(.5,.5);self.end_scene()
+        self.begin('06-formats', FORMATS_V);self.hold(4);self.end_scene()
+        self.begin('07-link', DOWNLOAD);self.hold(3);self.end_scene()
+
+
+class ClinamenVertical(VerticalMixin, c.ClinamenRecorder):
+    translations = dict(c.TRANSLATIONS, **COMMON)
+    thumbnail_caption = C_THROW
+    def perform(self):
+        self.begin('02-swerve', C_SWERVE);self.hold(5);self.end_scene()
+        self.begin('03-throw', C_THROW);self.pad(0);self.drag_part(0,'circle',.68,.37,throw=True);self.hold(5);self.end_scene()
+        self.begin('04-plate', C_PLATE);self.pad(1);self.source('Lines');self.knob('motionSliders','Reach',410);self.ensure_sound();self.knob('plateSliders','Amount',.84);self.hold(5);self.end_scene()
+        self.begin('05-listen', C_LISTEN);self.deselect();self.hold(6);self.end_scene()
+        self.begin('06-link', C_END);self.hold(5);self.end_scene()
+
+
+C_LISTEN = c.C18
+
+class FishTankVertical(VerticalMixin, f.FishTankRecorder):
+    translations = dict(f.TRANSLATIONS, **COMMON)
+    thumbnail_caption = F_LISTEN
+    def prepare_page(self):
+        super().prepare_page()
+        self.tap('#start');self.page.locator('#help').wait_for(state='hidden')
+        self.slider('#num',60);self.slider('#size',40);self.slider('#movement',65)
+        self.reveal()
+        if self.page.locator('#audioEnable').get_attribute('aria-pressed')!='true':self.tap('#audioEnable')
+        self.verify_audio_route();self.hold(3)
+    def perform(self):
+        self.begin('02-resonances', F_SOUND);self.hold(7);self.end_scene()
+        self.begin('03-motion', F_MOTION);self.slider('#movement',45,1.5);self.slider('#rotation',12,1.5);self.hold(4);self.end_scene()
+        self.begin('04-trails', F_TRAILS);self.reveal()
+        if not self.page.locator('#trails').is_checked():self.tap('#trailsLabel')
+        self.slider('#trailDuration',690,1.5);self.hold(4);self.end_scene()
+        self.begin('05-listen', F_LISTEN);self.hold(7);self.end_scene()
+        self.begin('06-link', F_END);self.hold(5);self.end_scene()
+
+
+class TxalapartaVertical(VerticalMixin, t.TxalapartaRecorder):
+    translations = dict(t.TRANSLATIONS, **COMMON)
+    thumbnail_caption = T_SCORE
+    def prepare_page(self):
+        super().prepare_page()
+        self.tap('#bStart');self.page.locator('#start').wait_for(state='hidden',timeout=45000)
+        self.page.wait_for_function("window.TxalaApp && TxalaApp.ctx && TxalaApp.ctx.state === 'running' && TxalaApp.setName",timeout=45000)
+        self.page.keyboard.press('Shift+V');self.page.locator('#vpCard').wait_for(state='visible')
+        self.select('#vStyle','steady')
+        if not self.page.locator('#vDirect').is_checked():self.tap('#vDirect')
+        self.tap('#bVP');self.verify_audio_route();self.scroll_top()
+        self.page.wait_for_function("TxalaApp.LOG.human.length >= 4 && TxalaApp.LOG.machine.length >= 2",timeout=45000)
+    def perform(self):
+        self.begin('02-player', T_VIRTUAL);self.hold(5);self.end_scene()
+        self.begin('03-score', T_SCORE);self.hold(7);self.end_scene()
+        self.begin('04-style', T_STYLE);self.select('#vStyle','varied');self.scroll_top();self.hold(7);self.end_scene()
+        self.begin('05-intention', T_INTENT);self.select('#pMode','intent');self.range('#pInit',.8,.8);self.scroll_top();self.hold(6);self.end_scene()
+        self.begin('06-link', T_END);self.hold(5);self.end_scene()
+
+
+PROFILES = {'lauki':LaukiVertical,'slicer':SlicerVertical,'spindrum':SpinDrumVertical,
+            'grainbox':GrainBoxVertical,'stocksynth':StockSynthVertical,'clinamen':ClinamenVertical,
+            'fishtank':FishTankVertical,'txalaparta':TxalapartaVertical,'circles':ClinamenVertical}

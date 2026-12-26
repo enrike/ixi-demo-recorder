@@ -303,3 +303,54 @@ Add new applications as independent profiles using the shared Recorder class and
 
 The tests cover deterministic sample generation, native session schemas, control bounds, translated scene coverage, synchronized SRT files and English caption generation. They do not prove that the native GUI interaction or audio capture works. No recording is made by the tests.
 
+
+
+## Short portrait demos (Instagram Reels / YouTube Shorts)
+
+Use the same executables, local configuration and optional web environment as
+the full demo, with the additional flag `--vertical`:
+
+```sh
+./record-demo.sh lauki --vertical
+./record-demo.sh spindrum /path/to/SpinDrum --vertical
+./record-demo.sh all --vertical
+./record-demo.sh all-web --vertical
+./record-demo.sh clinamen ../Clinamen/web/index.html --vertical
+./record-demo.sh --vertical --self-test
+```
+
+The native batch still includes only Lauki, Slicer, SpinDrum, StockSynth and
+GrainBox. The web batch remains FishTank and Txalaparta. Clinamen is a separate
+profile; legacy versions, the history documentary and the ambient soundtrack
+do not have portrait profiles.
+
+Each short profile performs a different, characteristic musical gesture in
+roughly 30–45 seconds (actual times depend on the app and machine).
+The sound begins with the performance, not with a separate introductory title
+card. Capture still uses the real GUI and stereo JACK or the browser's
+isolated Pulse/PipeWire sink. The portrait compositor uses the original
+pixels, preserving aspect ratio, and alternating a full view with field
+close-ups where native geometry permits. It leaves space for the social app's
+overlaid interface. FishTank and Clinamen retain their landscape viewport
+inside the vertical frame; Txalaparta retains its genuine mobile emulation.
+
+Outputs default to `outputs/vertical/APP/TIMESTAMP/`, separately from the
+normal horizontal recordings. Each run produces a 1080×1920 MP4 named
+`APP-vertical.mp4`, four SRTs (EN, ES, IS, EU), an Instagram caption in
+`Instagram.txt`, Shorts metadata in `YouTube.txt`, and a portrait
+`thumbnail-preview.jpg`. English captions are permanently visible (Basque for
+Txalaparta); the four synchronized tracks are also retained independently.
+The common loudness/true-peak checks, stereo verification and 1.5-second
+audio fade are retained. The short format does not open file/session dialogs
+during recording. No assets are uploaded or published.
+
+To recover a complete portrait capture from a render failure:
+
+```sh
+./record-demo.sh lauki --vertical --recover
+```
+
+The normal horizontal command, directory and recovery remain unchanged.
+The new code lives in `apps/vertical.py` and `engine/vertical.py`. The
+offline self-tests check samples, captions and the portrait layout definition;
+a live rehearsal on Ubuntu Studio is still necessary.
