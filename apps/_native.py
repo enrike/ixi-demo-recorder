@@ -100,7 +100,7 @@ def new_native_session(root,before,app_name):
         if files[path]==before.get(path):continue
         try:state=json.loads(path.read_text(encoding='utf-8'))
         except (OSError,ValueError,UnicodeError):continue
-        key={'StockSynth':'boxes','Slicer':'nodes'}.get(app_name,'spaces')
+        key={'StockSynth':'boxes','Slicer':'nodes','SpinDrum':'spins'}.get(app_name,'spaces')
         if (isinstance(state,dict) and state.get('app')==app_name
             and (app_name=='Slicer' or state.get('savedAt')) and isinstance(state.get(key),list)
             and isinstance(state.get('samples'),list)):
