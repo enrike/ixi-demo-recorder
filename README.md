@@ -2,6 +2,20 @@
 
 Local, repeatable recordings of ixi audio's native Linux standalone and browser applications. The repository contains only code, storyboards, translations and instructions. It does not contain videos or audio recordings and never uploads to YouTube.
 
+## Editorial approach: the personality of each instrument
+
+Treat each demo as a short musical performance, not an exhaustive interface tutorial.
+Show what makes the instrument distinctive: its sound processes, characteristic gestures,
+musical possibilities and the textures or patterns it can produce. Choose a few clear
+examples that let the listener hear meaningful transformations and contrasts, with
+unhurried passages of listening between gestures. Explain only the controls necessary
+to understand what is heard. Do not enumerate features simply because they exist, and
+avoid distracting technical operations, redundant captions and unnecessary dialogs.
+
+Adapt this approach to each instrument and its current source code rather than imposing
+the same sequence of features on every app. Real interface and stereo sound, the common
+multilingual captions, introduction, outro and final fade remain required.
+
 ## Applications
 
 | Profile | Native release | Status |
