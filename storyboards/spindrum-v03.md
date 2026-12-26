@@ -6,22 +6,17 @@ Source: [SpinDrum](https://github.com/enrike/SpinDrum), 0.3.0 development code. 
 |---|---:|---|
 | intro | 6 | Start with a quiet, already audible 3-hit spin in a four-beat turn. |
 | classic | 10 | Let the first spin turn: its squares pass the marker at twelve o’clock. |
-| presets | 14 | Open Sessions; load Calm, then Melody. The user's loaded sample library stays. |
-| pitch-grid | 16 | On Melody, open Settings and choose Harmonic, Scale and Pelog; listen with the pitch guides visible. |
-| create | 15 | Restore the one-spin seed; load a metallic hit, hold 5 and click; set Turn to 3 beats. |
+| create | 15 | Load a metallic hit, hold 5 and click; set Turn to 3 beats. |
 | seven | 14 | Load an uneven crackle cluster, create a 7-hit spin in a five-beat turn, leave it playing. |
 | space | 15 | Move A and B through horizontal and vertical positions; listen between gestures. |
 | turn | 13 | Change the five-hit spin from three beats to six; keep 3/4 and 7/5 unchanged. |
 | phase | 16 | Momentarily hold the seven- and three-hit spins with E; release at unrelated intervals. Then Q restart one on the next beat. |
-| mute-all | 13 | Mute only B then restore. Deselect to reveal ALL SPINS; lower the group mix slightly and raise it back using the panel volume. |
+| pitch-grid | 16 | Open Settings and choose Harmonic, Scale and Pelog; listen with the pitch guides visible; return to Off. |
 | region | 14 | Shorten the seven-hit sample region from the end, reverse it; listen. |
-| copy | 12 | Create a temporary 2-hit spin; right-drag C onto it, demonstrating sound-only copy. Remove the temporary spin. |
-| listen | 15 | Leave everything playing. No edits. Let the independent cycles and tails interact. |
+| listen | 20 | Leave everything playing. No edits. Let the independent cycles and tails interact. |
 | resample | 19 | Fold Settings, open Sampling, select SpinDrum output and show Gain; record 5–7 seconds. Verify sample audio. |
 | four | 15 | Add a four-hit spin, seven-beat turn, assign the recorded sample. Restore full region and forward playback, keep it quiet. |
-| session | 13 | Open Sessions, save the arrangement and verify sample links, regions and phases in native JSON. |
-| wav | 10 | Click Rec WAV, let it record six seconds, stop only recording, not playback. Verify WAV. |
-| field | 15 | Hide the side panel, listen. The fullscreen option is available for live performance; use field-focused view without resizing the capture. |
+| field | 20 | Hide the side panel, listen. The fullscreen option is available for live performance; use field-focused view without resizing the capture. |
 | formats | 7 | Keep sound playing. |
 | download | 7 | Keep sound until end; the shared encoder fades final audio. |
 
@@ -40,20 +35,6 @@ Source: [SpinDrum](https://github.com/enrike/SpinDrum), 0.3.0 development code. 
 - **ES:** SpinDrum es un instrumento rítmico creado originalmente por ixi audio en 2003.
 - **IS:** SpinDrum er rytmahljóðfæri sem ixi audio skapaði fyrst árið 2003.
 - **EU:** SpinDrum ixi audio-k 2003an sortutako erritmo-tresna da.
-
-### presets
-
-- **EN:** Presets offer different starting points, using the sounds in your own sample library.
-- **ES:** Los presets ofrecen distintos puntos de partida, utilizando los sonidos de tu propia biblioteca de muestras.
-- **IS:** Forstillingar bjóða upp á ólíka upphafspunkta og nota hljóð úr þínu eigin hljóðsýnasafni.
-- **EU:** Preset-ek abiapuntu desberdinak eskaintzen dituzte, zure lagin-liburutegiko soinuak erabiliz.
-
-### pitch-grid
-
-- **EN:** Shape pitched rhythms with the Pitch Grid: scales and harmonic series give the field different tunings.
-- **ES:** Moldea los ritmos afinados con Pitch Grid: las escalas y las series armónicas dan al campo distintas afinaciones.
-- **IS:** Mótaðu takt með tónhæðum með Pitch Grid: tónstigar og yfirtónaraðir gefa sviðinu mismunandi stillingar.
-- **EU:** Moldatu tonu-altueradun erritmoak Pitch Grid-ekin: eskalek eta serie harmonikoek afinazio desberdinak ematen dizkiote eremuari.
 
 ### create
 
@@ -90,12 +71,12 @@ Source: [SpinDrum](https://github.com/enrike/SpinDrum), 0.3.0 development code. 
 - **IS:** Haltu hring til að hliðra fasa hans. Restart setur valinn hring af stað á næsta slætti.
 - **EU:** Eutsi biraketa bati fasea desplazatzeko. Restart-ek hautatutako biraketa hurrengo pultsuan abiarazten du berriz.
 
-### mute-all
+### pitch-grid
 
-- **EN:** Mute a single spin or adjust the whole mix. The other cycles keep their timing.
-- **ES:** Silencia un giro o ajusta toda la mezcla. Los demás ciclos conservan su temporización.
-- **IS:** Þaggaðu niður í einum hring eða stilltu alla blönduna. Hinar hringrásirnar halda tímasetningu sinni.
-- **EU:** Isilarazi biraketa bat edo doitu nahasketa osoa. Gainerako zikloek beren denboraketa mantentzen dute.
+- **EN:** Shape pitched rhythms with the Pitch Grid: scales and harmonic series give the field different tunings.
+- **ES:** Moldea los ritmos afinados con Pitch Grid: las escalas y las series armónicas dan al campo distintas afinaciones.
+- **IS:** Mótaðu takt með tónhæðum með Pitch Grid: tónstigar og yfirtónaraðir gefa sviðinu mismunandi stillingar.
+- **EU:** Moldatu tonu-altueradun erritmoak Pitch Grid-ekin: eskalek eta serie harmonikoek afinazio desberdinak ematen dizkiote eremuari.
 
 ### region
 
@@ -103,13 +84,6 @@ Source: [SpinDrum](https://github.com/enrike/SpinDrum), 0.3.0 development code. 
 - **ES:** Cambia la región de una muestra e invierte su reproducción sin cambiar el ritmo.
 - **IS:** Breyttu spilunarsvæði hljóðsýnis og snúðu því við án þess að breyta taktinum.
 - **EU:** Aldatu laginaren erreprodukzio-eremua eta alderantzikatu erritmoa aldatu gabe.
-
-### copy
-
-- **EN:** Drag a sound from one spin to another with the right mouse button, keeping their own turn lengths.
-- **ES:** Arrastra un sonido de un giro a otro con el botón derecho, conservando sus propias duraciones.
-- **IS:** Dragðu hljóð af einum hring yfir á annan með hægri músarhnappi; snúningslengdir þeirra haldast óbreyttar.
-- **EU:** Arrastatu soinua biraketa batetik bestera saguaren eskuineko botoiarekin, biraketa bakoitzaren iraupena mantenduz.
 
 ### listen
 
@@ -131,20 +105,6 @@ Source: [SpinDrum](https://github.com/enrike/SpinDrum), 0.3.0 development code. 
 - **ES:** Introduce la grabación en un giro de cuatro golpes y siete pulsos. Un ritmo se convierte en otro sonido.
 - **IS:** Settu upptökuna í hring með fjórum slögum á sjö sláttum. Taktur verður að öðru hljóði.
 - **EU:** Sartu grabazioa lau kolpeko eta zazpi pultsuko biraketa batean. Erritmo bat beste soinu bihurtzen da.
-
-### session
-
-- **EN:** Save the arrangement with its sounds, settings and individual phases in a session.
-- **ES:** Guarda la disposición con sus sonidos, ajustes y fases individuales en una sesión.
-- **IS:** Vistaðu uppsetninguna með hljóðum, stillingum og einstökum fösum í vinnulotu.
-- **EU:** Gorde antolaketa bere soinu, ezarpen eta fase indibidualekin saio batean.
-
-### wav
-
-- **EN:** Record the performance directly to a stereo WAV file.
-- **ES:** Graba la interpretación directamente en un archivo WAV estéreo.
-- **IS:** Taktu flutninginn upp beint í steríó WAV-skrá.
-- **EU:** Grabatu interpretazioa zuzenean WAV estereo fitxategi batean.
 
 ### field
 
@@ -169,4 +129,4 @@ Source: [SpinDrum](https://github.com/enrike/SpinDrum), 0.3.0 development code. 
 
 ## Local rehearsal
 
-Run with the standalone binary built from the new source. The older `spindrum-v02` profile remains separate. The automated demo does not enter native fullscreen because the recorder captures fixed window bounds. It uses the panel toggle instead. The live recording is normalized by the shared engine, with stereo preserved and a smooth ending fade. No video is uploaded.
+Run with the standalone binary built from the new source. The older `spindrum-v02` profile remains separate. This performance-first revision omits the preset tour, copy and group controls, session save and Rec WAV scenes; it foregrounds independent rhythmic cycles, phase, pitch, and resampling. Session validation is attempted after capture, accepting the native suggested filename. A save error is diagnostic only and never prevents the finished footage from reaching audio/video validation. The panel toggle is used instead of native fullscreen because the recorder captures fixed window bounds. Real stereo audio continues through the outro with the shared normalization and gentle fade. No video is uploaded.
