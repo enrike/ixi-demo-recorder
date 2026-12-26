@@ -8,7 +8,7 @@ Local, repeatable recordings of ixi audio's native Linux standalone and browser 
 | --- | --- | --- |
 | `lauki` | [Lauki v0.3.2](https://github.com/enrike/Lauki/releases/tag/v0.3.2) | Migrated from the successful original recorder; centralized version offline-tested, full capture still to be checked |
 | `slicer` | [Slicer v0.4.1](https://github.com/enrike/Slicer/releases/tag/v0.4.1) | Offline-tested; first local run incomplete, pending native validation |
-| `spindrum` | [SpinDrum v0.2.0](https://github.com/enrike/SpinDrum/releases/tag/v0.2.0) | Polyrhythmic source-calibrated storyboard; offline-tested, native capture not yet verified |
+| `spindrum` | [SpinDrum 0.3.0 source](https://github.com/enrike/SpinDrum) | Updated presets, scale, phase and resampling storyboard; offline-tested, native rehearsal pending |
 | `stocksynth` | [StockSynth v0.2.1](https://github.com/enrike/StockSynth/releases/tag/v0.2.1) | [Spatial storyboard](storyboards/stocksynth.md); implemented, offline-tested; local capture pending |
 | `grainbox` | [GrainBox v0.1.0](https://github.com/enrike/GrainBox/releases/tag/v0.1.0) | [Granular storyboard](storyboards/grainbox.md); implemented, offline-tested; local capture pending |
 | `fishtank` | [FishTank 3.0 online](https://enrike.ixi-audio.net/FishTank/) | Desktop browser; live capture pending |
@@ -74,6 +74,9 @@ Or create an ignored local `config.local.json` with paths to your standalone bin
 ./record-demo.sh stocksynth
 ./record-demo.sh grainbox
 ```
+
+SpinDrum now targets the 0.3.0 development source and its redesigned inspector.
+For an older 0.2.0 standalone use `./record-demo.sh spindrum-v02 /path/to/old/SpinDrum` (not part of `all`). See [the updated four-language storyboard](storyboards/spindrum-v03.md).
 
 ### Online applications
 
@@ -263,7 +266,8 @@ engine/captions.py       UTF-8 SRT, fixed English, hybrid video encoding
 engine/audio.py          Two-pass loudness measurement, fixed gain and verification
 apps/lauki.py            Original Lauki scenes, controls, translations
 apps/slicer.py           Slicer scenes, controls, translations
-apps/spindrum.py         SpinDrum polyrhythmic scenes, controls, translations
+apps/spindrum_v03.py     SpinDrum 0.3.0 scenes, controls, translations
+apps/spindrum.py         SpinDrum 0.2.0 compatibility profile and sample fixtures
 apps/stocksynth.py       StockSynth spatial microphone performance
 apps/grainbox.py         GrainBox two-space granular performance
 apps/_native.py          Shared native session/audio proof helpers for the new profiles
