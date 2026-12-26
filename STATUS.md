@@ -17,6 +17,11 @@ of ixi audio; close with Windows, macOS and Linux availability as standalone
 and plug-ins (VST3, LV2, AU on macOS; formats vary by platform), and the ixi URL.
 Keep the audio playing through the outro with the short final fade.
 
+## Editorial direction (2026-12-26)
+
+The owner explicitly prefers musical demonstrations over exhaustive interface tours.
+Follow the [editorial approach in README.md](README.md#editorial-approach-the-personality-of-each-instrument) for new and revised storyboards: foreground each instrument's unique sonic personality and musical possibilities, allow time to listen, and demonstrate only controls that meaningfully support those examples. This is a general instruction, not limited to Slicer and GrainBox.
+
 ## Current state
 
 - Lauki v0.3.2: original recorder was run successfully by the user. Recheck
