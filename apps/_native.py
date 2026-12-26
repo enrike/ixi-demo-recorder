@@ -100,9 +100,9 @@ def new_native_session(root,before,app_name):
         if files[path]==before.get(path):continue
         try:state=json.loads(path.read_text(encoding='utf-8'))
         except (OSError,ValueError,UnicodeError):continue
-        key='boxes' if app_name=='StockSynth' else 'spaces'
+        key={'StockSynth':'boxes','Slicer':'nodes'}.get(app_name,'spaces')
         if (isinstance(state,dict) and state.get('app')==app_name
-            and state.get('savedAt') and isinstance(state.get(key),list)
+            and (app_name=='Slicer' or state.get('savedAt')) and isinstance(state.get(key),list)
             and isinstance(state.get('samples'),list)):
             return path,state
     return None
@@ -174,3 +174,24 @@ class NativeRecorder(Recorder):
     @staticmethod
     def names(state):
         return [Path(x.get('path','')).name for x in state.get('samples',[])]
+
+
+class FoldingCards:
+    """Track inspector fold state from a fresh isolated config, never from fake GUI."""
+    def card(self,name,opened):
+        if self.geo.open[name]!=opened:
+            self.ctrl(name);sleep(.35)
+            self.geo.open[name]=opened
+            self.controls=self.geo.controls()
+
+    def post_capture_check(self,check,restore_panel):
+        """Diagnostics only, deliberately outside the captured performance.
+        A portal/session failure must not discard a complete audio/video take.
+        """
+        try:
+            restore_panel();sleep(.4);self.card('sessions',True)
+            check()
+            print('Native session diagnostic passed.',flush=True)
+        except Exception as exc:
+            (self.diagnostic/'session-proof-warning.txt').write_text(str(exc),encoding='utf-8')
+            print('WARNING: Native session diagnostic failed; review the captured performance:',exc,flush=True)
