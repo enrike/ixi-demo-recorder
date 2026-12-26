@@ -12,7 +12,8 @@ Local, repeatable recordings of ixi audio's native Linux standalone and browser 
 | `stocksynth` | [StockSynth v0.2.1](https://github.com/enrike/StockSynth/releases/tag/v0.2.1) | [Spatial storyboard](storyboards/stocksynth.md); implemented, offline-tested; local capture pending |
 | `grainbox` | [GrainBox v0.1.0](https://github.com/enrike/GrainBox/releases/tag/v0.1.0) | [Granular storyboard](storyboards/grainbox.md); implemented, offline-tested; local capture pending |
 | `fishtank` | [FishTank 3.0 online](https://enrike.ixi-audio.net/FishTank/) | Desktop browser; live capture pending |
-| `circles` | [Circles](https://github.com/enrike/Circles) | Local app; 16-scene [storyboard](storyboards/circles.md), automated profile; local capture pending |
+| `clinamen` | [Clinamen](https://github.com/enrike/Clinamen) | Current instrument; 19-scene [storyboard](storyboards/clinamen.md), updated profile; local capture pending |
+| `circles` | Former Circles interface | Legacy profile and recovery of earlier recordings |
 | `txalaparta` | [Txalaparta online](https://enrike.ixi-audio.net/Txalaparta/) | Portrait touch emulation with permanent Euskara captions; live capture pending |
 
 The native release versions matter: UI coordinates and session schemas are specific to those binaries. This is a recording tool, not a simulator or reimplementation of the applications.
@@ -97,7 +98,27 @@ Android/iOS device test. The browser uses a clean temporary profile.
 An optional URL may be supplied as the second argument, configured in
 `config.local.json`, or set via `IXI_FISHTANK_URL` / `IXI_TXALAPARTA_URL`.
 
-### Circles (separate recording)
+### Clinamen (separate recording)
+
+Activate the web recorder virtual environment and use the current Clinamen
+file (the 26 Dec 2026 reference interface):
+
+```sh
+./record-demo.sh clinamen /path/to/Clinamen/web/index.html
+```
+
+If `../Clinamen/web/index.html` exists, just run `./record-demo.sh clinamen`.
+Configure `IXI_CLINAMEN_URL` or `config.local.json` if desired. The updated
+19-scene demo covers the new pad symbols, throwing circles, Solo, plate
+excitation/readout and Damp, unequal repeat rates, pitch grids, Vectors,
+foldable/reorderable cards, actual output resampling and sessions. Produces
+the same stereo MP4, English permanent captions, four SRTs, YouTube metadata
+and thumbnail under `outputs/clinamen/`. Excluded from both batches.
+Recover a completed capture that failed only at final rendering with
+`./record-demo.sh clinamen --recover`. The current profile is offline-tested;
+the first complete GUI/audio capture needs local verification.
+
+### Circles (legacy profile, separate recording)
 
 Activate the same virtual environment used for FishTank and Txalaparta, then:
 
