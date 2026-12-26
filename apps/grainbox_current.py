@@ -32,7 +32,7 @@ class Geometry(OldGeometry):
         L,R=self.left,self.right;P=self.panel
         top=self.ex+self.ew-14
         c={'load':P(L+58,110),'space_a':P(L+69,46),'space_b':P(L+107,46),
-           'sample':P(R-25,81),'region_end':P(R-3,167),'grid':P(L+75,235),
+           'space_on':P(R-18,46),'sample':P(R-25,81),'region_end':P(R-3,167),'grid':P(L+75,235),
            'scale':P((L+142+R)/2,235),'sampling':P(L+45,sampling+15),
            'sessions':P(L+45,sessions+15),'settings':P(L+45,settings+15),
            'rec_wav':(top-40-40-60-64,self.ey+22),'panel':(top-40-16,self.ey+22)}
@@ -66,7 +66,7 @@ class GrainBoxRecorder(FoldingCards,LegacyRecorder):
         self.begin('06-random',C06);self.box(0,1,(.22,.81));self.hold(1.5);self.box(0,3,(.22,.59));self.hold(1.5);self.box(0,5,(.20,.38));self.hold(4);self.end_scene()
         self.begin('07-stereo',C07);self.box(0,6,(.86,.45),3);self.hold(6);self.end_scene()
         self.begin('08-reverb',C08);self.box(0,7,(.82,.29));self.hold(3);self.box(0,8,(.44,.19));self.hold(1.5);self.box(0,9,(.60,.19));self.hold(4);self.end_scene()
-        self.begin('09-second-space',C09);self.x('mousemove',*self.geo.point(1,(.94,.92)),'click','--repeat',2,1);self.ctrl('space_b')
+        self.begin('09-second-space',C09);self.x('mousemove',*self.geo.point(1,(.94,.92)),'click','--repeat',2,1);self.ctrl('space_b');self.ctrl('space_on')
         self.box(1,0,(.45,.64));self.hold(6);self.end_scene()
         self.begin('10-region-grid',C10);self.drag(self.controls['region_end'],(round(self.geo.left+.76*(self.geo.right-self.geo.left)),self.controls['region_end'][1]),2)
         self.box(1,4,(.72,.28));self.hold(2);self.ctrl('space_a');self.select_combo('grid',3,4);self.hold(7);self.end_scene()
