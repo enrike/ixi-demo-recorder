@@ -22,7 +22,7 @@ multilingual captions, introduction, outro and final fade remain required.
 | --- | --- | --- |
 | `lauki` | [Lauki v0.3.2](https://github.com/enrike/Lauki/releases/tag/v0.3.2) | Migrated from the successful original recorder; centralized version offline-tested, full capture still to be checked |
 | `slicer` | [Slicer current main](https://github.com/enrike/Slicer) | [Performance storyboard](storyboards/slicer-current.md); offline-tested, local rehearsal pending |
-| `spindrum` | [SpinDrum 0.3.0 source](https://github.com/enrike/SpinDrum) | Updated presets, scale, phase and resampling storyboard; offline-tested, native rehearsal pending |
+| `spindrum` | [SpinDrum 0.3.0 source](https://github.com/enrike/SpinDrum) | Performance-first polyrhythms, pitch, phase and resampling; offline-tested, native rehearsal pending |
 | `stocksynth` | [StockSynth v0.2.1](https://github.com/enrike/StockSynth/releases/tag/v0.2.1) | [Spatial storyboard](storyboards/stocksynth.md); implemented, offline-tested; local capture pending |
 | `grainbox` | [GrainBox current main](https://github.com/enrike/GrainBox) | [Performance storyboard](storyboards/grainbox-current.md); offline-tested, local rehearsal pending |
 | `fishtank` | [FishTank 3.0 online](https://enrike.ixi-audio.net/FishTank/) | Desktop browser; live capture pending |
@@ -89,7 +89,7 @@ Or create an ignored local `config.local.json` with paths to your standalone bin
 ./record-demo.sh grainbox
 ```
 
-SpinDrum now targets the 0.3.0 development source and its redesigned inspector.
+SpinDrum now targets the 0.3.0 development source and its redesigned inspector. The performance ends before the optional session proof, so portal/save errors do not prevent rendering the complete video. If a previous run stopped before the outro, record again; the incomplete raw capture remains in diagnostics.
 For an older 0.2.0 standalone use `./record-demo.sh spindrum-v02 /path/to/old/SpinDrum` (not part of `all`). See [the updated four-language storyboard](storyboards/spindrum-v03.md).
 
 Slicer and GrainBox now target the current main/source interfaces, including the folding inspector and Sampling Gain. They focus on their sound processes, not a complete overview of controls. For binaries from the older published tags, run `./record-demo.sh slicer-v041 /path/to/old/Slicer` or `./record-demo.sh grainbox-v01 /path/to/old/GrainBox`. These compatibility profiles are not included in `all`.
