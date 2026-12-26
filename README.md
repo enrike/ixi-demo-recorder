@@ -20,7 +20,7 @@ multilingual captions, introduction, outro and final fade remain required.
 
 | Profile | Native release | Status |
 | --- | --- | --- |
-| `lauki` | [Lauki v0.3.2](https://github.com/enrike/Lauki/releases/tag/v0.3.2) | Migrated from the successful original recorder; centralized version offline-tested, full capture still to be checked |
+| `lauki` | [Lauki current main](https://github.com/enrike/Lauki) | [Spatial performance storyboard](storyboards/lauki-current.md); offline-tested, local rehearsal pending |
 | `slicer` | [Slicer current main](https://github.com/enrike/Slicer) | [Performance storyboard](storyboards/slicer-current.md); offline-tested, local rehearsal pending |
 | `spindrum` | [SpinDrum 0.3.0 source](https://github.com/enrike/SpinDrum) | Performance-first polyrhythms, pitch, phase and resampling; offline-tested, native rehearsal pending |
 | `stocksynth` | [StockSynth v0.2.1](https://github.com/enrike/StockSynth/releases/tag/v0.2.1) | [Spatial storyboard](storyboards/stocksynth.md); implemented, offline-tested; local capture pending |
@@ -88,6 +88,8 @@ Or create an ignored local `config.local.json` with paths to your standalone bin
 ./record-demo.sh stocksynth
 ./record-demo.sh grainbox
 ```
+
+Lauki now targets the current main interface (Ctrl-drag, Gate/Loop/Reverse, Gap, Detune and folded inspector); its CMake version still reads 0.3.2. For the older published 0.3.2 binary, use `./record-demo.sh lauki-v032 /path/to/old/Lauki`. The compatibility profile is excluded from `all`.
 
 SpinDrum now targets the 0.3.0 development source and its redesigned inspector. The performance ends before the optional session proof, so portal/save errors do not prevent rendering the complete video. If a previous run stopped before the outro, record again; the incomplete raw capture remains in diagnostics.
 For an older 0.2.0 standalone use `./record-demo.sh spindrum-v02 /path/to/old/SpinDrum` (not part of `all`). See [the updated four-language storyboard](storyboards/spindrum-v03.md).
@@ -280,6 +282,7 @@ engine/util.py           Commands, timeouts, generated test samples
 engine/recorder.py       Shared virtual desktop, JACK, GUI input, capture, checks
 engine/captions.py       UTF-8 SRT, fixed English, hybrid video encoding
 engine/audio.py          Two-pass loudness measurement, fixed gain and verification
+apps/lauki_current.py     Updated spatial performance profile
 apps/lauki.py            Original Lauki scenes, controls, translations
 apps/slicer.py           Slicer scenes, controls, translations
 apps/spindrum_v03.py     SpinDrum 0.3.0 scenes, controls, translations
