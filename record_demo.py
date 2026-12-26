@@ -11,7 +11,7 @@ from engine.audio import normalize_existing
 from engine.recorder import Recorder, finalize_cues
 
 ROOT=Path(__file__).resolve().parent
-PROFILES={'lauki':('apps.lauki','LaukiRecorder'), 'slicer':('apps.slicer','SlicerRecorder'), 'spindrum':('apps.spindrum','SpinDrumRecorder'), 'stocksynth':('apps.stocksynth','StockSynthRecorder'), 'grainbox':('apps.grainbox','GrainBoxRecorder')}
+PROFILES={'lauki':('apps.lauki','LaukiRecorder'), 'slicer':('apps.slicer','SlicerRecorder'), 'spindrum':('apps.spindrum_v03','SpinDrumRecorder'), 'stocksynth':('apps.stocksynth','StockSynthRecorder'), 'grainbox':('apps.grainbox','GrainBoxRecorder')}
 WEB_PROFILES={'fishtank':('apps.fishtank','FishTankRecorder'),'txalaparta':('apps.txalaparta','TxalapartaRecorder')}
 NATIVE_PROFILES=tuple(PROFILES)
 BATCH_PROFILES={'all':NATIVE_PROFILES,'all-web':tuple(WEB_PROFILES)}
@@ -20,6 +20,8 @@ WEB_PROFILES['fishtank-ambient']=('apps.fishtank_ambient','FishTankAmbientRecord
 WEB_PROFILES['circles']=('apps.circles','CirclesRecorder')
 WEB_PROFILES['clinamen']=('apps.clinamen','ClinamenRecorder')
 PROFILES.update(WEB_PROFILES)
+# Explicit compatibility profile: never included in the all batch.
+PROFILES['spindrum-v02']=('apps.spindrum','SpinDrumRecorder')
 
 
 def profile(name):
@@ -77,7 +79,7 @@ def test_one(name):
 
 def binary_for(name, user_path):
     if user_path:return Path(user_path).expanduser().resolve()
-    env=os.environ.get('IXI_'+name.upper()+'_BIN')
+    env=os.environ.get('IXI_'+name.upper().replace('-','_')+'_BIN')
     if env:return Path(env).expanduser().resolve()
     cfg=ROOT/'config.local.json'
     if cfg.exists():
