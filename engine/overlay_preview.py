@@ -6,10 +6,12 @@ their full height, without distorting the app or re-encoding its audio.
 """
 from pathlib import Path
 import json
+import shutil
 import subprocess
 import tempfile
 
-from .captions import LANGUAGES, read_srt, write_fixed_english, media_duration
+from .captions import (LANGUAGES, read_srt, write_fixed_english, media_duration,
+                       SEPARATED_STYLE, LANDSCAPE_LAYOUT, verify_fixed_captions)
 from .util import output, run
 
 # Enlarging 854 rows to 1080 yields 2428 pixels including lateral padding.
@@ -20,9 +22,6 @@ OVERLAY_STYLE = ("Style: Default,DejaVu Sans,34,&H00FFFFFF,&H00FFFFFF,&H00000000
                  "&H64000000,0,0,0,0,100,100,0,0,1,3,1,2,80,80,116,1")
 
 
-SEPARATED_MARGIN = 204  # ~19% from bottom, above the usual two-line player CC area
-
-
 def write_overlay(cues, folder, separated=False):
     write_fixed_english(cues, folder)
     path = folder / 'fixed-en.ass'
@@ -31,8 +30,7 @@ def write_overlay(cues, folder, separated=False):
     indexes = [i for i, line in enumerate(lines) if line.startswith('Style: Default,')]
     if len(indexes) != 1:
         raise ValueError('Unexpected original subtitle style.')
-    lines[indexes[0]] = (OVERLAY_STYLE.replace(',80,80,116,1', f',80,80,{SEPARATED_MARGIN},1')
-                         if separated else OVERLAY_STYLE)
+    lines[indexes[0]] = SEPARATED_STYLE if separated else OVERLAY_STYLE
     path.write_text('\n'.join(lines)+'\n', encoding='utf-8')
 
 
@@ -111,7 +109,7 @@ def verify_selectable(path, ordered):
         raise RuntimeError('Preview did not contain the expected four selectable subtitle tracks.')
 
 
-def overlay_preview(source, baked_language='en', selectable=False, separated=False):
+def overlay_preview(source, baked_language='en', selectable=False, separated=False, destination=None):
     if selectable and separated:
         raise ValueError('Choose selectable or separated captions, not both.')
     source=Path(source).expanduser().resolve()
@@ -119,7 +117,10 @@ def overlay_preview(source, baked_language='en', selectable=False, separated=Fal
         raise ValueError('Choose an original *-demo-hybrid.mp4 file from the recorder.')
     prefix=source.stem.removesuffix('-hybrid')
     suffix='-overlay-selectable.mp4' if selectable else ('-overlay-separated.mp4' if separated else '-overlay-preview.mp4')
-    final=source.with_name(prefix+suffix)
+    final=Path(destination).resolve() if destination is not None else source.with_name(prefix+suffix)
+    if final==source:raise ValueError('Refusing to overwrite original video.')
+    if (source.parent/'diagnostics'/'landscape-layout.json').is_file():
+        raise ValueError('This source already uses the new full-height layout.')
     if final.exists():
         raise ValueError(f'Preview already exists: {final}. Move it aside to render another.')
     duration=media_duration(source)
@@ -153,6 +154,7 @@ def overlay_preview(source, baked_language='en', selectable=False, separated=Fal
                 '-c:a','copy',*(['-c:s','mov_text'] if selectable else []),*metadata,
                 '-movflags','+faststart',candidate,cwd=folder)
             if selectable:verify_selectable(candidate,ordered)
+            if separated:verify_fixed_captions(candidate,cues,baked_language)
             media_info(candidate)
             if abs(media_duration(candidate)-duration)>.20 or audio_hash(candidate)!=audio_hash(source):
                 raise RuntimeError('Preview duration or original audio did not match; original retained.')
@@ -160,5 +162,42 @@ def overlay_preview(source, baked_language='en', selectable=False, separated=Fal
     print('Preview:',final,flush=True)
     if selectable:print('Four selectable subtitle tracks; no text burned into the video.',flush=True)
     if separated:print('Permanent primary captions above the usual player caption area.',flush=True)
-    print('Original video and four SRT files retained. This preview is not selected by the YouTube uploader.',flush=True)
+    print('Original video and four SRT files retained.'+(' This preview is not selected by the YouTube uploader.' if destination is None else ''),flush=True)
     return final
+
+
+def upgrade_layout(source, destination, baked_language='en', thumbnail_caption=None):
+    """Prepare a separate upload-ready run from a validated old-band MP4.
+
+    The old video, metadata, SRTs and any upload receipts stay untouched.
+    Never copy upload state to the new video. Publish the entire new folder
+    only after the video and companion files have passed their checks.
+    """
+    source=Path(source).resolve()
+    destination=Path(destination).resolve()
+    if destination.exists():raise ValueError('Output directory already exists: '+str(destination))
+    if not source.is_file() or not source.name.endswith('-demo-hybrid.mp4'):
+        raise ValueError('Choose a completed original hybrid video.')
+    prefix=source.stem.removesuffix('-hybrid')
+    duration=media_duration(source)
+    ordered=selectable_inputs(source,prefix,baked_language,duration)
+    description=source.parent/'YouTube.txt'
+    if not description.is_file():raise ValueError('Missing YouTube.txt in original recording.')
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='.ixi-upgrade-',dir=destination.parent) as tmp:
+        stage=Path(tmp)/'run';stage.mkdir()
+        final=stage/source.name
+        overlay_preview(source,baked_language,separated=True,destination=final)
+        for _,path in ordered:shutil.copy2(path,stage/path.name)
+        shutil.copy2(description,stage/description.name)
+        cues=read_srt(source.parent/(prefix+'-en.srt'))
+        when=next(((a+b)/2 for a,b,txt in cues if txt==thumbnail_caption),duration*.45)
+        run('ffmpeg','-hide_banner','-loglevel','error','-y','-ss',str(min(when,max(0,duration-.1))),
+            '-i',final,'-frames:v','1',stage/'thumbnail-preview.jpg')
+        diag=stage/'diagnostics';diag.mkdir()
+        (diag/'landscape-layout.json').write_text(json.dumps({
+            'layout':LANDSCAPE_LAYOUT,'primary_language':baked_language,
+            'converted_from':str(source),'audio_hash':audio_hash(source)},indent=2)+'\n')
+        stage.rename(destination)
+    print('Converted recording:',destination,flush=True)
+    return destination

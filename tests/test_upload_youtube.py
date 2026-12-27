@@ -36,6 +36,14 @@ class UploadTests(unittest.TestCase):
         self.assertEqual(set(plan["tracks"]), set(u.LANGUAGES))
         self.assertEqual(u.body_for(plan)["status"]["privacyStatus"], "private")
 
+    def test_full_height_omits_duplicate_primary_track(self):
+        diag=self.folder/'diagnostics';diag.mkdir()
+        (diag/'landscape-layout.json').write_text('{"layout":"full-height-separated-v1","primary_language":"en"}')
+        self.assertEqual(set(self.plan()['tracks']), {'es','is','eu'})
+        self.assertTrue((self.folder/'Clinamen-demo-en.srt').is_file())
+        (diag/'landscape-layout.json').write_text('{"layout":"full-height-separated-v1","primary_language":"eu"}')
+        self.assertEqual(set(u.build_plan('txalaparta',folder=self.folder)['tracks']), {'en','es','is'})
+
     def test_select_latest_complete(self):
         (self.folder.parent / "20261227-110000" / "diagnostics").mkdir(parents=True)
         path, video = u.locate("clinamen", output_root=self.folder.parent.parent)

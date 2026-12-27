@@ -3,7 +3,7 @@ from __future__ import annotations
 import json, os, re, shutil, signal, subprocess as sp, tempfile, time, traceback
 from pathlib import Path
 from .util import run, output, sleep, wait_for
-from .captions import INTRO, write_captions, encode_hybrid, localized_cues, media_duration
+from .captions import INTRO, write_captions, encode_hybrid, localized_cues, media_duration, LANDSCAPE_LAYOUT
 
 def finalize_cues(cues, duration):
     """Keep the last scene visible until the actual end of the captured media."""
@@ -234,7 +234,7 @@ class Recorder:
         finalize_cues(self.cues,media_duration(self.raw))
         vertical=getattr(self,'vertical',False)
         # Keep cue timings for diagnostics/recovery, not selectable subtitles
-        # alongside the short social video. Horizontal delivery is unchanged.
+        # alongside the short social video.
         write_captions(self.cues,self.diagnostic if vertical else self.folder,self.prefix,self.translations)
         vertical_captions=vertical and getattr(self,'vertical_captions',False)
         if vertical_captions:write_captions(self.cues,self.folder,self.prefix,self.translations)
@@ -278,10 +278,12 @@ class Recorder:
             (self.folder/'YouTube.txt').write_text(self.title+'\n\n'+self.description+'\nSuggested visibility: Unlisted\n')
         thumbnail_time=next(((a+b)/2 for a,b,text in self.cues if text==getattr(self,'thumbnail_caption',None)),35)
         run('ffmpeg','-hide_banner','-loglevel','error','-y','-ss',str(min(thumbnail_time,duration-1)),'-i',candidate,'-frames:v','1',self.folder/'thumbnail-preview.jpg')
+        if not vertical:
+            (self.diagnostic/'landscape-layout.json').write_text(json.dumps({'layout':LANDSCAPE_LAYOUT,'primary_language':language})+'\n')
         candidate.replace(final)
         if not keep_raw:self.raw.unlink(missing_ok=True)
         print('Full-screen social video generated; visually review before publishing.' if vertical else
-              'Hybrid recording and four selectable SRTs generated; visually review before publishing.',flush=True)
+              'Full-height landscape recording and four SRTs generated; visually review before publishing.',flush=True)
     def cleanup(self):
         self.close_capture()
         for p in reversed(self.procs):

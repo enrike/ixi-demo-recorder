@@ -102,9 +102,19 @@ def build_plan(app, vertical=False, folder=None, output_root=None, playlist=None
                 raise ValueError(f"No SRT time codes found in {path}")
     else:
         tracks = {}
+    language = "eu" if app == "txalaparta" else "en"
+    layout = folder / "diagnostics" / "landscape-layout.json"
+    if not vertical and layout.is_file():
+        marker = json.loads(layout.read_text(encoding="utf-8"))
+        if marker.get("layout") == "full-height-separated-v1":
+            if marker.get("primary_language") != language:
+                raise ValueError("Unexpected permanent caption language in landscape layout marker.")
+            # Keep all four SRTs locally, but do not upload the already
+            # permanently visible language as an optional duplicate track.
+            tracks.pop(language, None)
     return {"folder": folder, "video": video, "title": title, "description": description,
             "thumbnail": thumbnail, "tracks": tracks, "playlist": playlist,
-            "language": "eu" if app == "txalaparta" else "en", "vertical": vertical}
+            "language": language, "vertical": vertical}
 
 
 def validate_media(plan):

@@ -272,12 +272,35 @@ def stills_from_finished(name,requested):
     export_stills(source,folder,diag,cues,cls.still_plan,cls.app_name,rendered=True,rendered_band=120 if getattr(cls,'vertical_captions',False) else 0)
 
 
+def upgrade_finished_layout(name, requested='latest'):
+    """Convert an old completed landscape run without starting an instrument."""
+    from engine.overlay_preview import upgrade_layout
+    mod,cls=profile(name)
+    if getattr(cls,'audio_only',False):raise ValueError('This profile does not produce video.')
+    base=ROOT/'outputs'/name
+    if requested=='latest':
+        paths=list(base.glob('*/'+cls.app_name+'-demo-hybrid.mp4'))
+        if not paths:
+            print(f'[{name}] Skipped: no completed landscape recording.',flush=True)
+            return
+        source=max(paths,key=lambda p:p.stat().st_mtime)
+        if (source.parent/'diagnostics'/'landscape-layout.json').is_file():
+            print(f'[{name}] Already uses the new layout: {source}',flush=True)
+            return
+    else:source=Path(requested).expanduser().resolve()
+    if source.name!=cls.app_name+'-demo-hybrid.mp4':
+        raise ValueError('The selected video does not belong to '+cls.app_name)
+    destination=base/datetime.now().strftime('%Y%m%d-%H%M%S-upgraded')
+    return upgrade_layout(source,destination,getattr(cls,'baked_language','en'),getattr(cls,'thumbnail_caption',None))
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('app',nargs='?',choices=tuple(PROFILES)+tuple(BATCH_PROFILES))
     p.add_argument('binary',nargs='?',help='Path to the released native standalone, or URL for a web profile (Circles and clinamen-web also accept a local HTML file)')
     p.add_argument('--output',type=Path)
     overlays=p.add_mutually_exclusive_group()
+    overlays.add_argument('--upgrade-layout',nargs='?',const='latest',help='Convert an older band-layout video into a new full-height upload-ready run; supports all and all-web')
     overlays.add_argument('--overlay-separated',nargs='?',const='latest',help='Test permanent primary subtitles higher up, with room below for player translations')
     overlays.add_argument('--overlay-selectable',nargs='?',const='latest',help='Test a full-height picture with four selectable subtitle tracks and no permanent text')
     overlays.add_argument('--overlay-preview',nargs='?',const='latest',help='Test a full-height landscape picture with subtitles over it, from an existing finished hybrid MP4')
@@ -290,6 +313,17 @@ def main():
     p.add_argument('--recover',nargs='?',const='latest',help='Finish a saved complete capture after a rendering error; use latest or a run directory')
     p.add_argument('--internal',action='store_true',help=argparse.SUPPRESS)
     a=p.parse_args()
+    if a.upgrade_layout is not None:
+        if a.app is None or a.binary or a.vertical or a.output or a.soundtrack or a.recover is not None or a.internal or a.self_test or a.hybrid_from or a.normalize_video or a.stills_from is not None:
+            p.error('Use APP --upgrade-layout [latest or original hybrid MP4], without other options.')
+        if a.app in BATCH_PROFILES and a.upgrade_layout!='latest':p.error('Batch layout upgrade only accepts latest.')
+        failures=[]
+        for name in BATCH_PROFILES.get(a.app,(a.app,)):
+            try:upgrade_finished_layout(name,a.upgrade_layout)
+            except (ValueError,OSError,RuntimeError,subprocess.CalledProcessError) as err:
+                print(f'[{name}] Conversion failed: {err}',file=sys.stderr,flush=True);failures.append(name)
+        if failures:sys.exit(1)
+        return
     if any(v is not None for v in (a.overlay_preview,a.overlay_selectable,a.overlay_separated)):
         selectable=a.overlay_selectable is not None
         separated=a.overlay_separated is not None

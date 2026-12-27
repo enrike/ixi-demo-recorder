@@ -1,4 +1,4 @@
-"""Common multilingual tracks, fixed English band and hybrid encoding."""
+"""Common multilingual tracks, permanent overlays and hybrid encoding."""
 from pathlib import Path
 import json, re, subprocess, tempfile
 from .util import run, output
@@ -63,8 +63,19 @@ def ass_stamp(sec):
     return f'{h}:{m:02}:{s:02}.{cs:02}'
 
 
-def write_fixed_english(cues, folder):
-    """Keep the permanent caption line(s) below the app, above the player caption area."""
+LANDSCAPE_LAYOUT = 'full-height-separated-v1'
+SEPARATED_MARGIN = 204
+LANDSCAPE_FILTER = ('scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2,'
+                    'pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x1b2026,setsar=1')
+SEPARATED_STYLE = ('Style: Default,DejaVu Sans,34,&H00FFFFFF,&H00FFFFFF,&H00000000,'
+                   '&H64000000,0,0,0,0,100,100,0,0,1,3,1,2,80,80,'+str(SEPARATED_MARGIN)+',1')
+
+
+def write_fixed_english(cues, folder, legacy_band=False):
+    """Permanent primary language, raised above the usual player subtitles.
+
+    legacy_band is only for tests or historical layout verification.
+    """
     header='''[Script Info]
 ScriptType: v4.00+
 PlayResX: 1920
@@ -76,6 +87,8 @@ Style: Default,DejaVu Sans,34,&H00FFFFFF,&H00FFFFFF,&H001B2026,&H001B2026,0,0,0,
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 '''
+    if not legacy_band:
+        header=re.sub(r'^Style: Default,.*$',SEPARATED_STYLE,header,flags=re.M)
     events=[]
     for a,b,txt in cues:
         text=txt.replace('\n',r'\N')
@@ -87,25 +100,50 @@ def media_duration(path):
     return float(output('ffprobe','-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',path).strip())
 
 
-def verify_fixed_captions(path, cues, language='en'):
-    # Inspect rendered pixels in the band, not just the presence of SRT files.
+def verify_fixed_captions(path, cues, language='en', legacy_band=False):
+    """Match actual decoded white glyphs and dark outlines to the ASS mask.
+
+    A bright GUI alone cannot pass: test both the letter interiors and the
+    outline at their exact locations on representative frames. Render the
+    reference on neutral gray, independent of the application's background.
+    """
     duration=media_duration(path)
     indexes=sorted(set((0,len(cues)//2,len(cues)-1)))
-    for i in indexes:
-        a,b,_=cues[i]
-        t=(a+min(b,duration))/2
-        if t<a or t>=duration:
-            raise RuntimeError(f'Caption {i+1} falls outside the video.')
-        cmd=['ffmpeg','-v','error','-ss',str(t),'-i',str(path),'-vf',
-             'crop=1920:80:0:858,format=gray','-frames:v','1','-f','rawvideo','-pix_fmt','gray','-']
-        buf=subprocess.run(cmd,check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE).stdout
-        if len(buf)!=1920*80 or sum(v>180 for v in buf)<70:
-            raise RuntimeError(f'Fixed {language} caption not visible at {t:.2f}s.')
+    with tempfile.TemporaryDirectory(prefix='ixi-caption-check-') as tmp:
+        folder=Path(tmp);write_fixed_english(cues,folder,legacy_band=legacy_band)
+        for i in indexes:
+            a,b,_=cues[i]
+            t=(a+min(b,duration))/2
+            if t<a or t>=duration:
+                raise RuntimeError(f'Caption {i+1} falls outside the video.')
+            # The reference frame's PTS must land in the exact caption cue.
+            # Use millisecond time base rather than a 1 fps rounded timestamp.
+            ref=run_frame(['-f','lavfi','-i','color=c=gray:s=1920x1080:r=30',
+                '-vf',f'settb=1/1000,setpts=PTS+{round(t*1000)},ass=fixed-en.ass,format=gray'],folder)
+            actual=run_frame(['-ss',str(t),'-i',str(Path(path).resolve()),'-vf','format=gray'],folder)
+            white=[j for j,v in enumerate(ref) if v>=235]
+            dark=[j for j,v in enumerate(ref) if v<=55]
+            if len(white)<20 or len(dark)<20:
+                raise RuntimeError(f'Cannot verify reference caption {i+1} at {t:.2f}s.')
+            if not legacy_band and max(white)//1920>=1080-SEPARATED_MARGIN+4:
+                raise RuntimeError('Permanent caption extends below its reserved overlay position.')
+            # The H.264 render and conversions can soften antialiased edges.
+            # Solid glyph cores and outlines remain readily distinguishable.
+            if (sum(actual[j]>=180 for j in white)/len(white)<.80 or
+                sum(actual[j]<=95 for j in dark)/len(dark)<.70):
+                raise RuntimeError(f'Fixed {language} caption not visible at {t:.2f}s.')
     print(f'Fixed {language} captions verified in rendered frames.',flush=True)
 
 
+def run_frame(args, folder):
+    cmd=['ffmpeg','-v','error',*args,'-frames:v','1','-f','rawvideo','-pix_fmt','gray','-']
+    buf=subprocess.check_output(cmd,cwd=folder)
+    if len(buf)!=1920*1080:raise RuntimeError('Could not decode a 1920×1080 caption check frame.')
+    return buf
+
+
 def encode_hybrid(src, final, cues, from_clean=False, baked_language='en', audio_options=None):
-    """Render permanent captions, leaving a separate lower area for optional captions.
+    """Render full-height, aspect-preserving picture with raised permanent captions.
 
     The previous clean version had its 970-pixel content at the top; crop that
     known padding when converting it. Retain the original AAC audio unchanged
@@ -116,7 +154,7 @@ def encode_hybrid(src, final, cues, from_clean=False, baked_language='en', audio
     if src==final:raise ValueError('Refusing to overwrite source footage.')
     with tempfile.TemporaryDirectory(prefix='ixi-caption-') as tmp:
         folder=Path(tmp);write_fixed_english(cues,folder)
-        filt='setpts=PTS-STARTPTS,'+('crop=1920:970:0:0,' if from_clean else '')+'scale=1920:854:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1920:1080:(ow-iw)/2:0:color=0x1b2026,ass=fixed-en.ass'
+        filt='setpts=PTS-STARTPTS,'+('crop=1920:970:0:0,' if from_clean else '')+LANDSCAPE_FILTER+',ass=fixed-en.ass'
         if from_clean:
             audio=['-c:a','copy']
         else:
@@ -142,6 +180,7 @@ def hybrid_from_clean(source):
     captions=source.with_name(source.stem+'-en.srt')
     cues=read_srt(captions)
     final=source.with_name(source.stem+'-hybrid.mp4')
+    if final.exists():raise RuntimeError('Hybrid output already exists: '+str(final))
     encode_hybrid(source,final,cues,from_clean=True)
     print('Hybrid video:',final,flush=True)
     print('Original video and four SRT files retained.',flush=True)

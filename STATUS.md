@@ -401,3 +401,22 @@ primary captions raised to a 204px bottom margin, leaving the ordinary player
 caption area below them. Same original audio and SRTs, independent preview,
 no uploader changes. The spacing is approximate: viewer caption size and
 position can vary. Actual YouTube appearance awaits owner review.
+
+
+## Adopted full-height landscape layout
+
+The owner approved the separated overlay. The common landscape encoder now
+fits actual captured footage inside 1920×1080 with no reserved subtitle band,
+no crop or distortion, and raised permanent primary-language captions
+(204px bottom margin; Euskara on Txalaparta). The old band pixel-presence
+check has been replaced by glyph/outline validation against an ASS reference
+mask on representative rendered frames. Vertical renderers are unchanged.
+`APP --upgrade-layout` and the `all`/`all-web` equivalents convert existing
+old-band videos to independent, upload-ready timestamped runs with copied
+stereo audio, four SRTs, metadata and regenerated thumbnail. No old files or
+upload receipts are overwritten, no uploads happen. Fresh capture avoids
+the second-generation scaling loss. Offline FFmpeg checks only; visual
+review on the owner's actual recordings remains necessary.
+The uploader now omits the already permanent primary language for new-layout
+runs only, so selecting optional captions will not repeat the primary language.
+All four local SRT files are still generated and validated.

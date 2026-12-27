@@ -273,7 +273,7 @@ Historical sources are listed in the generated YouTube description.
 
 ## Output
 
-- `<App>-demo-hybrid.mp4`: 1080p video, actual stereo output, permanent explanation band (English, or Euskara for Txalaparta) and normalized stereo audio. Space below the band is left for optional YouTube captions.
+- `<App>-demo-hybrid.mp4`: 1080p video, actual stereo output, permanent explanation over the full-height app image (English, or Euskara for Txalaparta) and normalized stereo audio. No dedicated subtitle band: the primary caption sits 204 px above the bottom, leaving room below for ordinary optional player captions. The whole interface is kept at its original aspect ratio.
 - `<App>-demo-en.srt`, `-es.srt`, `-is.srt`, `-eu.srt`: selectable subtitles in English, Spanish, Icelandic and Basque with shared timestamps.
 - `YouTube.txt`: title and description.
 - `thumbnail-preview.jpg`: real frame from the video.
@@ -310,7 +310,7 @@ bit-for-bit, preserving the original loudness and ending fade. The existing
 video is not overwritten; the result is named `<App>-demo-overlay-preview.mp4`
 and is not automatically selected by the YouTube uploader. This is a
 second-generation preview of the already encoded image, not a fresh master.
-Normal recordings and portrait formats are unchanged pending visual review.
+Historical preview commands remain available for old band-layout sources. New landscape recordings now use the adopted separated layout; portrait formats are unchanged.
 
 For **one subtitle language at a time**, use the selectable version instead:
 
@@ -328,14 +328,48 @@ Neither preview is automatically selected for upload. Use the selectable
 version if viewers should see only their chosen translation; the permanent
 English version cannot hide captions when another language is enabled.
 
-For a third layout experiment, use `./record-demo.sh clinamen --overlay-separated`.
+For a preview of the now-adopted layout from an old recording, use `./record-demo.sh clinamen --overlay-separated`.
 It produces `<App>-demo-overlay-separated.mp4` with permanent English (or
 Euskara for Txalaparta) raised to 204 pixels above the bottom of the full-height
 1080p picture. This leaves the lower area of the actual app available for
 player translations, with no opaque band. This spacing targets ordinary
 two-line YouTube captions; unusually large or repositioned player captions
-may still overlap. The original four SRTs are preserved. No upload or normal
-rendering defaults change.
+may still overlap. The original four SRTs are preserved. No upload occurs; the normal new-recording default now uses this layout.
+
+## Upgrade existing landscape recordings without capturing again
+
+New horizontal recordings now use the full-height separated layout by default.
+The original raw footage is fitted inside 1920×1080 without distortion or
+cropping, and the permanent primary subtitles are drawn over the interface.
+Vertical videos are unchanged.
+
+To convert earlier completed band-layout videos, keeping every original file:
+
+```sh
+./record-demo.sh clinamen --upgrade-layout
+./record-demo.sh all --upgrade-layout
+./record-demo.sh all-web --upgrade-layout
+# Or specify a particular old original hybrid MP4:
+./record-demo.sh slicer --upgrade-layout /path/to/Slicer-demo-hybrid.mp4
+```
+
+This produces a new timestamped `-upgraded` run with a canonical hybrid MP4,
+four SRTs, YouTube metadata, a new thumbnail and the layout diagnostic marker.
+The old audio stream is copied bit-for-bit; the earlier video and upload
+receipts are retained. The second-generation image cannot recover the detail
+lost by the earlier 854px encode; fresh capture gives best quality. Older
+videos that would require cropping interface content are rejected. The
+batch skips missing or already-upgraded runs. No video is uploaded by this
+command. The uploader can select the new completed run; if the old version
+was already uploaded, uploading this new file creates a separate video.
+Always use `--dry-run` first and review it before uploading.
+
+The original primary-language SRT remains available locally, even though
+that language is already visible. For a permanent-caption video, choose
+only the three translations when manually adding optional YouTube tracks
+if you want to avoid showing the same language twice. For new and upgraded
+landscape runs, the uploader does this automatically (the four local SRTs
+are still mandatory). Old runs and portrait uploads keep their existing behavior.
 
 ## Optional: upload a finished demo to YouTube
 
