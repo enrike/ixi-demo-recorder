@@ -265,6 +265,8 @@ class Recorder:
         tail_mean=re.search(r'mean_volume:\s*(-?[\d.]+) dB',tail)
         if not tail_mean or float(tail_mean[1])< -57:raise RuntimeError('Audio is silent during the outro: inspect diagnostics before delivery.')
         if vertical:
+            from .stills import export_stills
+            export_stills(self.raw,self.folder,self.diagnostic,self.cues,self.still_plan,self.app_name)
             short_title=self.app_name+' | ixi audio'
             # Avoid a long tutorial description in the short social caption.
             short_description=self.description.split('. ')[0]+'.\nwww.ixi-audio.net\n#ixiaudio #experimentalmusic #soundart'
@@ -313,6 +315,7 @@ class Recorder:
                         (self.diagnostic/'partial-diagnostics-error.txt').write_text(traceback.format_exc())
             raise
         finally:self.cleanup()
+
 
 
 

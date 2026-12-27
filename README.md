@@ -365,3 +365,27 @@ offline self-tests check samples, internal cues and branding without subtitle ov
 a live rehearsal on Ubuntu Studio is still necessary.
 
 
+
+
+### Instagram photo carousels
+
+Every new vertical recording also exports 4–5 curated detail photographs
+as high-quality 1080×1350 (4:5) JPEGs in its `instagram-stills/` folder.
+Photo selections are instrument-specific and follow the recorded camera
+and actual control gestures. They use the original clean captured frames,
+without added logo, subtitles or text, before the raw recording is removed.
+The video itself is unchanged.
+
+To make a carousel from an existing **full-screen, subtitle-free** vertical
+video without recording again (for example a previously recorded FishTank):
+
+```sh
+./record-demo.sh fishtank --stills-from
+./record-demo.sh lauki --stills-from /path/to/Lauki-vertical.mp4
+```
+
+This fallback uses the finished video together with its original diagnostics
+and avoids the first/last branding scenes. It cannot recover parts of the
+interface already cropped out of that MP4. Images will be saved alongside
+the video; existing carousels are not overwritten. New recordings produce
+the wider, clean-source photo crops automatically.

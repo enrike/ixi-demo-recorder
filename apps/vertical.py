@@ -31,6 +31,7 @@ D_PHASE, D_SPACE, D_TURN, D_LISTEN = d.PHASE, d.SPACE, d.TURN, d.LISTEN
 G_DENSITY, G_POSITION, G_RATE, G_TWO, G_FIELD = g.C04, g.C03, g.C05, g.C09, g.FIELD
 K_MIC, K_NEAR, K_AUTO, K_RANGE = k.C03, k.C04, k.C11, k.C06
 C_SWERVE, C_THROW, C_PLATE, C_END = c.C02, c.C06, c.C09, c.C19
+C_LISTEN = c.C18
 F_SOUND, F_MOTION, F_TRAILS, F_END = f.C03, f.C05, f.C07, f.C12
 F_LISTEN = f.C10
 T_VIRTUAL, T_SCORE, T_STYLE, T_INTENT, T_END = t.C04, t.C05, t.C07, t.C09, t.C12
@@ -95,6 +96,7 @@ class VerticalMixin:
 
 
 class LaukiVertical(VerticalMixin, l.LaukiRecorder):
+    still_plan = (('layers',L_LAYERS,.85,1),('spatial-pad',L_SPACE,.64,1.15),('loop-gaps',L_GAP,.72,1.08),('field-left',L_LISTEN,.30,1.12),('field-right',L_LISTEN,.83,1.08))
     translations = dict(l.TRANSLATIONS, **COMMON)
     focus_captions = (L_LAYERS, L_SPACE, L_LISTEN)
     thumbnail_caption = L_SPACE
@@ -108,6 +110,7 @@ class LaukiVertical(VerticalMixin, l.LaukiRecorder):
 
 
 class SlicerVertical(VerticalMixin, s.SlicerRecorder):
+    still_plan = (('loops',S_LOOPS,.65,1),('slice-start',S_SLICE,.72,1.15),('slice-length',S_LENGTH,.75,1.15),('pitch',S_PITCH,.78,1.12),('moving-layers',S_AUTO,.75,1))
     translations = dict(s.TRANSLATIONS, **COMMON)
     focus_captions = (S_LOOPS,S_SLICE,S_LENGTH,S_PITCH,S_AUTO,S_FIELD)
     thumbnail_caption = S_PITCH
@@ -123,6 +126,7 @@ class SlicerVertical(VerticalMixin, s.SlicerRecorder):
 
 
 class SpinDrumVertical(VerticalMixin, d.SpinDrumRecorder):
+    still_plan = (('cycles-left',POLY,.38,1),('cycles-right',POLY,.87,1.1),('phase',D_PHASE,.75,1.15),('spatial-rhythm',D_SPACE,.82,1.12),('rhythm-field',D_LISTEN,.67,1))
     translations = dict(d.TRANSLATIONS, **COMMON)
     focus_captions = (POLY,D_PHASE,D_SPACE,D_LISTEN)
     thumbnail_caption = POLY
@@ -145,6 +149,7 @@ class SpinDrumVertical(VerticalMixin, d.SpinDrumRecorder):
 
 
 class GrainBoxVertical(VerticalMixin, g.GrainBoxRecorder):
+    still_plan = (('density',G_DENSITY,.77,1.12),('position',G_POSITION,.76,1.15),('second-cloud',G_TWO,.85,1.1),('cloud-a',G_FIELD,.30,1),('cloud-b',G_FIELD,.83,1))
     translations = dict(g.TRANSLATIONS, **COMMON)
     focus_captions = (G_DENSITY,G_POSITION,G_RATE,G_FIELD)
     thumbnail_caption = G_FIELD
@@ -159,6 +164,7 @@ class GrainBoxVertical(VerticalMixin, g.GrainBoxRecorder):
 
 
 class StockSynthVertical(VerticalMixin, k.StockSynthRecorder):
+    still_plan = (('microphone-left',K_MIC,.32,1),('microphone-right',K_MIC,.82,1.12),('proximity',K_NEAR,.70,1.15),('range',K_RANGE,.72,1.05),('auto-movement',K_AUTO,.60,1))
     translations = dict(k.TRANSLATIONS, **COMMON)
     focus_captions = (K_MIC,K_NEAR)
     thumbnail_caption = K_MIC
@@ -175,6 +181,7 @@ class StockSynthVertical(VerticalMixin, k.StockSynthRecorder):
 
 
 class ClinamenVertical(VerticalMixin, c.ClinamenRecorder):
+    still_plan = (('encounters',C_SWERVE,.38,1.1),('travelling-circles',C_THROW,.77,1.15),('resonant-plate',C_PLATE,.82,1),('field-left',C_LISTEN,.32,1.12),('field-right',C_LISTEN,.83,1.1))
     translations = dict(c.TRANSLATIONS, **COMMON)
     thumbnail_caption = C_THROW
     def perform(self):
@@ -185,9 +192,9 @@ class ClinamenVertical(VerticalMixin, c.ClinamenRecorder):
         self.begin('06-link', C_END);self.hold(5);self.end_scene()
 
 
-C_LISTEN = c.C18
 
 class FishTankVertical(VerticalMixin, f.FishTankRecorder):
+    still_plan = (('polygons-left',F_SOUND,.34,1.15),('polygons-right',F_SOUND,.84,1.18),('motion-controls',F_MOTION,.66,1),('trails-controls',F_TRAILS,.75,1),('traces',F_LISTEN,.84,1.2))
     translations = dict(f.TRANSLATIONS, **COMMON)
     thumbnail_caption = F_LISTEN
     social_url = 'enrike.ixi-audio.net/FishTank'
@@ -229,6 +236,7 @@ class FishTankVertical(VerticalMixin, f.FishTankRecorder):
 
 
 class TxalapartaVertical(VerticalMixin, t.TxalapartaRecorder):
+    still_plan = (('virtual-player',T_VIRTUAL,.65,1),('score',T_SCORE,.68,1),('irregular-phrases',T_STYLE,.78,1),('musical-partner',T_INTENT,.78,1))
     translations = dict(t.TRANSLATIONS, **COMMON)
     thumbnail_caption = T_SCORE
     social_url = 'enrike.ixi-audio.net/Txalaparta'
@@ -254,5 +262,6 @@ class TxalapartaVertical(VerticalMixin, t.TxalapartaRecorder):
 PROFILES = {'lauki':LaukiVertical,'slicer':SlicerVertical,'spindrum':SpinDrumVertical,
             'grainbox':GrainBoxVertical,'stocksynth':StockSynthVertical,'clinamen':ClinamenVertical,
             'fishtank':FishTankVertical,'txalaparta':TxalapartaVertical}
+
 
 

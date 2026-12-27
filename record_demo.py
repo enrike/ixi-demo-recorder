@@ -78,6 +78,8 @@ def test_one(name,vertical=False):
         assert baked==read_srt(folder/f'{prefix}-{language}.srt')
         if vertical:
             from engine.vertical import write_vertical_ass
+            from engine.stills import validate_plan
+            validate_plan(cls.still_plan,cues)
             write_vertical_ass(baked,folder,cls.app_name,getattr(cls,'social_url','www.ixi-audio.net'))
             ass=(folder/'vertical.ass').read_text(encoding='utf-8')
             assert 'PlayResX: 1080' in ass and 'PlayResY: 1920' in ass
@@ -236,11 +238,32 @@ def recover_recording(name, requested, vertical=False):
     print('Original recording retained:',raw,flush=True)
 
 
+def stills_from_finished(name,requested):
+    """Reuse an existing full-screen social video without recording again."""
+    from engine.stills import export_stills
+    mod,cls=profile(name,True)
+    if requested=='latest':
+        paths=list((ROOT/'outputs'/'vertical'/name).glob('*/'+cls.app_name+'-vertical.mp4'))
+        if not paths:raise ValueError('No completed vertical recording found for '+name)
+        source=max(paths,key=lambda p:p.stat().st_mtime)
+    else:source=Path(requested).expanduser().resolve()
+    if not source.is_file():raise ValueError('Video not found: '+str(source))
+    folder=source.parent;diag=folder/'diagnostics'
+    if (folder/'instagram-stills').exists():raise ValueError('Instagram images already exist; refusing to overwrite them.')
+    timing=diag/(cls.app_name+'-vertical-en.srt')
+    if not timing.is_file():raise ValueError('Expected a current no-subtitle vertical video with its diagnostic cue track.')
+    cues=read_srt(timing)
+    if [c[2] for c in cues]!=scene_messages(mod,cls):
+        raise ValueError('Video cue track does not match the current portrait script.')
+    export_stills(source,folder,diag,cues,cls.still_plan,cls.app_name,rendered=True)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('app',nargs='?',choices=tuple(PROFILES)+tuple(BATCH_PROFILES))
     p.add_argument('binary',nargs='?',help='Path to the released native standalone, or URL for a web profile (Circles and Clinamen also accept a local HTML file)')
     p.add_argument('--output',type=Path)
+    p.add_argument('--stills-from',nargs='?',const='latest',help='Extract Instagram photos from a finished full-screen portrait MP4; defaults to latest run')
     p.add_argument('--vertical',action='store_true',help='Short portrait performance (1080x1920), for Reels and Shorts')
     p.add_argument('--soundtrack',type=Path,help='Local audio/video music file for ixi-history only; defaults to the separate sparse FishTank soundtrack')
     p.add_argument('--self-test',action='store_true')
@@ -249,6 +272,12 @@ def main():
     p.add_argument('--recover',nargs='?',const='latest',help='Finish a saved complete capture after a rendering error; use latest or a run directory')
     p.add_argument('--internal',action='store_true',help=argparse.SUPPRESS)
     a=p.parse_args()
+    if a.stills_from is not None:
+        if a.app not in VERTICAL_PROFILES or a.binary or a.output or a.soundtrack or a.recover is not None or a.internal or a.self_test or a.hybrid_from or a.normalize_video:
+            p.error('Use APP --stills-from [latest or finished MP4] without other options.')
+        try:stills_from_finished(a.app,a.stills_from)
+        except (ValueError,OSError) as err:p.error(str(err))
+        return
     if a.vertical:
         if a.app is not None and a.app not in VERTICAL_PROFILES and a.app not in BATCH_PROFILES:
             p.error('--vertical is available for '+', '.join(VERTICAL_PROFILES)+', all, all-web')
@@ -302,6 +331,7 @@ def main():
 
 
 if __name__=='__main__':main()
+
 
 
 

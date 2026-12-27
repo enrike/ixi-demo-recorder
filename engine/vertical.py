@@ -59,21 +59,29 @@ def pan_expression(marks):
         expr=f'if(lt(t,{b:.6f}),{x:.6f}+({y-x:.6f})*{ease},{expr})'
     return expr
 
-def full_bleed_graph(src, camera_file, field_file, duration):
-    # Largest even exact 9:16 crop. Nothing padded, stretched or simulated.
+def source_geometry(src):
     info=json.loads(output('ffprobe','-v','error','-select_streams','v:0',
                           '-show_entries','stream=width,height','-of','json',src))['streams'][0]
-    unit=min(info['width']//18,info['height']//32)
-    if unit<1:raise ValueError('Capture too small for a portrait crop')
-    w,h=18*unit,32*unit
+    return info['width'],info['height']
+
+def camera_marks(camera_file,field_file,width,height):
     if camera_file.is_file():
         marks=json.loads(camera_file.read_text())
     elif field_file.is_file():
         # Older complete capture without a motion path: centre the real field.
         x,y,fw,fh=json.loads(field_file.read_text())
-        marks=[[0,min(1,max(0,(x+fw/2)/info['width'])),min(1,max(0,(y+fh/2)/info['height']))]]
+        marks=[[0,min(1,max(0,(x+fw/2)/width)),min(1,max(0,(y+fh/2)/height))]]
     else:marks=[[0,.5,.5]]
     if any(len(m) not in (2,3) for m in marks):raise ValueError('Invalid camera mark')
+    return [[m[0],m[1],m[2] if len(m)==3 else .5] for m in marks]
+
+def full_bleed_graph(src, camera_file, field_file, duration):
+    # Largest even exact 9:16 crop. Nothing padded, stretched or simulated.
+    width,height=source_geometry(src)
+    unit=min(width//18,height//32)
+    if unit<1:raise ValueError('Capture too small for a portrait crop')
+    w,h=18*unit,32*unit
+    marks=camera_marks(camera_file,field_file,width,height)
     x=f"clip(iw*({pan_expression([[m[0],m[1]] for m in marks])})-ow/2,0,iw-ow)"
     # Old FishTank diagnostic paths have only x; centre the vertical crop.
     y=f"clip(ih*({pan_expression([[m[0],m[2] if len(m)==3 else .5] for m in marks])})-oh/2,0,ih-oh)"
@@ -98,3 +106,4 @@ def encode_vertical(src, final, cues, name, audio_options=None, url='www.ixi-aud
             '-c:v','libx264','-preset','medium','-crf','19','-pix_fmt','yuv420p',
             '-af',audio_filter,'-c:a','aac','-b:a','256k','-movflags','+faststart',final,cwd=folder)
     verify_normalization(final,report,report_path)
+

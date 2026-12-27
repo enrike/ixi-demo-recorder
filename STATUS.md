@@ -247,3 +247,18 @@ The owner reported `RuntimeError: Timed out: native session file` in `spindrum_v
   present only at opening/closing, 1080×1920 video and stereo audio.
   Live rehearsal and visual assessment on the owner's Ubuntu Studio remain
   pending. No original application source or published video changed.
+
+
+## Instagram detail photographs
+
+- Each portrait profile now selects 4–5 distinct scene/detail moments for
+  a 1080×1350 JPEG carousel. The photos are extracted from the real clean
+  capture using its camera path and per-image crop, separate from the
+  full-screen video; no added subtitle, logo or branding. No video or
+  horizontal recording settings changed.
+- `APP --stills-from [latest or path]` supports existing subtitle-free
+  full-screen portrait videos with their diagnostic cue tracks, without
+  rerendering the performance. It excludes the intro/outro branding.
+- All eight plan/cue offline checks passed; FFmpeg test-pattern extraction
+  verified the 4:5 dimensions and actual left/right camera positions.
+  Actual photo selection still requires visual review on Ubuntu Studio.
