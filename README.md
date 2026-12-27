@@ -287,6 +287,29 @@ To convert an earlier clean video from the initial Lauki recorder without record
 
 Keep the original SRT files next to it. Audio is copied unchanged, the original video is retained, and the hybrid output is saved alongside it.
 
+## Experimental full-height landscape subtitles
+
+Try the alternative layout on a completed horizontal recording, without
+recording the instrument again:
+
+```sh
+./record-demo.sh clinamen --overlay-preview
+# Or choose an exact previously rendered hybrid MP4:
+./record-demo.sh clinamen --overlay-preview /path/to/Clinamen-demo-hybrid.mp4
+```
+
+The preview removes the original dark caption band, enlarges the actual
+recorded app from 854 to 1080 pixels tall (26% taller), and overlays the same
+permanent subtitles with white outlined text over the picture. Side margins
+remain where required by the app's aspect ratio. There is no separate bottom
+strip. The four original SRTs still match the full video's times. No crop
+of a wider-than-16:9 interface is accepted by this test. Audio is copied
+bit-for-bit, preserving the original loudness and ending fade. The existing
+video is not overwritten; the result is named `<App>-demo-overlay-preview.mp4`
+and is not automatically selected by the YouTube uploader. This is a
+second-generation preview of the already encoded image, not a fresh master.
+Normal recordings and portrait formats are unchanged pending visual review.
+
 ## Optional: upload a finished demo to YouTube
 
 The uploader is entirely separate from recording. It is never invoked by

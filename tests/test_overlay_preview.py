@@ -1,0 +1,34 @@
+"""FFmpeg smoke test with only a test pattern and silence; no app recordings."""
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from engine.captions import write_fixed_english, FORMATS
+from engine.overlay_preview import overlay_preview, audio_hash, media_info
+
+@unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'FFmpeg required')
+class PreviewTest(unittest.TestCase):
+    def test_preview_from_band_layout(self):
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t)
+            cues=[[0,1.5,'Layout test.'],[1.5,3,FORMATS]]
+            write_fixed_english(cues,p)
+            (p/'Clinamen-demo-en.srt').write_text(
+                '1\n00:00:00,000 --> 00:00:01,500\nLayout test.\n\n'
+                '2\n00:00:01,500 --> 00:00:03,000\n'+FORMATS+'\n')
+            src=p/'Clinamen-demo-hybrid.mp4'
+            subprocess.run(['ffmpeg','-v','error','-y','-f','lavfi','-i','testsrc2=s=1280x980:r=8',
+                '-f','lavfi','-i','anullsrc=r=48000:cl=stereo','-t','3',
+                '-vf','scale=1920:854:force_original_aspect_ratio=decrease:force_divisible_by=2,'
+                      'pad=1920:1080:(ow-iw)/2:0:color=0x1b2026,ass=fixed-en.ass',
+                '-c:v','libx264','-preset','ultrafast','-c:a','aac',str(src)],cwd=p,check=True)
+            final=overlay_preview(src)
+            self.assertTrue(src.exists())
+            self.assertEqual(audio_hash(src),audio_hash(final))
+            self.assertEqual(media_info(final)['channels'],2)
+            with self.assertRaisesRegex(ValueError,'already exists'):
+                overlay_preview(src)
+
+if __name__=='__main__':
+    unittest.main()

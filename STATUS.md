@@ -355,3 +355,15 @@ atomic pending/complete state prevent accidental duplicate re-uploads;
 metadata steps can be resumed. Offline mock and dry-run tests only; require
 the owner's Google Cloud OAuth client and real channel consent to perform
 the first upload. No media or credentials have been uploaded or committed.
+
+## Experimental full-height landscape subtitles
+
+Added `APP --overlay-preview [original hybrid MP4]` to test reclaiming the
+854→1080px app height from a completed landscape demo. The actual recorded
+picture is magnified without aspect distortion; permanent English (Euskara
+for Txalaparta) captions overlay the picture in white with a black outline.
+Checks the known original lower band and lateral margins. Exact original
+audio stream is copied and its SHA-256 verified; four SRTs and original
+video retained. Separate preview filename excluded from YouTube uploads.
+Offline FFmpeg test on a non-musical test pattern passed; real Clinamen
+layout awaits owner review. The normal renderer and Shorts are unchanged.
