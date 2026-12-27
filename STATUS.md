@@ -367,3 +367,16 @@ audio stream is copied and its SHA-256 verified; four SRTs and original
 video retained. Separate preview filename excluded from YouTube uploads.
 Offline FFmpeg test on a non-musical test pattern passed; real Clinamen
 layout awaits owner review. The normal renderer and Shorts are unchanged.
+
+
+## StockSynth current source (v0.3.0)
+
+The previous recorder targeted v0.2.1 and clicked an obsolete session-import coordinate.
+The current StockSynth source (cc160f73689f) starts with Sampling and Sessions folded;
+updated geometry explicitly opens Sessions before importing the native layout and loads
+real samples in the application. Playback uses the native Space shortcut. The default
+landscape and portrait profiles use this geometry, with the old recorder available as
+`stocksynth-v021` (not in `all`). The landscape script explores microphone movement,
+proximity, pitch/pan, range, Stutter, Loop and autonomous movement; no export dialog
+interrupts the take. Import diagnostic screenshots are saved. Offline tests cover both
+profiles and orientations; live JUCE/JACK capture on Ubuntu Studio remains pending.

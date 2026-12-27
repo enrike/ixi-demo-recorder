@@ -11,7 +11,7 @@ from engine.audio import normalize_existing
 from engine.recorder import Recorder, finalize_cues
 
 ROOT=Path(__file__).resolve().parent
-PROFILES={'lauki':('apps.lauki_current','LaukiRecorder'), 'slicer':('apps.slicer_current','SlicerRecorder'), 'spindrum':('apps.spindrum_v03','SpinDrumRecorder'), 'stocksynth':('apps.stocksynth','StockSynthRecorder'), 'grainbox':('apps.grainbox_current','GrainBoxRecorder'), 'clinamen':('apps.clinamen_native','ClinamenRecorder')}
+PROFILES={'lauki':('apps.lauki_current','LaukiRecorder'), 'slicer':('apps.slicer_current','SlicerRecorder'), 'spindrum':('apps.spindrum_v03','SpinDrumRecorder'), 'stocksynth':('apps.stocksynth_current','StockSynthRecorder'), 'grainbox':('apps.grainbox_current','GrainBoxRecorder'), 'clinamen':('apps.clinamen_native','ClinamenRecorder')}
 WEB_PROFILES={'fishtank':('apps.fishtank','FishTankRecorder'),'txalaparta':('apps.txalaparta','TxalapartaRecorder'),'ixilang':('apps.ixilang','IxiLangRecorder')}
 NATIVE_PROFILES=tuple(PROFILES)
 BATCH_PROFILES={'all':NATIVE_PROFILES,'all-web':tuple(WEB_PROFILES)}
@@ -24,10 +24,11 @@ PROFILES.update(WEB_PROFILES)
 PROFILES['spindrum-v02']=('apps.spindrum','SpinDrumRecorder')
 PROFILES['lauki-v032']=('apps.lauki','LaukiRecorder')
 PROFILES['slicer-v041']=('apps.slicer','SlicerRecorder')
+PROFILES['stocksynth-v021']=('apps.stocksynth','StockSynthRecorder')
 PROFILES['grainbox-v01']=('apps.grainbox','GrainBoxRecorder')
 
 
-VERTICAL_PROFILES=(*NATIVE_PROFILES,'fishtank','txalaparta','ixilang','clinamen-web')
+VERTICAL_PROFILES=(*NATIVE_PROFILES,'fishtank','txalaparta','ixilang','clinamen-web','stocksynth-v021')
 
 
 def profile(name,vertical=False):

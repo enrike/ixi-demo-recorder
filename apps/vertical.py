@@ -2,7 +2,7 @@
 import json
 from engine.captions import DOWNLOAD
 from apps import lauki_current as l, slicer_current as s, spindrum_v03 as d
-from apps import grainbox_current as g, stocksynth as k, clinamen as c, clinamen_native as cn
+from apps import grainbox_current as g, stocksynth_current as k, stocksynth as k_old, clinamen as c, clinamen_native as cn
 from apps import fishtank as f, txalaparta as t, ixilang as il
 
 INTRO_V = "ixi audio — experimental music software and artistic research."
@@ -197,7 +197,7 @@ class GrainBoxVertical(VerticalMixin, g.GrainBoxRecorder):
         self.begin('08-link', DOWNLOAD);self.hold(3);self.end_scene()
 
 
-class StockSynthVertical(VerticalMixin, k.StockSynthRecorder):
+class StockSynthSocial(VerticalMixin):
     still_plan = (('microphone-left',K_MIC,.32,1),('microphone-right',K_MIC,.82,1.12),('proximity',K_NEAR,.70,1.15),('range',K_RANGE,.72,1.05),('auto-movement',K_AUTO,.60,1))
     translations = dict(k.TRANSLATIONS, **COMMON)
     focus_captions = (K_MIC,K_NEAR)
@@ -213,6 +213,12 @@ class StockSynthVertical(VerticalMixin, k.StockSynthRecorder):
         self.begin('06-formats', FORMATS_V);self.hold(2);self.end_scene()
         self.begin('07-link', DOWNLOAD);self.hold(3);self.end_scene()
 
+
+class StockSynthVertical(StockSynthSocial, k.StockSynthRecorder):
+    pass
+
+class StockSynthV021Vertical(StockSynthSocial, k_old.StockSynthRecorder):
+    pass
 
 # Native Clinamen: the camera follows the actual circles/handles, then
 # shows two areas of the autonomous field. No browser or injected JS.
@@ -362,5 +368,5 @@ class TxalapartaVertical(VerticalMixin, t.TxalapartaRecorder):
 
 
 PROFILES = {'lauki':LaukiVertical,'slicer':SlicerVertical,'spindrum':SpinDrumVertical,
-            'grainbox':GrainBoxVertical,'stocksynth':StockSynthVertical,'clinamen':ClinamenVertical,
+            'grainbox':GrainBoxVertical,'stocksynth':StockSynthVertical,'stocksynth-v021':StockSynthV021Vertical,'clinamen':ClinamenVertical,
             'fishtank':FishTankVertical,'txalaparta':TxalapartaVertical,'clinamen-web':ClinamenWebVertical,'ixilang':IxiLangVertical}
