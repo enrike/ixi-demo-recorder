@@ -243,7 +243,8 @@ class Recorder:
         if vertical:
             from .vertical import encode_vertical
             encode_vertical(self.raw,candidate,baked,self.app_name,self.cues,getattr(self,'focus_captions',()),
-                            baked_language=language,audio_options=getattr(self,'audio_options',None))
+                            baked_language=language,audio_options=getattr(self,'audio_options',None),
+                            immersive=getattr(self,'immersive_portrait',False))
         else:
             encode_hybrid(self.raw,candidate,baked,baked_language=language,
                           audio_options=getattr(self,'audio_options',None))
@@ -309,6 +310,7 @@ class Recorder:
                         (self.diagnostic/'partial-diagnostics-error.txt').write_text(traceback.format_exc())
             raise
         finally:self.cleanup()
+
 
 
 

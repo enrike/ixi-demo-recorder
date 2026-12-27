@@ -331,8 +331,13 @@ card. Capture still uses the real GUI and stereo JACK or the browser's
 isolated Pulse/PipeWire sink. The portrait compositor uses the original
 pixels, preserving aspect ratio, and alternating a full view with field
 close-ups where native geometry permits. It leaves space for the social app's
-overlaid interface. FishTank and Clinamen retain their landscape viewport
-inside the vertical frame; Txalaparta retains its genuine mobile emulation.
+overlaid interface. FishTank is the pilot for a more immersive portrait layout: a full-width
+1080×1560 crop of the real landscape capture, with a 360px lower subtitle
+band. The virtual camera moves smoothly across the objects and pans to
+the measured locations of the real controls during the performance. The
+original browser viewport, audio and horizontal profile are unchanged.
+Clinamen and the other native profiles retain the previous portrait
+composition pending review; Txalaparta retains its genuine mobile emulation.
 
 Outputs default to `outputs/vertical/APP/TIMESTAMP/`, separately from the
 normal horizontal recordings. Each run produces a 1080×1920 MP4 named
@@ -354,3 +359,4 @@ The normal horizontal command, directory and recovery remain unchanged.
 The new code lives in `apps/vertical.py` and `engine/vertical.py`. The
 offline self-tests check samples, captions and the portrait layout definition;
 a live rehearsal on Ubuntu Studio is still necessary.
+

@@ -78,7 +78,7 @@ def test_one(name,vertical=False):
         assert baked==read_srt(folder/f'{prefix}-{language}.srt')
         if vertical:
             from engine.vertical import write_vertical_ass
-            write_vertical_ass(baked,folder,cls.app_name)
+            write_vertical_ass(baked,folder,cls.app_name,getattr(cls,'immersive_portrait',False))
             ass=(folder/'vertical.ass').read_text(encoding='utf-8')
             assert 'PlayResX: 1080' in ass and 'PlayResY: 1920' in ass
         else:
@@ -295,5 +295,6 @@ def main():
 
 
 if __name__=='__main__':main()
+
 
 

@@ -210,3 +210,18 @@ The owner reported `RuntimeError: Timed out: native session file` in `spindrum_v
   full/field switching, stereo, burned captions and loudness. Live capture
   and artistic review on Ubuntu Studio remain pending. No app repository
   changed and no videos uploaded.
+
+
+## FishTank immersive portrait pilot
+
+- Full-width 1080×1560 real-image crop with a lower 360px caption/branding
+  band; no side borders or oversized title area. Smooth horizontal camera
+  moves between left and right regions of the moving objects; real DOM
+  control positions guide the camera during the motion/rotation/trails
+  gestures. Camera keyframes are saved in diagnostics for render recovery.
+  No application source changes, no change to stereo audio, four languages,
+  or horizontal capture. Other instruments still use the previous vertical
+  layout until the owner reviews this pilot.
+- Offline FishTank horizontal and vertical profile checks passed. FFmpeg
+  test pattern confirmed 1080×1920 stereo export, actual left-to-right pan,
+  visible captions and loudness verification. Local live capture pending.

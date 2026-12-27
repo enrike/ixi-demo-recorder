@@ -146,21 +146,57 @@ C_LISTEN = c.C18
 class FishTankVertical(VerticalMixin, f.FishTankRecorder):
     translations = dict(f.TRANSLATIONS, **COMMON)
     thumbnail_caption = F_LISTEN
+    immersive_portrait = True
+
     def prepare_page(self):
         super().prepare_page()
         self.tap('#start');self.page.locator('#help').wait_for(state='hidden')
         self.slider('#num',60);self.slider('#size',40);self.slider('#movement',65)
         self.reveal()
         if self.page.locator('#audioEnable').get_attribute('aria-pressed')!='true':self.tap('#audioEnable')
-        self.verify_audio_route();self.hold(3)
+        self.verify_audio_route()
+        # Start with the real controls fading away, so the first frame is
+        # about the moving objects rather than a menu.
+        self.hold(5.8)
+
+    def start_capture(self):
+        self.camera_marks=[[0,.50]]
+        self.save_camera()
+        super().start_capture()
+
+    def save_camera(self):
+        (self.diagnostic/'vertical-camera.json').write_text(json.dumps(self.camera_marks,indent=2))
+
+    def camera(self, target, seconds=.85):
+        """Pan within the recorded desktop viewport, not within the app."""
+        now=max(self.elapsed(),self.camera_marks[-1][0]+.001)
+        self.camera_marks.extend([[now,self.camera_marks[-1][1]],[now+seconds,float(target)]])
+        self.save_camera()
+        self.hold(seconds)
+
+    def camera_control(self, selector):
+        self.reveal()
+        # Measure the actual slider and its label, rather than assuming
+        # that new versions of FishTank use the same control positions.
+        center=self.page.locator(selector).evaluate("""e => {
+            const r=(e.closest('.param') || e.closest('label') || e).getBoundingClientRect();
+            return Math.max(0,Math.min(1,(r.left+r.width/2)/innerWidth));
+        }""")
+        self.camera(center)
+
     def perform(self):
-        self.begin('02-resonances', F_SOUND);self.hold(7);self.end_scene()
-        self.begin('03-motion', F_MOTION);self.slider('#movement',45,1.5);self.slider('#rotation',12,1.5);self.hold(4);self.end_scene()
-        self.begin('04-trails', F_TRAILS);self.reveal()
+        self.begin('02-resonances', F_SOUND)
+        self.camera(.24,1.3);self.hold(3);self.camera(.72,1.5);self.hold(2);self.end_scene()
+        self.begin('03-motion', F_MOTION)
+        self.camera_control('#movement');self.slider('#movement',45,1.5);self.hold(1)
+        self.camera_control('#rotation');self.slider('#rotation',12,1.5);self.hold(1.5);self.end_scene()
+        self.begin('04-trails', F_TRAILS)
+        self.camera_control('#trailsLabel')
         if not self.page.locator('#trails').is_checked():self.tap('#trailsLabel')
-        self.slider('#trailDuration',690,1.5);self.hold(4);self.end_scene()
-        self.begin('05-listen', F_LISTEN);self.hold(7);self.end_scene()
-        self.begin('06-link', F_END);self.hold(5);self.end_scene()
+        self.camera_control('#trailDuration');self.slider('#trailDuration',690,1.5);self.hold(3);self.end_scene()
+        self.begin('05-listen', F_LISTEN)
+        self.camera(.30,1.5);self.hold(2.5);self.camera(.70,1.5);self.hold(2);self.end_scene()
+        self.begin('06-link', F_END);self.camera(.50,1.7);self.hold(3.3);self.end_scene()
 
 
 class TxalapartaVertical(VerticalMixin, t.TxalapartaRecorder):
@@ -186,3 +222,4 @@ class TxalapartaVertical(VerticalMixin, t.TxalapartaRecorder):
 PROFILES = {'lauki':LaukiVertical,'slicer':SlicerVertical,'spindrum':SpinDrumVertical,
             'grainbox':GrainBoxVertical,'stocksynth':StockSynthVertical,'clinamen':ClinamenVertical,
             'fishtank':FishTankVertical,'txalaparta':TxalapartaVertical,'circles':ClinamenVertical}
+
