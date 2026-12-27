@@ -6,5 +6,6 @@
   "grainbox": "/absolute/path/to/Standalone/GrainBox",
   "clinamen": "/absolute/path/to/Standalone/Clinamen",
   "fishtank": "https://enrike.ixi-audio.net/FishTank/",
-  "txalaparta": "https://enrike.ixi-audio.net/Txalaparta/"
+  "txalaparta": "https://enrike.ixi-audio.net/Txalaparta/",
+  "ixilang": "https://www.ixi-audio.net/ixilang/ixi-lang-web.html"
 }

@@ -12,7 +12,7 @@ from engine.recorder import Recorder, finalize_cues
 
 ROOT=Path(__file__).resolve().parent
 PROFILES={'lauki':('apps.lauki_current','LaukiRecorder'), 'slicer':('apps.slicer_current','SlicerRecorder'), 'spindrum':('apps.spindrum_v03','SpinDrumRecorder'), 'stocksynth':('apps.stocksynth','StockSynthRecorder'), 'grainbox':('apps.grainbox_current','GrainBoxRecorder'), 'clinamen':('apps.clinamen_native','ClinamenRecorder')}
-WEB_PROFILES={'fishtank':('apps.fishtank','FishTankRecorder'),'txalaparta':('apps.txalaparta','TxalapartaRecorder')}
+WEB_PROFILES={'fishtank':('apps.fishtank','FishTankRecorder'),'txalaparta':('apps.txalaparta','TxalapartaRecorder'),'ixilang':('apps.ixilang','IxiLangRecorder')}
 NATIVE_PROFILES=tuple(PROFILES)
 BATCH_PROFILES={'all':NATIVE_PROFILES,'all-web':tuple(WEB_PROFILES)}
 WEB_PROFILES['ixi-history']=('apps.ixi_history','IxiHistoryRecorder')
@@ -27,7 +27,7 @@ PROFILES['slicer-v041']=('apps.slicer','SlicerRecorder')
 PROFILES['grainbox-v01']=('apps.grainbox','GrainBoxRecorder')
 
 
-VERTICAL_PROFILES=(*NATIVE_PROFILES,'fishtank','txalaparta','clinamen-web')
+VERTICAL_PROFILES=(*NATIVE_PROFILES,'fishtank','txalaparta','ixilang','clinamen-web')
 
 
 def profile(name,vertical=False):

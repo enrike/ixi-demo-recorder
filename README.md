@@ -29,6 +29,7 @@ multilingual captions, introduction, outro and final fade remain required.
 | `clinamen` | [Clinamen JUCE current main](https://github.com/enrike/Clinamen) | [Proximity and trajectories storyboard](storyboards/clinamen-native.md); offline-tested, local capture pending |
 | `clinamen-web` | Former Clinamen HTML interface | Legacy [19-scene storyboard](storyboards/clinamen.md); separate from both batches |
 | `circles` | Former Circles interface | Legacy profile and recovery of earlier recordings |
+| `ixilang` | [ixi lang web](https://www.ixi-audio.net/ixilang/ixi-lang-web.html) | [Live coding storyboard](storyboards/ixilang.md), horizontal and portrait; offline-tested |
 | `txalaparta` | [Txalaparta online](https://enrike.ixi-audio.net/Txalaparta/) | Portrait touch emulation with permanent Euskara captions; live capture pending |
 
 The native release versions matter: UI coordinates and session schemas are specific to those binaries. This is a recording tool, not a simulator or reimplementation of the applications.
@@ -105,6 +106,7 @@ Slicer and GrainBox now target the current main/source interfaces, including the
 source .venv/bin/activate
 ./record-demo.sh fishtank
 ./record-demo.sh txalaparta
+./record-demo.sh ixilang
 ```
 
 FishTank records the actual desktop browser canvas (1280×720) and Web Audio
@@ -121,6 +123,24 @@ Android/iOS device test. The browser uses a clean temporary profile.
 
 An optional URL may be supplied as the second argument, configured in
 `config.local.json`, or set via `IXI_FISHTANK_URL` / `IXI_TXALAPARTA_URL`.
+
+### ixi lang (web live coding)
+
+```sh
+source .venv/bin/activate
+./record-demo.sh ixilang
+./record-demo.sh ixilang --vertical
+```
+
+The [live coding storyboard](storyboards/ixilang.md) uses the actual online
+editor and its original Web Audio playback. It types original short scores
+and evaluates them using Ctrl+Enter: independent sample rhythms, melodic and
+concrete scores, transformations, effects and scheduled operations. Playback
+continues until the final fade. The landscape version has English permanent
+captions and four SRTs; the separate portrait performance crops the real
+editor and agent activity to 1080×1920, with branding only and five detail
+photos. Use `IXI_IXILANG_URL` or the `ixilang` config key to override the
+default online URL. Included in `all-web`, not `all`.
 
 ### Clinamen (native standalone)
 
@@ -205,7 +225,7 @@ To record all configured or available **native standalone applications only** se
 Set each executable path once in `config.local.json` (see
 `config.example.json`), use the existing `IXI_<APP>_BIN` environment
 variables, or place executable binaries under `executables/`.
-This batch runs each configured native executable in its own Xvfb/D-Bus/JACK session. FishTank and Txalaparta are excluded, even when web dependencies are installed. To record just the two web applications in separate browser sessions, activate the virtual environment and run:
+This batch runs each configured native executable in its own Xvfb/D-Bus/JACK session. FishTank, Txalaparta and ixi lang are excluded, even when web dependencies are installed. To record the three online instruments in separate browser sessions, activate the virtual environment and run:
 
 ```sh
 ./record-demo.sh all-web
@@ -336,12 +356,13 @@ the full demo, with the additional flag `--vertical`:
 ./record-demo.sh spindrum /path/to/SpinDrum --vertical
 ./record-demo.sh all --vertical
 ./record-demo.sh all-web --vertical
+./record-demo.sh ixilang --vertical
 ./record-demo.sh clinamen /path/to/Standalone/Clinamen --vertical
 ./record-demo.sh --vertical --self-test
 ```
 
 The native batch includes Lauki, Slicer, SpinDrum, StockSynth, GrainBox and
-Clinamen. The web batch remains FishTank and Txalaparta. The HTML
+Clinamen. The web batch includes FishTank, Txalaparta and ixi lang. The HTML
 `clinamen-web` portrait profile is available separately. Other legacy
 versions, the history documentary and the ambient soundtrack do not have portrait profiles.
 

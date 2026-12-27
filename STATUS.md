@@ -320,3 +320,24 @@ PCM is not treated as repaired by normalization.
   Both native and both legacy Clinamen offline self-tests passed. Live GUI,
   audio and artistic validation are pending on the user's Ubuntu Studio
   machine; no original app repository or generated video was changed.
+
+## ixi lang web demo (2026-12-27)
+
+- Added `ixilang` and `ixilang --vertical` targeting the online ixi lang
+  web 0.1 page with the original editor and sample bank. Native batch
+  unchanged; the web batch now also includes ixi lang in both formats.
+- [Storyboard](storyboards/ixilang.md): original sparse, unequal sample
+  rhythms, melodic and concrete scores, live score transformations,
+  pitch, stereo, reverb/delay, sleeping/waking and future commands.
+  The recorder types into the real textarea, evaluates with Ctrl+Enter
+  and verifies the site's engine accepted commands and changed state.
+  No external soundtrack or modifications to the original app.
+- Portrait: 900×720 real browser viewport; full-bleed 9:16 close-ups
+  alternate the editor and agent activity; five detail images and
+  normal social metadata, no explanatory subtitles. Landscape uses the
+  usual permanent English captions and four SRTs. Both use common
+  stereo capture, audio checks, normalization and final fade.
+- Offline caption/layout/metadata tests passed; the actual published
+  parser and language runtime accepted all commands in an isolated
+  command-only test (audio mocked, no browser/GUI capture). Complete
+  live capture and musical/visual checks remain pending on Ubuntu Studio.

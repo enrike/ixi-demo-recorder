@@ -3,7 +3,7 @@ import json
 from engine.captions import DOWNLOAD
 from apps import lauki_current as l, slicer_current as s, spindrum_v03 as d
 from apps import grainbox_current as g, stocksynth as k, clinamen as c, clinamen_native as cn
-from apps import fishtank as f, txalaparta as t
+from apps import fishtank as f, txalaparta as t, ixilang as il
 
 INTRO_V = "ixi audio — experimental music software and artistic research."
 FORMATS_V = "Windows · macOS · Linux\nStandalone · VST3 · LV2 · AU"
@@ -88,7 +88,7 @@ class VerticalMixin:
             rect=[(q.ax-q.x)//2*2,(q.ay-q.y)//2*2,q.aw//2*2,q.ah//2*2]
             if min(rect[:2])>=0 and min(rect[2:])>0 and rect[0]+rect[2]<=q.w//2*2 and rect[1]+rect[3]<=q.h//2*2:
                 (self.diagnostic/'vertical-field.json').write_text(json.dumps(rect))
-        else:x,y=.5,.5
+        else:x,y=getattr(self,"initial_camera",(.5,.5))
         self.camera_marks=[[0,x,y]]
         self.save_camera()
         super().start_capture()
@@ -290,6 +290,30 @@ class FishTankVertical(VerticalMixin, f.FishTankRecorder):
         self.begin('06-link', F_END);self.camera(.50,1.7);self.hold(3.3);self.end_scene()
 
 
+# ixi lang: a narrower real desktop viewport, with full-bleed
+# close-ups of the editor and agent activity, rather than a tiny whole UI.
+IL_CYCLES, IL_MELODY, IL_REWRITE = il.C03, il.C04, il.C06
+IL_FUTURE, IL_LISTEN, IL_END = il.C10, il.C11, il.C_END
+
+class IxiLangVertical(VerticalMixin, il.IxiLangRecorder):
+    size=(900,720)
+    initial_camera=(.22,.5)
+    social_url=il.C_END
+    translations=dict(il.TRANSLATIONS, **COMMON)
+    thumbnail_caption=IL_FUTURE
+    still_plan=(('unequal-cycles',IL_CYCLES,.77,1.05),('melody-code',IL_MELODY,.82,1.08),
+                ('rewritten-score',IL_REWRITE,.82,1.06),('future-code',IL_FUTURE,.48,1.02),
+                ('active-agents',IL_LISTEN,.75,1.12))
+
+    def perform(self):
+        self.begin('02-cycles',IL_CYCLES);self.code(il.IRON);self.hold(3);self.end_scene()
+        self.begin('03-melody',IL_MELODY);self.code(il.WOOD,il.REVERB);self.hold(3);self.end_scene()
+        self.begin('04-rewrite',IL_REWRITE);self.code(il.SHIFT,il.REVERSE);self.hold(3);self.end_scene()
+        self.begin('05-future',IL_FUTURE);self.start_future(il.FUTURE_SHORT);self.hold(3);self.end_scene()
+        self.begin('06-listen',IL_LISTEN);self.camera(.78,.75);self.hold(6);self.proof();self.end_scene()
+        self.begin('07-link',IL_END);self.hold(4);self.end_scene()
+
+
 class TxalapartaVertical(VerticalMixin, t.TxalapartaRecorder):
     still_plan = (('virtual-player',T_VIRTUAL,.65,1),('score',T_SCORE,.68,1),
                   ('tempo',T_TEMPO,.35,1),('answer-mode',T_INTENT,.38,1),
@@ -339,4 +363,4 @@ class TxalapartaVertical(VerticalMixin, t.TxalapartaRecorder):
 
 PROFILES = {'lauki':LaukiVertical,'slicer':SlicerVertical,'spindrum':SpinDrumVertical,
             'grainbox':GrainBoxVertical,'stocksynth':StockSynthVertical,'clinamen':ClinamenVertical,
-            'fishtank':FishTankVertical,'txalaparta':TxalapartaVertical,'clinamen-web':ClinamenWebVertical}
+            'fishtank':FishTankVertical,'txalaparta':TxalapartaVertical,'clinamen-web':ClinamenWebVertical,'ixilang':IxiLangVertical}
