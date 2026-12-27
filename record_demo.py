@@ -78,18 +78,25 @@ def test_one(name,vertical=False):
         assert baked==read_srt(folder/f'{prefix}-{language}.srt')
         if vertical:
             from engine.vertical import write_vertical_ass
-            write_vertical_ass(baked,folder,cls.app_name,getattr(cls,'immersive_portrait',False))
+            write_vertical_ass(baked,folder,cls.app_name,getattr(cls,'social_url','www.ixi-audio.net'))
             ass=(folder/'vertical.ass').read_text(encoding='utf-8')
             assert 'PlayResX: 1080' in ass and 'PlayResY: 1920' in ass
         else:
             write_fixed_english(baked,folder)
             ass=(folder/'fixed-en.ass').read_text(encoding='utf-8')
-        if name in WEB_PROFILES:
+        if vertical:
+            assert cls.app_name in ass and getattr(cls,'social_url','www.ixi-audio.net') in ass
+            assert len([line for line in ass.splitlines() if line.startswith('Dialogue:')])==3
+            # The internal scene timing is retained, but explanatory subtitles
+            # must never be embedded in the social edit.
+            assert all(msg not in ass for msg in messages[:-1])
+            assert (folder/'ixi-logo.gif').read_bytes().startswith(b'GIF89a')
+        elif name in WEB_PROFILES:
             assert cls.url.rstrip('/').split('://')[1] in ass
             if name!='ixi-history':assert 'VST3' not in ass
             assert language==('eu' if name=='txalaparta' else 'en')
         else:assert 'VST3' in ass
-    print(f'{cls.app_name} {cls.version}: offline scene, samples, layout and four-caption tests passed.')
+    print(f'{cls.app_name} {cls.version}: offline scene, samples, layout and '+('social branding/diagnostic cue' if vertical else 'four-caption')+' tests passed.')
 
 
 def binary_for(name, user_path):
@@ -295,6 +302,7 @@ def main():
 
 
 if __name__=='__main__':main()
+
 
 
 

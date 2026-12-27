@@ -42,15 +42,56 @@ class VerticalMixin:
     intro_seconds = 3
     focus_captions = ()
 
+    social_url = 'www.ixi-audio.net'
+
     def start_capture(self):
-        # The field rectangle is relative to the real captured app window.
-        # Record it before any performance; never guess cropped screen coordinates.
-        if self.focus_captions and hasattr(self, 'geo'):
-            q = self.geo
-            rect = [(q.ax-q.x)//2*2, (q.ay-q.y)//2*2, q.aw//2*2, q.ah//2*2]
-            if min(rect[:2]) >= 0 and min(rect[2:]) > 0 and rect[0]+rect[2] <= q.w//2*2 and rect[1]+rect[3] <= q.h//2*2:
+        # Real capture coordinates; the virtual camera exists only in FFmpeg.
+        q=getattr(self,'geo',None)
+        if q is not None:
+            x=(q.ax-q.x+q.aw/2)/q.w
+            y=(q.ay-q.y+q.ah/2)/q.h
+            rect=[(q.ax-q.x)//2*2,(q.ay-q.y)//2*2,q.aw//2*2,q.ah//2*2]
+            if min(rect[:2])>=0 and min(rect[2:])>0 and rect[0]+rect[2]<=q.w//2*2 and rect[1]+rect[3]<=q.h//2*2:
                 (self.diagnostic/'vertical-field.json').write_text(json.dumps(rect))
+        else:x,y=.5,.5
+        self.camera_marks=[[0,x,y]]
+        self.save_camera()
         super().start_capture()
+
+    def save_camera(self):
+        (self.diagnostic/'vertical-camera.json').write_text(json.dumps(self.camera_marks,indent=2))
+
+    def camera(self, target, seconds=.85, wait=True, y=.5):
+        if not hasattr(self,'camera_marks'):return
+        target=min(1,max(0,float(target)));y=min(1,max(0,float(y)))
+        last=self.camera_marks[-1]
+        if abs(last[1]-target)<.015 and abs(last[2]-y)<.015:return
+        now=max(self.elapsed(),last[0]+.001)
+        self.camera_marks.extend([[now,last[1],last[2]],[now+seconds,target,y]])
+        self.save_camera()
+        if wait:self.hold(max(0,now+seconds-self.elapsed()))
+
+    def camera_point(self, p, seconds=.65, wait=True):
+        if not hasattr(self,'camera_marks'):return
+        q=getattr(self,'geo',None)
+        if q is None:self.camera(p[0]/self.size[0],seconds,wait,p[1]/self.size[1])
+        else:self.camera((p[0]-q.x)/q.w,seconds,wait,(p[1]-q.y)/q.h)
+
+    def field_view(self, fraction=.5, seconds=.85):
+        q=self.geo
+        self.camera_point((q.ax+fraction*q.aw,q.ay+q.ah/2),seconds)
+
+    def drag(self,a,b,dur=2.2):
+        # Native drags stay in view. Follow the actual destination while
+        # the real xdotool drag is happening; never move the app itself.
+        self.camera_point(a)
+        self.camera_point(b,dur,False)
+        return super().drag(a,b,dur)
+
+    def ctrl(self,name):
+        if hasattr(self,'camera_marks') and name in self.controls:
+            self.camera_point(self.controls[name])
+        return super().ctrl(name)
 
 
 class LaukiVertical(VerticalMixin, l.LaukiRecorder):
@@ -58,11 +99,11 @@ class LaukiVertical(VerticalMixin, l.LaukiRecorder):
     focus_captions = (L_LAYERS, L_SPACE, L_LISTEN)
     thumbnail_caption = L_SPACE
     def perform(self):
-        self.begin('02-layers', L_LAYERS);self.click_pad('B');self.hold(1.5);self.click_pad('C');self.hold(2);self.click_pad('D');self.hold(3);self.end_scene()
+        self.begin('02-layers', L_LAYERS);self.camera_point(self.pad('B'));self.click_pad('B');self.hold(1.5);self.camera_point(self.pad('C'));self.click_pad('C');self.hold(1.5);self.camera_point(self.pad('D'));self.click_pad('D');self.hold(2);self.end_scene()
         self.begin('03-space', L_SPACE);self.move_pad('A',(.53,0));self.hold(1.5);self.move_pad('A',(.53,.58));self.hold(2);self.end_scene()
         self.begin('04-gaps', L_GAP);self.select_pad('B');self.amount('gap',.62);self.select_pad('C');self.amount('gap',.71);self.hold(4);self.end_scene()
-        self.begin('05-listen', L_LISTEN);self.hold(5);self.end_scene()
-        self.begin('06-formats', FORMATS_V);self.hold(4);self.end_scene()
+        self.begin('05-listen', L_LISTEN);self.field_view(.32);self.hold(2);self.field_view(.70);self.hold(2);self.end_scene()
+        self.begin('06-formats', FORMATS_V);self.hold(2);self.end_scene()
         self.begin('07-link', DOWNLOAD);self.hold(3);self.end_scene()
 
 
@@ -71,13 +112,13 @@ class SlicerVertical(VerticalMixin, s.SlicerRecorder):
     focus_captions = (S_LOOPS,S_SLICE,S_LENGTH,S_PITCH,S_AUTO,S_FIELD)
     thumbnail_caption = S_PITCH
     def perform(self):
-        self.begin('02-loops', S_LOOPS);self.hold(3);self.end_scene()
+        self.begin('02-loops', S_LOOPS);self.field_view(.25);self.hold(3);self.end_scene()
         self.begin('03-start', S_SLICE);self.field(s.NODES[0],(.72,.16));self.hold(2);self.end_scene()
         self.begin('04-length', S_LENGTH);self.field(s.NODES[1],(.25,.87));self.hold(2);self.end_scene()
         self.begin('05-pitch', S_PITCH);self.field(s.NODES[2],(.42,.34));self.hold(1);self.field((.42,.34),(.65,.62));self.hold(2);self.end_scene()
-        self.begin('06-auto', S_AUTO);self.focus_field();self.key('a');self.hold(6);self.key('a');self.end_scene()
-        self.begin('07-listen', S_FIELD);self.hold(3);self.end_scene()
-        self.begin('08-formats', FORMATS_V);self.hold(4);self.end_scene()
+        self.begin('06-auto', S_AUTO);self.focus_field();self.key('a');self.field_view(.25);self.hold(2);self.field_view(.75);self.hold(2);self.key('a');self.end_scene()
+        self.begin('07-listen', S_FIELD);self.field_view(.52);self.hold(3);self.end_scene()
+        self.begin('08-formats', FORMATS_V);self.hold(2);self.end_scene()
         self.begin('09-link', DOWNLOAD);self.hold(3);self.end_scene()
 
 
@@ -94,12 +135,12 @@ class SpinDrumVertical(VerticalMixin, d.SpinDrumRecorder):
                         dict(first,x=d.C[0],y=d.C[1],squares=7,turnBeats=5,sample=2,phase=.41,volumeDb=-9)]
         self.layout.write_text(json.dumps(state,indent=2))
     def perform(self):
-        self.begin('02-cycles', POLY);self.hold(5);self.end_scene()
-        self.begin('03-phase', D_PHASE);self.hold_spin(d.C,.91);self.hold(2);self.hold_spin(d.A,1.37);self.hold(3);self.end_scene()
+        self.begin('02-cycles', POLY);self.field_view(.25);self.hold(2);self.field_view(.70);self.hold(2);self.end_scene()
+        self.begin('03-phase', D_PHASE);self.camera_point(self.geo.point(d.C));self.hold_spin(d.C,.91);self.hold(2);self.camera_point(self.geo.point(d.A));self.hold_spin(d.A,1.37);self.hold(3);self.end_scene()
         self.begin('04-space', D_SPACE);self.select(d.A);self.drag(self.geo.point(d.A),self.geo.point(d.A_MOVED));self.select(d.B);self.drag(self.geo.point(d.B),self.geo.point(d.B_MOVED));self.hold(3);self.end_scene()
         self.begin('05-turn', D_TURN);self.select(d.B_MOVED);self.turn(6);self.hold(4);self.end_scene()
-        self.begin('06-listen', D_LISTEN);self.deselect();self.hold(4);self.end_scene()
-        self.begin('07-formats', FORMATS_V);self.hold(4);self.end_scene()
+        self.begin('06-listen', D_LISTEN);self.deselect();self.field_view(.50);self.hold(4);self.end_scene()
+        self.begin('07-formats', FORMATS_V);self.hold(2);self.end_scene()
         self.begin('08-link', DOWNLOAD);self.hold(3);self.end_scene()
 
 
@@ -112,8 +153,8 @@ class GrainBoxVertical(VerticalMixin, g.GrainBoxRecorder):
         self.begin('03-position', G_POSITION);self.box(0,4,(.74,.28));self.hold(3);self.end_scene()
         self.begin('04-rate', G_RATE);self.box(0,2,(.34,.30));self.hold(3);self.end_scene()
         self.begin('05-second-space', G_TWO);self.x('mousemove',*self.geo.point(1,(.94,.92)),'click','--repeat',2,1);self.ctrl('space_b');self.ctrl('space_on');self.box(1,0,(.45,.64));self.hold(4);self.end_scene()
-        self.begin('06-clouds', G_FIELD);self.hold(5);self.end_scene()
-        self.begin('07-formats', FORMATS_V);self.hold(4);self.end_scene()
+        self.begin('06-clouds', G_FIELD);self.field_view(.25);self.hold(2);self.field_view(.75);self.hold(2);self.end_scene()
+        self.begin('07-formats', FORMATS_V);self.hold(2);self.end_scene()
         self.begin('08-link', DOWNLOAD);self.hold(3);self.end_scene()
 
 
@@ -121,12 +162,15 @@ class StockSynthVertical(VerticalMixin, k.StockSynthRecorder):
     translations = dict(k.TRANSLATIONS, **COMMON)
     focus_captions = (K_MIC,K_NEAR)
     thumbnail_caption = K_MIC
+    def glide(self,a,b,duration):
+        self.camera_point(self.geo.point(b),duration,False)
+        return super().glide(a,b,duration)
     def perform(self):
         self.begin('02-mic', K_MIC);self.visit((.24,.47),(.47,.67),(.70,.56));self.end_scene()
         self.begin('03-near', K_NEAR);self.visit((.43,.57),(.32,.54));self.end_scene()
         self.begin('04-range', K_RANGE);self.ctrl('range_high');self.hold(4);self.end_scene()
-        self.begin('05-auto', K_AUTO);self.ctrl('auto_on');self.hold(8);self.ctrl('auto_off');self.ctrl('centre');self.mic=(.5,.5);self.end_scene()
-        self.begin('06-formats', FORMATS_V);self.hold(4);self.end_scene()
+        self.begin('05-auto', K_AUTO);self.ctrl('auto_on');self.field_view(.30);self.hold(3);self.field_view(.70);self.hold(3);self.ctrl('auto_off');self.ctrl('centre');self.mic=(.5,.5);self.field_view(.5);self.end_scene()
+        self.begin('06-formats', FORMATS_V);self.hold(2);self.end_scene()
         self.begin('07-link', DOWNLOAD);self.hold(3);self.end_scene()
 
 
@@ -134,10 +178,10 @@ class ClinamenVertical(VerticalMixin, c.ClinamenRecorder):
     translations = dict(c.TRANSLATIONS, **COMMON)
     thumbnail_caption = C_THROW
     def perform(self):
-        self.begin('02-swerve', C_SWERVE);self.hold(5);self.end_scene()
-        self.begin('03-throw', C_THROW);self.pad(0);self.drag_part(0,'circle',.68,.37,throw=True);self.hold(5);self.end_scene()
-        self.begin('04-plate', C_PLATE);self.pad(1);self.source('Lines');self.knob('motionSliders','Reach',410);self.ensure_sound();self.knob('plateSliders','Amount',.84);self.hold(5);self.end_scene()
-        self.begin('05-listen', C_LISTEN);self.deselect();self.hold(6);self.end_scene()
+        self.begin('02-swerve', C_SWERVE);self.camera(.22,1.2);self.hold(2);self.camera(.57,1.2);self.hold(2);self.end_scene()
+        self.begin('03-throw', C_THROW);self.pad(0);self.camera_point(self.coords(0,'circle')[:2]);self.drag_part(0,'circle',.68,.37,throw=True);self.camera(.52,1.2);self.hold(4);self.end_scene()
+        self.begin('04-plate', C_PLATE);self.pad(1);self.camera(.88);self.source('Lines');self.knob('motionSliders','Reach',410);self.ensure_sound();self.knob('plateSliders','Amount',.84);self.hold(5);self.end_scene()
+        self.begin('05-listen', C_LISTEN);self.deselect();self.camera(.25,1.2);self.hold(2);self.camera(.58,1.2);self.hold(2);self.end_scene()
         self.begin('06-link', C_END);self.hold(5);self.end_scene()
 
 
@@ -146,7 +190,7 @@ C_LISTEN = c.C18
 class FishTankVertical(VerticalMixin, f.FishTankRecorder):
     translations = dict(f.TRANSLATIONS, **COMMON)
     thumbnail_caption = F_LISTEN
-    immersive_portrait = True
+    social_url = 'enrike.ixi-audio.net/FishTank'
 
     def prepare_page(self):
         super().prepare_page()
@@ -158,21 +202,6 @@ class FishTankVertical(VerticalMixin, f.FishTankRecorder):
         # Start with the real controls fading away, so the first frame is
         # about the moving objects rather than a menu.
         self.hold(5.8)
-
-    def start_capture(self):
-        self.camera_marks=[[0,.50]]
-        self.save_camera()
-        super().start_capture()
-
-    def save_camera(self):
-        (self.diagnostic/'vertical-camera.json').write_text(json.dumps(self.camera_marks,indent=2))
-
-    def camera(self, target, seconds=.85):
-        """Pan within the recorded desktop viewport, not within the app."""
-        now=max(self.elapsed(),self.camera_marks[-1][0]+.001)
-        self.camera_marks.extend([[now,self.camera_marks[-1][1]],[now+seconds,float(target)]])
-        self.save_camera()
-        self.hold(seconds)
 
     def camera_control(self, selector):
         self.reveal()
@@ -202,6 +231,9 @@ class FishTankVertical(VerticalMixin, f.FishTankRecorder):
 class TxalapartaVertical(VerticalMixin, t.TxalapartaRecorder):
     translations = dict(t.TRANSLATIONS, **COMMON)
     thumbnail_caption = T_SCORE
+    social_url = 'enrike.ixi-audio.net/Txalaparta'
+    # Native 9:16 mobile viewport: no crop of the phone's score or controls.
+    size = (450,800)
     def prepare_page(self):
         super().prepare_page()
         self.tap('#bStart');self.page.locator('#start').wait_for(state='hidden',timeout=45000)
@@ -221,5 +253,6 @@ class TxalapartaVertical(VerticalMixin, t.TxalapartaRecorder):
 
 PROFILES = {'lauki':LaukiVertical,'slicer':SlicerVertical,'spindrum':SpinDrumVertical,
             'grainbox':GrainBoxVertical,'stocksynth':StockSynthVertical,'clinamen':ClinamenVertical,
-            'fishtank':FishTankVertical,'txalaparta':TxalapartaVertical,'circles':ClinamenVertical}
+            'fishtank':FishTankVertical,'txalaparta':TxalapartaVertical}
+
 

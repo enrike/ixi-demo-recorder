@@ -232,8 +232,10 @@ class Recorder:
     def finish(self, keep_raw=False):
         self.close_capture()
         finalize_cues(self.cues,media_duration(self.raw))
-        write_captions(self.cues,self.folder,self.prefix,self.translations)
         vertical=getattr(self,'vertical',False)
+        # Keep cue timings for diagnostics/recovery, not selectable subtitles
+        # alongside the short social video. Horizontal delivery is unchanged.
+        write_captions(self.cues,self.diagnostic if vertical else self.folder,self.prefix,self.translations)
         final=self.folder/(self.prefix+('.mp4' if vertical else '-hybrid.mp4'))
         # Keep the encoded candidate out of the delivery folder until ALL checks pass.
         candidate=self.diagnostic/'unvalidated-hybrid.mp4'
@@ -242,9 +244,9 @@ class Recorder:
         baked=localized_cues(self.cues,self.translations,language)
         if vertical:
             from .vertical import encode_vertical
-            encode_vertical(self.raw,candidate,baked,self.app_name,self.cues,getattr(self,'focus_captions',()),
-                            baked_language=language,audio_options=getattr(self,'audio_options',None),
-                            immersive=getattr(self,'immersive_portrait',False))
+            encode_vertical(self.raw,candidate,self.cues,self.app_name,
+                            audio_options=getattr(self,'audio_options',None),
+                            url=getattr(self,'social_url','www.ixi-audio.net'))
         else:
             encode_hybrid(self.raw,candidate,baked,baked_language=language,
                           audio_options=getattr(self,'audio_options',None))
@@ -274,7 +276,8 @@ class Recorder:
         run('ffmpeg','-hide_banner','-loglevel','error','-y','-ss',str(min(thumbnail_time,duration-1)),'-i',candidate,'-frames:v','1',self.folder/'thumbnail-preview.jpg')
         candidate.replace(final)
         if not keep_raw:self.raw.unlink(missing_ok=True)
-        print('Hybrid recording and four selectable SRTs generated; visually review before publishing.',flush=True)
+        print('Full-screen social video generated; visually review before publishing.' if vertical else
+              'Hybrid recording and four selectable SRTs generated; visually review before publishing.',flush=True)
     def cleanup(self):
         self.close_capture()
         for p in reversed(self.procs):
@@ -310,6 +313,7 @@ class Recorder:
                         (self.diagnostic/'partial-diagnostics-error.txt').write_text(traceback.format_exc())
             raise
         finally:self.cleanup()
+
 
 
 

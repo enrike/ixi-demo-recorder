@@ -225,3 +225,25 @@ The owner reported `RuntimeError: Timed out: native session file` in `spindrum_v
 - Offline FishTank horizontal and vertical profile checks passed. FFmpeg
   test pattern confirmed 1080×1920 stereo export, actual left-to-right pan,
   visible captions and loudness verification. Local live capture pending.
+
+
+## Full-screen social format (supersedes FishTank pilot and previous portrait layout)
+
+- All eight current portrait profiles now deliver full-bleed 1080×1920
+  visuals: an exact 9:16 moving crop, no borders or subtitle band. Native
+  camera movements follow real drags and control actions; scene-specific
+  pans highlight each instrument's sound field. FishTank keeps its
+  DOM-measured control framing. Clinamen pans between the moving field and
+  inspector; Txalaparta uses an exact 450×800 mobile viewport.
+- Only the original ixi logo (website asset, stored in the renderer for
+  offline use) and instrument name at the opening and closing, plus URL
+  in the last four seconds. Internal multilingual cues stay in diagnostics
+  for recovery, not in the published video or its delivery folder.
+  Horizontal output, all batching rules, audio checks, fades and metadata
+  remain unchanged.
+- All eight portrait offline profile checks passed. FFmpeg smoke test with
+  synthetic colour pattern and non-musical noise verified left-to-right
+  camera movement, pixels filling the bottom of the frame, original logo
+  present only at opening/closing, 1080×1920 video and stereo audio.
+  Live rehearsal and visual assessment on the owner's Ubuntu Studio remain
+  pending. No original application source or published video changed.
