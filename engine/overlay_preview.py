@@ -20,7 +20,10 @@ OVERLAY_STYLE = ("Style: Default,DejaVu Sans,34,&H00FFFFFF,&H00FFFFFF,&H00000000
                  "&H64000000,0,0,0,0,100,100,0,0,1,3,1,2,80,80,116,1")
 
 
-def write_overlay(cues, folder):
+SEPARATED_MARGIN = 204  # ~19% from bottom, above the usual two-line player CC area
+
+
+def write_overlay(cues, folder, separated=False):
     write_fixed_english(cues, folder)
     path = folder / 'fixed-en.ass'
     ass = path.read_text(encoding='utf-8')
@@ -28,7 +31,8 @@ def write_overlay(cues, folder):
     indexes = [i for i, line in enumerate(lines) if line.startswith('Style: Default,')]
     if len(indexes) != 1:
         raise ValueError('Unexpected original subtitle style.')
-    lines[indexes[0]] = OVERLAY_STYLE
+    lines[indexes[0]] = (OVERLAY_STYLE.replace(',80,80,116,1', f',80,80,{SEPARATED_MARGIN},1')
+                         if separated else OVERLAY_STYLE)
     path.write_text('\n'.join(lines)+'\n', encoding='utf-8')
 
 
@@ -107,12 +111,15 @@ def verify_selectable(path, ordered):
         raise RuntimeError('Preview did not contain the expected four selectable subtitle tracks.')
 
 
-def overlay_preview(source, baked_language='en', selectable=False):
+def overlay_preview(source, baked_language='en', selectable=False, separated=False):
+    if selectable and separated:
+        raise ValueError('Choose selectable or separated captions, not both.')
     source=Path(source).expanduser().resolve()
     if not source.is_file() or not source.name.endswith('-demo-hybrid.mp4'):
         raise ValueError('Choose an original *-demo-hybrid.mp4 file from the recorder.')
     prefix=source.stem.removesuffix('-hybrid')
-    final=source.with_name(prefix+('-overlay-selectable.mp4' if selectable else '-overlay-preview.mp4'))
+    suffix='-overlay-selectable.mp4' if selectable else ('-overlay-separated.mp4' if separated else '-overlay-preview.mp4')
+    final=source.with_name(prefix+suffix)
     if final.exists():
         raise ValueError(f'Preview already exists: {final}. Move it aside to render another.')
     duration=media_duration(source)
@@ -126,7 +133,7 @@ def overlay_preview(source, baked_language='en', selectable=False):
     print('Creating a full-height preview from the existing hybrid video; stereo audio copied unchanged.',flush=True)
     with tempfile.TemporaryDirectory(prefix='ixi-overlay-') as tmp:
         folder=Path(tmp)
-        if not selectable:write_overlay(cues,folder)
+        if not selectable:write_overlay(cues,folder,separated=separated)
         # Keep temporary output beside the final path, then publish by rename
         # only after the video and copied audio have been validated.
         with tempfile.TemporaryDirectory(prefix='ixi-overlay-output-',dir=source.parent) as stage:
@@ -152,5 +159,6 @@ def overlay_preview(source, baked_language='en', selectable=False):
             candidate.replace(final)
     print('Preview:',final,flush=True)
     if selectable:print('Four selectable subtitle tracks; no text burned into the video.',flush=True)
+    if separated:print('Permanent primary captions above the usual player caption area.',flush=True)
     print('Original video and four SRT files retained. This preview is not selected by the YouTube uploader.',flush=True)
     return final

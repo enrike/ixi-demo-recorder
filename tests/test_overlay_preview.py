@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from engine.captions import write_fixed_english, FORMATS
-from engine.overlay_preview import overlay_preview, audio_hash, media_info, verify_selectable, selectable_inputs
+from engine.overlay_preview import overlay_preview, audio_hash, media_info, verify_selectable, selectable_inputs, write_overlay, SEPARATED_MARGIN
 
 @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'FFmpeg required')
 class PreviewTest(unittest.TestCase):
@@ -38,6 +38,12 @@ class PreviewTest(unittest.TestCase):
             def frame(path):
                 return subprocess.check_output(['ffmpeg','-v','error','-ss','0.8','-i',str(path),'-map','0:v:0','-frames:v','1','-f','md5','-'])
             self.assertNotEqual(frame(final),frame(selectable))
+            separated=overlay_preview(src,separated=True)
+            self.assertEqual(audio_hash(src),audio_hash(separated))
+            self.assertNotEqual(frame(final),frame(separated))
+            self.assertNotEqual(frame(selectable),frame(separated))
+            write_overlay(cues,p,separated=True)
+            self.assertIn(f',80,80,{SEPARATED_MARGIN},1', (p/'fixed-en.ass').read_text())
             with self.assertRaisesRegex(ValueError,'already exists'):
                 overlay_preview(src,selectable=True)
 

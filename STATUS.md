@@ -392,3 +392,12 @@ primary default (English, or Euskara for Txalaparta), so VLC can display
 one language at a time. The original audio stream is preserved bit-for-bit;
 source video and SRTs remain intact. Neither preview is selected by the
 YouTube uploader. No change to normal recording defaults.
+
+
+## Separated subtitle overlay experiment
+
+Added `APP --overlay-separated` to compare a full-height picture with permanent
+primary captions raised to a 204px bottom margin, leaving the ordinary player
+caption area below them. Same original audio and SRTs, independent preview,
+no uploader changes. The spacing is approximate: viewer caption size and
+position can vary. Actual YouTube appearance awaits owner review.

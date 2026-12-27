@@ -328,6 +328,15 @@ Neither preview is automatically selected for upload. Use the selectable
 version if viewers should see only their chosen translation; the permanent
 English version cannot hide captions when another language is enabled.
 
+For a third layout experiment, use `./record-demo.sh clinamen --overlay-separated`.
+It produces `<App>-demo-overlay-separated.mp4` with permanent English (or
+Euskara for Txalaparta) raised to 204 pixels above the bottom of the full-height
+1080p picture. This leaves the lower area of the actual app available for
+player translations, with no opaque band. This spacing targets ordinary
+two-line YouTube captions; unusually large or repositioned player captions
+may still overlap. The original four SRTs are preserved. No upload or normal
+rendering defaults change.
+
 ## Optional: upload a finished demo to YouTube
 
 The uploader is entirely separate from recording. It is never invoked by

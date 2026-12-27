@@ -278,6 +278,7 @@ def main():
     p.add_argument('binary',nargs='?',help='Path to the released native standalone, or URL for a web profile (Circles and clinamen-web also accept a local HTML file)')
     p.add_argument('--output',type=Path)
     overlays=p.add_mutually_exclusive_group()
+    overlays.add_argument('--overlay-separated',nargs='?',const='latest',help='Test permanent primary subtitles higher up, with room below for player translations')
     overlays.add_argument('--overlay-selectable',nargs='?',const='latest',help='Test a full-height picture with four selectable subtitle tracks and no permanent text')
     overlays.add_argument('--overlay-preview',nargs='?',const='latest',help='Test a full-height landscape picture with subtitles over it, from an existing finished hybrid MP4')
     p.add_argument('--stills-from',nargs='?',const='latest',help='Extract Instagram photos from a finished full-screen portrait MP4; defaults to latest run')
@@ -289,11 +290,12 @@ def main():
     p.add_argument('--recover',nargs='?',const='latest',help='Finish a saved complete capture after a rendering error; use latest or a run directory')
     p.add_argument('--internal',action='store_true',help=argparse.SUPPRESS)
     a=p.parse_args()
-    if a.overlay_preview is not None or a.overlay_selectable is not None:
+    if any(v is not None for v in (a.overlay_preview,a.overlay_selectable,a.overlay_separated)):
         selectable=a.overlay_selectable is not None
-        requested=a.overlay_selectable if selectable else a.overlay_preview
+        separated=a.overlay_separated is not None
+        requested=next(v for v in (a.overlay_preview,a.overlay_selectable,a.overlay_separated) if v is not None)
         if a.app not in PROFILES or a.binary or a.vertical or a.output or a.soundtrack or a.recover is not None or a.internal or a.self_test or a.hybrid_from or a.normalize_video or a.stills_from is not None:
-            p.error('Use APP --overlay-preview or --overlay-selectable [latest or original hybrid MP4] without other options.')
+            p.error('Use APP --overlay-preview, --overlay-selectable or --overlay-separated [latest or original hybrid MP4] without other options.')
         try:
             from engine.overlay_preview import overlay_preview
             mod,cls=profile(a.app)
@@ -302,7 +304,7 @@ def main():
                 if not paths:raise ValueError('No completed horizontal recording found for '+a.app)
                 source=max(paths,key=lambda path:path.stat().st_mtime)
             else:source=Path(requested)
-            overlay_preview(source,getattr(cls,'baked_language','en'),selectable=selectable)
+            overlay_preview(source,getattr(cls,'baked_language','en'),selectable=selectable,separated=separated)
         except (ValueError,OSError,RuntimeError,subprocess.CalledProcessError) as err:p.error(str(err))
         return
     if a.stills_from is not None:
