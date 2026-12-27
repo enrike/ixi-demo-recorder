@@ -4,6 +4,7 @@
   "spindrum": "/absolute/path/to/Standalone/SpinDrum",
   "stocksynth": "/absolute/path/to/Standalone/StockSynth",
   "grainbox": "/absolute/path/to/Standalone/GrainBox",
+  "clinamen": "/absolute/path/to/Standalone/Clinamen",
   "fishtank": "https://enrike.ixi-audio.net/FishTank/",
   "txalaparta": "https://enrike.ixi-audio.net/Txalaparta/"
 }

@@ -26,7 +26,8 @@ multilingual captions, introduction, outro and final fade remain required.
 | `stocksynth` | [StockSynth v0.2.1](https://github.com/enrike/StockSynth/releases/tag/v0.2.1) | [Spatial storyboard](storyboards/stocksynth.md); implemented, offline-tested; local capture pending |
 | `grainbox` | [GrainBox current main](https://github.com/enrike/GrainBox) | [Performance storyboard](storyboards/grainbox-current.md); offline-tested, local rehearsal pending |
 | `fishtank` | [FishTank 3.0 online](https://enrike.ixi-audio.net/FishTank/) | Desktop browser; live capture pending |
-| `clinamen` | [Clinamen](https://github.com/enrike/Clinamen) | Current instrument; 19-scene [storyboard](storyboards/clinamen.md), updated profile; local capture pending |
+| `clinamen` | [Clinamen JUCE current main](https://github.com/enrike/Clinamen) | [Proximity and trajectories storyboard](storyboards/clinamen-native.md); offline-tested, local capture pending |
+| `clinamen-web` | Former Clinamen HTML interface | Legacy [19-scene storyboard](storyboards/clinamen.md); separate from both batches |
 | `circles` | Former Circles interface | Legacy profile and recovery of earlier recordings |
 | `txalaparta` | [Txalaparta online](https://enrike.ixi-audio.net/Txalaparta/) | Portrait touch emulation with permanent Euskara captions; live capture pending |
 
@@ -77,6 +78,7 @@ Point the recorder at the standalone binary from the appropriate release:
 ./record-demo.sh spindrum /path/to/Standalone/SpinDrum
 ./record-demo.sh stocksynth /path/to/Standalone/StockSynth
 ./record-demo.sh grainbox /path/to/Standalone/GrainBox
+./record-demo.sh clinamen /path/to/Standalone/Clinamen
 ```
 
 Or create an ignored local `config.local.json` with paths to your standalone binaries, using `config.example.json` as a template. Then just run:
@@ -87,6 +89,7 @@ Or create an ignored local `config.local.json` with paths to your standalone bin
 ./record-demo.sh spindrum
 ./record-demo.sh stocksynth
 ./record-demo.sh grainbox
+./record-demo.sh clinamen
 ```
 
 Lauki now targets the current main interface (Ctrl-drag, Gate/Loop/Reverse, Gap, Detune and folded inspector); its CMake version still reads 0.3.2. For the older published 0.3.2 binary, use `./record-demo.sh lauki-v032 /path/to/old/Lauki`. The compatibility profile is excluded from `all`.
@@ -119,25 +122,43 @@ Android/iOS device test. The browser uses a clean temporary profile.
 An optional URL may be supplied as the second argument, configured in
 `config.local.json`, or set via `IXI_FISHTANK_URL` / `IXI_TXALAPARTA_URL`.
 
-### Clinamen (separate recording)
+### Clinamen (native standalone)
 
-Activate the web recorder virtual environment and use the current Clinamen
-file (the 26 Dec 2026 reference interface):
+Use the JUCE standalone from the current Clinamen repository (CMake 0.1.0).
+No browser or Python web environment is required:
 
 ```sh
-./record-demo.sh clinamen /path/to/Clinamen/web/index.html
+./record-demo.sh clinamen /path/to/Standalone/Clinamen
+./record-demo.sh clinamen /path/to/Standalone/Clinamen --vertical
 ```
 
-If `../Clinamen/web/index.html` exists, just run `./record-demo.sh clinamen`.
-Configure `IXI_CLINAMEN_URL` or `config.local.json` if desired. The updated
-19-scene demo covers the new pad symbols, throwing circles, Solo, plate
-excitation/readout and Damp, unequal repeat rates, pitch grids, Vectors,
-foldable/reorderable cards, actual output resampling and sessions. Produces
-the same stereo MP4, English permanent captions, four SRTs, YouTube metadata
-and thumbnail under `outputs/clinamen/`. Excluded from both batches.
-Recover a completed capture that failed only at final rendering with
-`./record-demo.sh clinamen --recover`. The current profile is offline-tested;
-the first complete GUI/audio capture needs local verification.
+Set `IXI_CLINAMEN_BIN`, put the executable in `executables/Clinamen`, or set
+the `clinamen` entry in `config.local.json` to the **executable**, not the
+old HTML file. Then `./record-demo.sh clinamen`, `./record-demo.sh all`
+and their `--vertical` variants work without supplying the path each time.
+
+The [new storyboard](storyboards/clinamen-native.md) starts with a quiet
+six-pad synthetic scene, performs real circle-proximity and spatial gestures,
+changes trajectory handles and plate resonance, and releases the frozen
+circles into an evolving composition. The portrait edit follows the actual
+gestures with a full-height crop and exports Instagram detail images.
+The common JACK path captures the real stereo sound; the horizontal
+version has English permanent captions and four SRTs. Native capture still
+needs its first local GUI/audio rehearsal.
+
+For the former HTML interface, use the separate compatibility profile:
+
+```sh
+./record-demo.sh clinamen-web /path/to/Clinamen/web/index.html
+./record-demo.sh clinamen-web /path/to/Clinamen/web/index.html --vertical
+```
+
+Configure `IXI_CLINAMEN_WEB_URL` or `clinamen-web` in the local config if desired.
+An older completed HTML capture can still be recovered using
+`./record-demo.sh clinamen-web --recover /path/to/old/run` (add `--vertical`
+for portrait runs). The historical HTML output was stored in `outputs/clinamen/`;
+new HTML recordings use `outputs/clinamen-web/`. The compatibility profile
+and Circles are excluded from both batches.
 
 ### Circles (legacy profile, separate recording)
 
@@ -315,14 +336,14 @@ the full demo, with the additional flag `--vertical`:
 ./record-demo.sh spindrum /path/to/SpinDrum --vertical
 ./record-demo.sh all --vertical
 ./record-demo.sh all-web --vertical
-./record-demo.sh clinamen ../Clinamen/web/index.html --vertical
+./record-demo.sh clinamen /path/to/Standalone/Clinamen --vertical
 ./record-demo.sh --vertical --self-test
 ```
 
-The native batch still includes only Lauki, Slicer, SpinDrum, StockSynth and
-GrainBox. The web batch remains FishTank and Txalaparta. Clinamen is a separate
-profile; legacy versions, the history documentary and the ambient soundtrack
-do not have portrait profiles.
+The native batch includes Lauki, Slicer, SpinDrum, StockSynth, GrainBox and
+Clinamen. The web batch remains FishTank and Txalaparta. The HTML
+`clinamen-web` portrait profile is available separately. Other legacy
+versions, the history documentary and the ambient soundtrack do not have portrait profiles.
 
 Each short profile performs a different, characteristic musical gesture in
 roughly 30–45 seconds (actual times depend on the app and machine).

@@ -299,3 +299,24 @@ Raw clipping, silence and final loudness/true-peak validation remain
 mandatory. Offline profile and mocked Web Audio routing checks passed;
 the user must repeat the actual capture. Existing potentially clipped
 PCM is not treated as repaired by normalization.
+
+## Clinamen JUCE native recording (2026-12-27)
+
+- The default `clinamen` profile now targets the actual native JUCE standalone
+  (current main, CMake 0.1.0), not Chromium. Both landscape and portrait use
+  the same shared Xvfb/JACK/FFmpeg engine as the other native instruments.
+  Included in `all` and `all --vertical`; `all-web` remains FishTank and
+  Txalaparta. The old HTML automation remains `clinamen-web` (both formats,
+  explicitly excluded from batches); Circles is unchanged.
+- [Native storyboard](storyboards/clinamen-native.md): six built-in synth pads
+  with a deterministic schema-2 session, circles initially frozen but sounding,
+  proximity and pitch/stereo gestures, direction/speed handles, plate resonance,
+  then continuous autonomous motion, bounce/wrap and listening. Portrait
+  follows native gestures, then pans across the moving field, full-screen
+  branding without explanatory captions and five Instagram stills. No external
+  soundtrack, no file/export dialogs during the recorded performance.
+- Update the local `clinamen` config value to the native executable (or
+  supply its path explicitly); a legacy HTML value cannot run as a native app.
+  Both native and both legacy Clinamen offline self-tests passed. Live GUI,
+  audio and artistic validation are pending on the user's Ubuntu Studio
+  machine; no original app repository or generated video was changed.

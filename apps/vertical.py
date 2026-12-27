@@ -2,7 +2,7 @@
 import json
 from engine.captions import DOWNLOAD
 from apps import lauki_current as l, slicer_current as s, spindrum_v03 as d
-from apps import grainbox_current as g, stocksynth as k, clinamen as c
+from apps import grainbox_current as g, stocksynth as k, clinamen as c, clinamen_native as cn
 from apps import fishtank as f, txalaparta as t
 
 INTRO_V = "ixi audio — experimental music software and artistic research."
@@ -214,7 +214,28 @@ class StockSynthVertical(VerticalMixin, k.StockSynthRecorder):
         self.begin('07-link', DOWNLOAD);self.hold(3);self.end_scene()
 
 
-class ClinamenVertical(VerticalMixin, c.ClinamenRecorder):
+# Native Clinamen: the camera follows the actual circles/handles, then
+# shows two areas of the autonomous field. No browser or injected JS.
+CN_ENCOUNTERS, CN_PROXIMITY, CN_VECTORS = cn.ENCOUNTERS, cn.PROXIMITY, cn.VECTORS
+CN_SWERVE, CN_LISTEN = cn.SWERVE, cn.LISTEN
+
+class ClinamenVertical(VerticalMixin, cn.ClinamenRecorder):
+    still_plan = (('encounters',CN_ENCOUNTERS,.72,1.08),('proximity',CN_PROXIMITY,.81,1.12),
+                  ('vectors',CN_VECTORS,.78,1.12),('field-left',CN_LISTEN,.30,1.10),('field-right',CN_LISTEN,.85,1.10))
+    translations = dict(cn.TRANSLATIONS, **COMMON)
+    thumbnail_caption = CN_SWERVE
+
+    def perform(self):
+        self.begin('02-encounters',CN_ENCOUNTERS);self.field_view(.39);self.hold(3);self.end_scene()
+        self.begin('03-proximity',CN_PROXIMITY);self.circle(0,(.49,.53),1.4);self.hold(2);self.circle(0,(.12,.82),1.4);self.hold(1);self.circle(0,(.39,.60),1.4);self.hold(2);self.end_scene()
+        self.begin('04-vectors',CN_VECTORS);self.vector(2,2.1,65,1.4);self.hold(2);self.end_scene()
+        self.begin('05-swerve',CN_SWERVE);self.release();self.field_view(.42);self.hold(6);self.end_scene()
+        self.begin('06-listen',CN_LISTEN);self.field_view(.28);self.hold(2.5);self.field_view(.72);self.hold(3);self.end_scene()
+        self.begin('07-formats',FORMATS_V);self.hold(2);self.end_scene()
+        self.begin('08-link',DOWNLOAD);self.hold(3);self.end_scene()
+
+
+class ClinamenWebVertical(VerticalMixin, c.ClinamenRecorder):
     still_plan = (('encounters',C_SWERVE,.38,1.1),('travelling-circles',C_THROW,.77,1.15),('resonant-plate',C_PLATE,.82,1),('field-left',C_LISTEN,.32,1.12),('field-right',C_LISTEN,.83,1.1))
     translations = dict(c.TRANSLATIONS, **COMMON)
     thumbnail_caption = C_THROW
@@ -318,9 +339,4 @@ class TxalapartaVertical(VerticalMixin, t.TxalapartaRecorder):
 
 PROFILES = {'lauki':LaukiVertical,'slicer':SlicerVertical,'spindrum':SpinDrumVertical,
             'grainbox':GrainBoxVertical,'stocksynth':StockSynthVertical,'clinamen':ClinamenVertical,
-            'fishtank':FishTankVertical,'txalaparta':TxalapartaVertical}
-
-
-
-
-
+            'fishtank':FishTankVertical,'txalaparta':TxalapartaVertical,'clinamen-web':ClinamenWebVertical}

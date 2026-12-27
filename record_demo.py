@@ -11,14 +11,14 @@ from engine.audio import normalize_existing
 from engine.recorder import Recorder, finalize_cues
 
 ROOT=Path(__file__).resolve().parent
-PROFILES={'lauki':('apps.lauki_current','LaukiRecorder'), 'slicer':('apps.slicer_current','SlicerRecorder'), 'spindrum':('apps.spindrum_v03','SpinDrumRecorder'), 'stocksynth':('apps.stocksynth','StockSynthRecorder'), 'grainbox':('apps.grainbox_current','GrainBoxRecorder')}
+PROFILES={'lauki':('apps.lauki_current','LaukiRecorder'), 'slicer':('apps.slicer_current','SlicerRecorder'), 'spindrum':('apps.spindrum_v03','SpinDrumRecorder'), 'stocksynth':('apps.stocksynth','StockSynthRecorder'), 'grainbox':('apps.grainbox_current','GrainBoxRecorder'), 'clinamen':('apps.clinamen_native','ClinamenRecorder')}
 WEB_PROFILES={'fishtank':('apps.fishtank','FishTankRecorder'),'txalaparta':('apps.txalaparta','TxalapartaRecorder')}
 NATIVE_PROFILES=tuple(PROFILES)
 BATCH_PROFILES={'all':NATIVE_PROFILES,'all-web':tuple(WEB_PROFILES)}
 WEB_PROFILES['ixi-history']=('apps.ixi_history','IxiHistoryRecorder')
 WEB_PROFILES['fishtank-ambient']=('apps.fishtank_ambient','FishTankAmbientRecorder')
 WEB_PROFILES['circles']=('apps.circles','CirclesRecorder')
-WEB_PROFILES['clinamen']=('apps.clinamen','ClinamenRecorder')
+WEB_PROFILES['clinamen-web']=('apps.clinamen','ClinamenRecorder')
 PROFILES.update(WEB_PROFILES)
 # Explicit compatibility profile: never included in the all batch.
 PROFILES['spindrum-v02']=('apps.spindrum','SpinDrumRecorder')
@@ -27,7 +27,7 @@ PROFILES['slicer-v041']=('apps.slicer','SlicerRecorder')
 PROFILES['grainbox-v01']=('apps.grainbox','GrainBoxRecorder')
 
 
-VERTICAL_PROFILES=(*NATIVE_PROFILES,'fishtank','txalaparta','clinamen')
+VERTICAL_PROFILES=(*NATIVE_PROFILES,'fishtank','txalaparta','clinamen-web')
 
 
 def profile(name,vertical=False):
@@ -122,7 +122,11 @@ def web_url_for(name, user_url):
     value=user_url or os.environ.get('IXI_'+name.upper()+'_URL')
     cfg=ROOT/'config.local.json'
     if not value and cfg.exists():value=json.loads(cfg.read_text()).get(name)
-    if name in ('circles','clinamen'):
+    if name=='clinamen-web' and not value:value=os.environ.get('IXI_CLINAMEN_URL')
+    if name=='clinamen-web' and not value and cfg.exists():
+        old=json.loads(cfg.read_text()).get('clinamen')
+        if old and (urlparse(old).scheme in ('http','https','file') or Path(old).suffix.lower() in ('.html','.htm')):value=old
+    if name in ('circles','clinamen-web'):
         app_name=profile(name)[1].app_name
         if not value:
             candidates=[ROOT.parent/n/'web'/'index.html' for n in (app_name,name)]
@@ -169,6 +173,9 @@ def record_all(output_root=None, names=NATIVE_PROFILES, vertical=False):
             except RuntimeError as err:
                 print(f'[{name}] Skipped: {err}',flush=True)
                 results.append((name,'SKIPPED',str(err)));continue
+        elif name=='clinamen' and binary.suffix.lower() in ('.html','.htm'):
+            print(f'[{name}] Skipped: set the native standalone path in config.local.json (HTML belongs to clinamen-web).',flush=True)
+            results.append((name,'SKIPPED',str(binary)));continue
         elif not binary.is_file() or not os.access(binary,os.X_OK):
             print(f'[{name}] Skipped: executable not found or not executable: {binary}',flush=True)
             results.append((name,'SKIPPED',str(binary)));continue
@@ -267,7 +274,7 @@ def stills_from_finished(name,requested):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('app',nargs='?',choices=tuple(PROFILES)+tuple(BATCH_PROFILES))
-    p.add_argument('binary',nargs='?',help='Path to the released native standalone, or URL for a web profile (Circles and Clinamen also accept a local HTML file)')
+    p.add_argument('binary',nargs='?',help='Path to the released native standalone, or URL for a web profile (Circles and clinamen-web also accept a local HTML file)')
     p.add_argument('--output',type=Path)
     p.add_argument('--stills-from',nargs='?',const='latest',help='Extract Instagram photos from a finished full-screen portrait MP4; defaults to latest run')
     p.add_argument('--vertical',action='store_true',help='Short portrait performance (1080x1920), for Reels and Shorts')
@@ -308,6 +315,8 @@ def main():
     mod,cls=profile(a.app,a.vertical);web=a.app in WEB_PROFILES
     try:bin=web_url_for(a.app,a.binary) if web else binary_for(a.app,a.binary)
     except (ValueError,TypeError) as err:p.error(str(err))
+    if a.app=='clinamen' and bin.suffix.lower() in ('.html','.htm'):
+        p.error('Clinamen now requires the native standalone executable. For HTML use clinamen-web instead.')
     if not web and (not bin.is_file() or not os.access(bin,os.X_OK)):
         p.error(f'Executable not found: {bin}. Supply the path to {cls.app_name} {cls.version} standalone or configure config.local.json.')
     folder=(a.output or (ROOT/'outputs'/'vertical' if a.vertical else ROOT/'outputs')/a.app/datetime.now().strftime('%Y%m%d-%H%M%S')).expanduser().resolve()
@@ -337,9 +346,3 @@ def main():
 
 
 if __name__=='__main__':main()
-
-
-
-
-
-
