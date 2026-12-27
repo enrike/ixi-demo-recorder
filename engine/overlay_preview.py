@@ -9,7 +9,7 @@ import json
 import subprocess
 import tempfile
 
-from .captions import read_srt, write_fixed_english, media_duration
+from .captions import LANGUAGES, read_srt, write_fixed_english, media_duration
 from .util import output, run
 
 # Enlarging 854 rows to 1080 yields 2428 pixels including lateral padding.
@@ -75,35 +75,82 @@ def audio_hash(path):
                   '-f','hash','-hash','sha256','-').strip()
 
 
-def overlay_preview(source, baked_language='en'):
+SUBTITLE_LANGUAGES = {'en': ('eng', 'English'), 'es': ('spa', 'Castellano'),
+                      'is': ('isl', 'Íslenska'), 'eu': ('eus', 'Euskara')}
+
+
+def selectable_inputs(source, prefix, primary, duration):
+    """All four tracks must have identical cue times to the original master."""
+    if primary not in LANGUAGES:
+        raise ValueError('Unknown primary subtitle language.')
+    ordered = [primary] + [lang for lang in LANGUAGES if lang != primary]
+    result = []
+    timing = None
+    for lang in ordered:
+        path = source.with_name(prefix+'-'+lang+'.srt')
+        cues = read_srt(path)
+        times = [tuple(c[:2]) for c in cues]
+        if not times or times[-1][1] > duration+.15 or (timing is not None and times != timing):
+            raise ValueError('Invalid or mismatched subtitle timing: '+str(path))
+        timing = times
+        result.append((lang, path))
+    return result
+
+
+def verify_selectable(path, ordered):
+    info = json.loads(output('ffprobe','-v','error','-select_streams','s','-show_streams','-of','json',path))
+    tracks = info['streams']
+    expected = [SUBTITLE_LANGUAGES[lang][0] for lang, _ in ordered]
+    if ([s.get('tags',{}).get('language') for s in tracks] != expected or
+        any(s.get('codec_name') != 'mov_text' for s in tracks) or
+        [s.get('disposition',{}).get('default',0) for s in tracks] != [1,0,0,0]):
+        raise RuntimeError('Preview did not contain the expected four selectable subtitle tracks.')
+
+
+def overlay_preview(source, baked_language='en', selectable=False):
     source=Path(source).expanduser().resolve()
     if not source.is_file() or not source.name.endswith('-demo-hybrid.mp4'):
         raise ValueError('Choose an original *-demo-hybrid.mp4 file from the recorder.')
     prefix=source.stem.removesuffix('-hybrid')
-    final=source.with_name(prefix+'-overlay-preview.mp4')
+    final=source.with_name(prefix+('-overlay-selectable.mp4' if selectable else '-overlay-preview.mp4'))
     if final.exists():
         raise ValueError(f'Preview already exists: {final}. Move it aside to render another.')
     duration=media_duration(source)
     media_info(source)
-    cues=read_srt(source.with_name(prefix+'-'+baked_language+'.srt'))
-    if cues[-1][1] > duration+.15:
-        raise ValueError('The last caption exceeds the source duration.')
+    ordered=selectable_inputs(source,prefix,baked_language,duration) if selectable else []
+    if not selectable:
+        cues=read_srt(source.with_name(prefix+'-'+baked_language+'.srt'))
+        if not cues or cues[-1][1] > duration+.15:
+            raise ValueError('The last caption exceeds the source duration.')
     validate_old_layout(source,duration)
     print('Creating a full-height preview from the existing hybrid video; stereo audio copied unchanged.',flush=True)
     with tempfile.TemporaryDirectory(prefix='ixi-overlay-') as tmp:
-        folder=Path(tmp);write_overlay(cues,folder)
+        folder=Path(tmp)
+        if not selectable:write_overlay(cues,folder)
         # Keep temporary output beside the final path, then publish by rename
         # only after the video and copied audio have been validated.
         with tempfile.TemporaryDirectory(prefix='ixi-overlay-output-',dir=source.parent) as stage:
             candidate=Path(stage)/final.name
-            run('ffmpeg','-hide_banner','-y','-loglevel','warning','-i',source,
-                '-map','0:v:0','-map','0:a:0','-vf','setpts=PTS-STARTPTS,'+IMAGE_FILTER+',ass=fixed-en.ass',
+            inputs=[]; maps=[]; metadata=[]
+            for i,(lang,path) in enumerate(ordered):
+                code,title=SUBTITLE_LANGUAGES[lang]
+                inputs.extend(['-i',path])
+                maps.extend(['-map',f'{i+1}:s:0'])
+                metadata.extend([f'-metadata:s:s:{i}',f'language={code}',
+                                 f'-metadata:s:s:{i}',f'handler_name={title}',
+                                 f'-disposition:s:{i}','default' if i==0 else '0'])
+            vf='setpts=PTS-STARTPTS,'+IMAGE_FILTER+('' if selectable else ',ass=fixed-en.ass')
+            run('ffmpeg','-hide_banner','-y','-loglevel','warning','-i',source,*inputs,
+                '-map','0:v:0','-map','0:a:0',*maps,'-vf',vf,
                 '-c:v','libx264','-preset','fast','-crf','18','-pix_fmt','yuv420p','-r','30','-fps_mode','cfr',
-                '-c:a','copy','-movflags','+faststart',candidate,cwd=folder)
+                '-c:a','copy',*(['-c:s','mov_text'] if selectable else []),*metadata,
+                '-movflags','+faststart',candidate,cwd=folder)
+            if selectable:verify_selectable(candidate,ordered)
             media_info(candidate)
             if abs(media_duration(candidate)-duration)>.20 or audio_hash(candidate)!=audio_hash(source):
                 raise RuntimeError('Preview duration or original audio did not match; original retained.')
             candidate.replace(final)
     print('Preview:',final,flush=True)
+    if selectable:print('Four selectable subtitle tracks; no text burned into the video.',flush=True)
     print('Original video and four SRT files retained. This preview is not selected by the YouTube uploader.',flush=True)
     return final

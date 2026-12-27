@@ -277,7 +277,9 @@ def main():
     p.add_argument('app',nargs='?',choices=tuple(PROFILES)+tuple(BATCH_PROFILES))
     p.add_argument('binary',nargs='?',help='Path to the released native standalone, or URL for a web profile (Circles and clinamen-web also accept a local HTML file)')
     p.add_argument('--output',type=Path)
-    p.add_argument('--overlay-preview',nargs='?',const='latest',help='Test a full-height landscape picture with subtitles over it, from an existing finished hybrid MP4')
+    overlays=p.add_mutually_exclusive_group()
+    overlays.add_argument('--overlay-selectable',nargs='?',const='latest',help='Test a full-height picture with four selectable subtitle tracks and no permanent text')
+    overlays.add_argument('--overlay-preview',nargs='?',const='latest',help='Test a full-height landscape picture with subtitles over it, from an existing finished hybrid MP4')
     p.add_argument('--stills-from',nargs='?',const='latest',help='Extract Instagram photos from a finished full-screen portrait MP4; defaults to latest run')
     p.add_argument('--vertical',action='store_true',help='Short portrait performance (1080x1920), for Reels and Shorts')
     p.add_argument('--soundtrack',type=Path,help='Local audio/video music file for ixi-history only; defaults to the separate sparse FishTank soundtrack')
@@ -287,18 +289,20 @@ def main():
     p.add_argument('--recover',nargs='?',const='latest',help='Finish a saved complete capture after a rendering error; use latest or a run directory')
     p.add_argument('--internal',action='store_true',help=argparse.SUPPRESS)
     a=p.parse_args()
-    if a.overlay_preview is not None:
+    if a.overlay_preview is not None or a.overlay_selectable is not None:
+        selectable=a.overlay_selectable is not None
+        requested=a.overlay_selectable if selectable else a.overlay_preview
         if a.app not in PROFILES or a.binary or a.vertical or a.output or a.soundtrack or a.recover is not None or a.internal or a.self_test or a.hybrid_from or a.normalize_video or a.stills_from is not None:
-            p.error('Use APP --overlay-preview [latest or original hybrid MP4] without other options.')
+            p.error('Use APP --overlay-preview or --overlay-selectable [latest or original hybrid MP4] without other options.')
         try:
             from engine.overlay_preview import overlay_preview
             mod,cls=profile(a.app)
-            if a.overlay_preview=='latest':
+            if requested=='latest':
                 paths=list((ROOT/'outputs'/a.app).glob('*/'+cls.app_name+'-demo-hybrid.mp4'))
                 if not paths:raise ValueError('No completed horizontal recording found for '+a.app)
                 source=max(paths,key=lambda path:path.stat().st_mtime)
-            else:source=Path(a.overlay_preview)
-            overlay_preview(source,getattr(cls,'baked_language','en'))
+            else:source=Path(requested)
+            overlay_preview(source,getattr(cls,'baked_language','en'),selectable=selectable)
         except (ValueError,OSError,RuntimeError,subprocess.CalledProcessError) as err:p.error(str(err))
         return
     if a.stills_from is not None:

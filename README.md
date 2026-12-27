@@ -312,6 +312,22 @@ and is not automatically selected by the YouTube uploader. This is a
 second-generation preview of the already encoded image, not a fresh master.
 Normal recordings and portrait formats are unchanged pending visual review.
 
+For **one subtitle language at a time**, use the selectable version instead:
+
+```sh
+./record-demo.sh clinamen --overlay-selectable
+```
+
+This produces `<App>-demo-overlay-selectable.mp4` from the same existing
+hybrid master, without recording again or burning in any caption. It embeds
+English, Spanish, Icelandic and Basque as separate MP4 subtitle tracks
+(default English, Basque for Txalaparta). Select one track or disable all
+in VLC. Player settings may override the default and control the appearance.
+The original SRTs are preserved for uploading as separate YouTube captions.
+Neither preview is automatically selected for upload. Use the selectable
+version if viewers should see only their chosen translation; the permanent
+English version cannot hide captions when another language is enabled.
+
 ## Optional: upload a finished demo to YouTube
 
 The uploader is entirely separate from recording. It is never invoked by

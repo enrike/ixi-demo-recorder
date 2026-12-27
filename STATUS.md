@@ -380,3 +380,15 @@ landscape and portrait profiles use this geometry, with the old recorder availab
 proximity, pitch/pan, range, Stutter, Loop and autonomous movement; no export dialog
 interrupts the take. Import diagnostic screenshots are saved. Offline tests cover both
 profiles and orientations; live JUCE/JACK capture on Ubuntu Studio remains pending.
+
+
+## Selectable full-height subtitle preview
+
+Added `APP --overlay-selectable [original hybrid MP4]` alongside the existing
+permanent-English overlay preview. The app fills the same height, but the
+English from the old lower band is cropped out and no subtitles are burned
+into the new picture. Four timed MP4 text tracks are embedded with one
+primary default (English, or Euskara for Txalaparta), so VLC can display
+one language at a time. The original audio stream is preserved bit-for-bit;
+source video and SRTs remain intact. Neither preview is selected by the
+YouTube uploader. No change to normal recording defaults.

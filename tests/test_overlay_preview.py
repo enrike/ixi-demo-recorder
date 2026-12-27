@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from engine.captions import write_fixed_english, FORMATS
-from engine.overlay_preview import overlay_preview, audio_hash, media_info
+from engine.overlay_preview import overlay_preview, audio_hash, media_info, verify_selectable, selectable_inputs
 
 @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'FFmpeg required')
 class PreviewTest(unittest.TestCase):
@@ -17,6 +17,8 @@ class PreviewTest(unittest.TestCase):
             (p/'Clinamen-demo-en.srt').write_text(
                 '1\n00:00:00,000 --> 00:00:01,500\nLayout test.\n\n'
                 '2\n00:00:01,500 --> 00:00:03,000\n'+FORMATS+'\n')
+            for lang in ('es','is','eu'):
+                (p/f'Clinamen-demo-{lang}.srt').write_text((p/'Clinamen-demo-en.srt').read_text().replace('Layout test.',f'Track {lang}.'))
             src=p/'Clinamen-demo-hybrid.mp4'
             subprocess.run(['ffmpeg','-v','error','-y','-f','lavfi','-i','testsrc2=s=1280x980:r=8',
                 '-f','lavfi','-i','anullsrc=r=48000:cl=stereo','-t','3',
@@ -29,6 +31,15 @@ class PreviewTest(unittest.TestCase):
             self.assertEqual(media_info(final)['channels'],2)
             with self.assertRaisesRegex(ValueError,'already exists'):
                 overlay_preview(src)
+            selectable=overlay_preview(src,selectable=True)
+            self.assertEqual(audio_hash(src),audio_hash(selectable))
+            verify_selectable(selectable,selectable_inputs(src,'Clinamen-demo','en',3))
+            # Selectable and burned previews must coexist and have different pixels.
+            def frame(path):
+                return subprocess.check_output(['ffmpeg','-v','error','-ss','0.8','-i',str(path),'-map','0:v:0','-frames:v','1','-f','md5','-'])
+            self.assertNotEqual(frame(final),frame(selectable))
+            with self.assertRaisesRegex(ValueError,'already exists'):
+                overlay_preview(src,selectable=True)
 
 if __name__=='__main__':
     unittest.main()
