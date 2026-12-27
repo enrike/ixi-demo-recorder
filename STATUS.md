@@ -280,3 +280,22 @@ The owner reported `RuntimeError: Timed out: native session file` in `spindrum_v
   mobile layout and sound still need the owner's local rehearsal.
   All other profiles, original app repositories and landscape demos are
   unchanged. Photo carousel extraction excludes the subtitle strip.
+
+
+## Txalaparta portrait raw peak fix
+
+The owner reported a complete vertical performance rejected by
+`check_raw_audio()` for a possible clipped raw peak. In current Txalaparta
+source, the virtual player uses a separate speaker bus independent of Vol,
+so lowering the visible machine volume alone is insufficient and changes
+the balance. Before pressing Start, the recorder now inserts one fixed
+0.25 gain (-12.0 dB) at the common Web Audio playback destination for
+the isolated capture page. All real player/machine samples and both
+channels are attenuated equally, before the hardware/PCM boundary;
+the virtual-player detector input, phrase response, app UI and original
+repositories are unchanged. The capture checks the three destination
+connections and writes `diagnostics/browser-headroom.json`.
+Raw clipping, silence and final loudness/true-peak validation remain
+mandatory. Offline profile and mocked Web Audio routing checks passed;
+the user must repeat the actual capture. Existing potentially clipped
+PCM is not treated as repaired by normalization.

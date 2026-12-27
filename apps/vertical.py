@@ -285,12 +285,18 @@ class TxalapartaVertical(VerticalMixin, t.TxalapartaRecorder):
 
     def prepare_page(self):
         super().prepare_page()
+        # Txalaparta sends the virtual player independently of the visible
+        # Vol control. Reserve 12 dB on their combined speaker output before
+        # starting the audio context, without touching the detector input.
+        if self.page.evaluate("Boolean(window.TxalaApp && TxalaApp.ctx)"):
+            raise RuntimeError('Txalaparta audio started before capture gain could be installed.')
+        self.reserve_playback_headroom(.25)
         self.tap('#bStart');self.page.locator('#start').wait_for(state='hidden',timeout=45000)
         self.page.wait_for_function("window.TxalaApp && TxalaApp.ctx && TxalaApp.ctx.state === 'running' && TxalaApp.setName",timeout=45000)
         self.page.keyboard.press('Shift+V');self.page.locator('#vpCard').wait_for(state='visible')
         self.select('#vStyle','steady')
         if not self.page.locator('#vDirect').is_checked():self.tap('#vDirect')
-        self.tap('#bVP');self.verify_audio_route();self.scroll_top()
+        self.tap('#bVP');self.verify_audio_route();self.verify_playback_headroom(min_connections=3);self.scroll_top()
         self.page.wait_for_function("TxalaApp.LOG.human.length >= 4 && TxalaApp.LOG.machine.length >= 2",timeout=45000)
 
     def show(self,selector):
@@ -313,6 +319,7 @@ class TxalapartaVertical(VerticalMixin, t.TxalapartaRecorder):
 PROFILES = {'lauki':LaukiVertical,'slicer':SlicerVertical,'spindrum':SpinDrumVertical,
             'grainbox':GrainBoxVertical,'stocksynth':StockSynthVertical,'clinamen':ClinamenVertical,
             'fishtank':FishTankVertical,'txalaparta':TxalapartaVertical}
+
 
 
 

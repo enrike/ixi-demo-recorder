@@ -4,11 +4,41 @@ Playwright is optional for native apps. The live sites are not modified,
 and no browser storage or physical microphone is reused.
 """
 from __future__ import annotations
-import json, os, re, subprocess as sp, time
+import json, math, os, re, subprocess as sp, time
 from pathlib import Path
 from .recorder import Recorder
 from .captions import INTRO
 from .util import run, output, sleep, wait_for
+
+# Optional capture-only headroom before the browser's hardware destination.
+# Route all existing destination connections through one *linear* GainNode
+# for each AudioContext. Leave detector, samples, timing, relative gains
+# and all other audio graph connections unchanged.
+PLAYBACK_HEADROOM_JS = """(level) => {
+    if (!(level > 0 && level <= 1)) throw new Error('Invalid capture gain');
+    if (window.__ixiCaptureHeadroom) throw new Error('Capture gain already installed');
+    const original = AudioNode.prototype.connect;
+    const buses = new WeakMap();
+    const status = { gain: level, destinations: 0, connections: 0 };
+    AudioNode.prototype.connect = function(destination, ...ports) {
+        if (this.context && destination === this.context.destination) {
+            let bus = buses.get(destination);
+            if (!bus) {
+                bus = this.context.createGain();
+                bus.gain.value = level;
+                Reflect.apply(original,bus,[destination]);
+                buses.set(destination,bus);
+                status.destinations++;
+            }
+            Reflect.apply(original,this,[bus,...ports]);
+            status.connections++;
+            return destination;
+        }
+        return Reflect.apply(original,this,[destination,...ports]);
+    };
+    window.__ixiCaptureHeadroom = status;
+}"""
+
 
 class WebRecorder(Recorder):
     kind='web'
@@ -259,6 +289,17 @@ class WebRecorder(Recorder):
         if self.cap.poll() is not None:raise RuntimeError('FFmpeg browser capture failed to start.')
         self.cues=[[0,0,getattr(self,'intro_caption',INTRO)]];self.scene_name='01-intro';self.hold(getattr(self,'intro_seconds',5));self.end_scene()
 
+    def reserve_playback_headroom(self,gain):
+        """Install fixed output attenuation before the page starts Web Audio."""
+        self.page.evaluate(PLAYBACK_HEADROOM_JS,gain)
+
+    def verify_playback_headroom(self,min_connections=1):
+        info=self.page.evaluate("window.__ixiCaptureHeadroom || null")
+        (self.diagnostic/'browser-headroom.json').write_text(json.dumps(info,indent=2))
+        if not info or info['destinations']<1 or info['connections']<min_connections:
+            raise RuntimeError('Capture headroom was not applied to the real playback routes.')
+        print(f"Browser playback headroom: {20*math.log10(info['gain']):.1f} dB before capture.",flush=True)
+
     def verify_audio_route(self):
         def routing():
             sinks=self.pactl('list','short','sinks').splitlines()
@@ -313,4 +354,5 @@ class WebRecorder(Recorder):
                 except (OSError,sp.SubprocessError) as err:
                     self.log('Temporary sink cleanup: '+str(err))
                 super().cleanup()
+
 

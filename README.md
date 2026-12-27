@@ -394,3 +394,10 @@ interface already cropped out of that MP4. Images will be saved alongside
 the video; existing carousels are not overwritten. New recordings produce
 the wider, clean-source photo crops automatically.
 
+
+
+For Txalaparta's portrait demo, the recorder reserves 12 dB of constant
+headroom at the combined browser playback output before recording (the
+virtual player is independent of the app's visible Vol control). This
+preserves the relative player/machine levels and detector behaviour;
+normalization and the normal clipping checks remain active.
