@@ -1,6 +1,6 @@
 # ixi demo recorder
 
-Local, repeatable recordings of ixi audio's native Linux standalone and browser applications. The repository contains only code, storyboards, translations and instructions. It does not contain videos or audio recordings and never uploads to YouTube.
+Local, repeatable recordings of ixi audio's native Linux standalone and browser applications. The repository contains only code, storyboards, translations and instructions. It does not contain videos or audio recordings. Recording never uploads or publishes anything; a separate, optional local YouTube uploader is explicitly invoked by the user.
 
 ## Editorial approach: the personality of each instrument
 
@@ -277,7 +277,7 @@ Historical sources are listed in the generated YouTube description.
 - `thumbnail-preview.jpg`: real frame from the video.
 - `diagnostics/`: scene screenshots, media checks, logs and native session proof. If a late scene fails, existing real footage is retained as `diagnostics/partial-capture.mkv` and the traceback as `diagnostics/error.txt`. A partial capture is not the final MP4 and has no fixed captions. Do not upload it. An encoded video that fails validation stays in `diagnostics/unvalidated-hybrid.mp4` instead of receiving the final delivery name. The `scene-audio.json` (or `scene-audio-partial.json` on failed captures) lists measured mean and peak dBFS per caption/scene for locating audible or silent sections.
 
-Upload only the hybrid MP4, the selected language tracks and optional thumbnail to your own YouTube channel, initially Unlisted. Rendered permanent captions and non-silent outro audio are checked automatically; review the video, stereo sound and translations before publishing. The exact positioning of player subtitles depends on the viewer's selected font size and position.
+Upload only the hybrid MP4, the selected language tracks and optional thumbnail to your own YouTube channel, initially Private (or Unlisted when uploading manually). Rendered permanent captions and non-silent outro audio are checked automatically; review the video, stereo sound and translations before publishing. The exact positioning of player subtitles depends on the viewer's selected font size and position.
 
 To convert an earlier clean video from the initial Lauki recorder without recording again:
 
@@ -286,6 +286,124 @@ To convert an earlier clean video from the initial Lauki recorder without record
 ```
 
 Keep the original SRT files next to it. Audio is copied unchanged, the original video is retained, and the hybrid output is saved alongside it.
+
+## Optional: upload a finished demo to YouTube
+
+The uploader is entirely separate from recording. It is never invoked by
+`record-demo.sh`, `all`, `all-web`, or recovery. It **only uploads private
+videos**, never changes their visibility, and never notifies subscribers.
+You review and publish them yourself in YouTube Studio.
+
+### One-time OAuth configuration (on your computer)
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a
+   project and enable the
+   [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com).
+2. In Google Auth Platform, configure the OAuth consent screen (Branding,
+   Audience, Data Access). For an external app in testing, add the Google
+   account that manages the ixi audio channel as a test user. The uploader
+   requests the `youtube.force-ssl` scope, which YouTube requires for uploading
+   captions and playlist changes. Do not share the credentials.
+3. Create an OAuth client ID of type **Desktop app** (not Web application),
+   download the JSON file, and save it locally as
+   `~/.config/ixi-demo-recorder/youtube/client_secret.json`:
+
+   ```sh
+   mkdir -p ~/.config/ixi-demo-recorder/youtube
+   chmod 700 ~/.config/ixi-demo-recorder/youtube
+   # Copy the downloaded file to this exact name (adjust the source path):
+   cp ~/Downloads/client_secret_XXXX.json ~/.config/ixi-demo-recorder/youtube/client_secret.json
+   chmod 600 ~/.config/ixi-demo-recorder/youtube/client_secret.json
+   ```
+
+   If `XDG_CONFIG_HOME` is set, the uploader uses that directory instead of
+   `~/.config`; override with `--config-dir` if needed.
+
+4. Activate the existing web recorder virtual environment (or create one
+   if needed) and install the optional dependencies:
+
+   ```sh
+   python3 -m venv .venv   # only if it does not exist
+   source .venv/bin/activate
+   python -m pip install -r requirements-youtube.txt
+   ```
+
+5. The first upload opens the Google OAuth consent page in your normal
+   browser. Select the **ixi audio channel**. The terminal prints the
+   authorized channel name and ID and requires explicit confirmation.
+   The channel ID is then pinned to prevent subsequent accidental uploads
+   to a personal or different channel. The token is stored locally with
+   restricted permissions and refreshed when possible. A Google testing
+   OAuth configuration may require renewed consent periodically.
+
+### Use
+
+To check the latest completed horizontal recording without any network,
+OAuth, or upload:
+
+```sh
+./upload-youtube.sh clinamen --dry-run
+```
+
+When the plan is correct:
+
+```sh
+./upload-youtube.sh clinamen
+./upload-youtube.sh clinamen --vertical
+./upload-youtube.sh ixilang
+```
+
+Use the specific run folder (including old/custom output locations) instead
+of the latest recording if desired:
+
+```sh
+./upload-youtube.sh clinamen --folder /path/to/finished/run --dry-run
+./upload-youtube.sh clinamen --folder /path/to/finished/run
+```
+
+For unattended invocation, `--yes` skips the confirmation only after the
+channel has been confirmed and pinned. No bulk upload or publication is
+triggered by the recording batches.
+
+The script validates the final MP4 dimensions and stereo audio and reads
+the title/description from `YouTube.txt`, the JPEG thumbnail, and the four
+SRTs alongside the horizontal MP4 (or Txalaparta portrait). Standard shorts
+have no subtitle uploads. It assigns category Music, English (Euskara for
+Txalaparta), and marks the general-audience instrument demos not made for
+kids. The caption language and track names are set automatically.
+
+### Playlist and retries
+
+Create a playlist once in Studio, and copy its ID (the `list=` value from
+its URL). Pass `--playlist PLAYLIST_ID` or add
+`"playlist_id": "PLAYLIST_ID"` to the local
+`~/.config/ixi-demo-recorder/youtube/config.json` (preserve its existing
+`channel_id`). Without a playlist configured the uploader skips that step.
+It verifies that the playlist belongs to the authorized channel and never
+adds the same video twice.
+
+Before a new upload it also checks the most recent 150 channel uploads for
+matching titles (use `--allow-same-title` only for an intentional new version).
+The uploader keeps an atomic local SHA-256/channel ledger and a
+`youtube-upload.json` receipt in each recording folder. Rerunning the same
+command after metadata failure uses the existing YouTube ID, skips existing
+caption languages and playlist entries, and retries unfinished metadata.
+Shorts thumbnails may require YouTube to finish processing; if they are
+not ready after two minutes, rerun later. The script prints the Studio edit
+URL. If a video has already been made public or unlisted manually, the
+uploader leaves it unchanged.
+
+If interrupted before receiving a video ID, the upload is marked pending.
+**Check Studio first**: if the private video exists, run the same command
+with `--adopt-video-id VIDEO_ID`; if you confirmed it does not exist, use
+`--retry-pending` and confirm again. The script never blindly resends an
+uncertain upload. You can also adopt a private manually uploaded video with
+matching title and channel to complete its remaining metadata.
+
+Credentials, tokens, receipts and media stay on your machine, never in Git.
+No credentials are required for `--dry-run`. The optional uploader tests
+are offline: `python3 -m unittest discover -s tests -p 'test_upload_youtube.py'`.
+
 
 ## Audio loudness
 

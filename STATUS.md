@@ -7,7 +7,7 @@ computer, recording the real GUI and real stereo sound. Keep the application
 source repositories unchanged. This common repository stores recorder code,
 documentation, storyboards and translations only. Generated captures, samples,
 diagnostic files, local executable paths and videos stay local; do not publish
-anything to YouTube. The user uploads reviewed results to @ixiaudio.
+anything to YouTube automatically. The user may explicitly invoke the separate private-upload helper and reviews/publishes results to @ixiaudio manually.
 
 The deliverable for each demo is a 1920x1080 hybrid MP4 with permanent English
 subtitles below the app and room below that for optional YouTube captions.
@@ -341,3 +341,17 @@ PCM is not treated as repaired by normalization.
   parser and language runtime accepted all commands in an isolated
   command-only test (audio mocked, no browser/GUI capture). Complete
   live capture and musical/visual checks remain pending on Ubuntu Studio.
+
+## Optional private YouTube upload helper
+
+Added a separate `upload-youtube.sh` / `upload_youtube.py` command, optional
+Google API dependencies, OAuth Desktop flow and local configuration
+instructions. It selects a completed landscape or portrait output, validates
+its dimensions and stereo stream, uses generated YouTube metadata, uploads
+as PRIVATE with subscribers not notified, adds available language tracks,
+thumbnail and optional existing channel playlist. The recording path and
+batches remain untouched. Channel pinning, per-file SHA-256 receipts and
+atomic pending/complete state prevent accidental duplicate re-uploads;
+metadata steps can be resumed. Offline mock and dry-run tests only; require
+the owner's Google Cloud OAuth client and real channel consent to perform
+the first upload. No media or credentials have been uploaded or committed.
