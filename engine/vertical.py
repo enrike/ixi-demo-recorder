@@ -2,6 +2,7 @@
 import base64
 import json
 import math
+import subprocess
 import tempfile
 from pathlib import Path
 from .audio import normalization_plan, verify_normalization, write_report
@@ -45,6 +46,28 @@ def write_vertical_ass(cues, folder, name, url='www.ixi-audio.net'):
             event(outro,end,'Website',url)]
     (folder/'vertical.ass').write_text(HEADER+'\n'.join(events)+'\n',encoding='utf-8')
     (folder/'ixi-logo.gif').write_bytes(base64.b64decode(LOGO_GIF,validate=True))
+
+DEMO_BAND = 120
+DEMO_HEADER = HEADER.replace(
+    '[Events]',
+    'Style: DemoCaption,DejaVu Sans,40,&H00FFFFFF,&H00FFFFFF,&H001B2026,&H001B2026,0,0,0,0,100,100,0,0,1,1,0,2,36,36,10,1\n[Events]'
+)
+
+def write_vertical_demo_ass(cues,folder):
+    """Two lines of small subtitles in a dedicated bottom strip."""
+    events=[]
+    for a,b,txt in cues:
+        text=txt.replace(chr(10),chr(92)+'N')
+        events.append(f'Dialogue: 0,{ass_stamp(a)},{ass_stamp(b)},DemoCaption,,0,0,0,,{text}')
+    (folder/'vertical.ass').write_text(DEMO_HEADER+'\n'.join(events)+'\n',encoding='utf-8')
+
+def demo_graph():
+    # 390:650 == 1080:1800, so no letterboxing or clipping of the real
+    # mobile interface. The thin lower strip never covers its widgets.
+    return ('[0:v]setpts=PTS-STARTPTS,scale=1080:1800:force_original_aspect_ratio=decrease:'
+            'force_divisible_by=2,pad=1080:1920:(ow-iw)/2:0:color=0x1b2026,'
+            'setsar=1,ass=vertical.ass[v]')
+
 
 def pan_expression(marks):
     """Piecewise cosine easing between recorded normalized centres."""
@@ -92,18 +115,35 @@ def full_bleed_graph(src, camera_file, field_file, duration):
             f"[app][logo]overlay=72:150:eof_action=repeat:enable='lt(t,{intro:.3f})+gte(t,{outro:.3f})',"
             'ass=vertical.ass[v]')
 
-def encode_vertical(src, final, cues, name, audio_options=None, url='www.ixi-audio.net'):
+def encode_vertical(src, final, cues, name, audio_options=None, url='www.ixi-audio.net', demo_cues=None):
     src=Path(src).resolve();final=Path(final).resolve()
     duration=media_duration(src)
-    graph=full_bleed_graph(src,final.parent/'vertical-camera.json',final.parent/'vertical-field.json',duration)
+    graph=demo_graph() if demo_cues is not None else full_bleed_graph(src,final.parent/'vertical-camera.json',final.parent/'vertical-field.json',duration)
     fade=f'afade=t=out:st={max(0,duration-1.5):.3f}:d=1.5'
     audio_filter,report=normalization_plan(src,fade,**(audio_options or {}))
     report_path=final.parent/'loudness.json';write_report(report_path,report)
     with tempfile.TemporaryDirectory(prefix='ixi-portrait-') as tmp:
-        folder=Path(tmp);write_vertical_ass(cues,folder,name,url)
-        run('ffmpeg','-hide_banner','-y','-loglevel','warning','-i',src,'-i',folder/'ixi-logo.gif',
+        folder=Path(tmp)
+        if demo_cues is not None:
+            write_vertical_demo_ass(demo_cues,folder)
+            extra_inputs=[]
+        else:
+            write_vertical_ass(cues,folder,name,url)
+            extra_inputs=['-i',folder/'ixi-logo.gif']
+        run('ffmpeg','-hide_banner','-y','-loglevel','warning','-i',src,*extra_inputs,
             '-filter_complex_threads','1','-filter_complex',graph,'-map','[v]','-map','0:a:0',
             '-c:v','libx264','-preset','medium','-crf','19','-pix_fmt','yuv420p',
             '-af',audio_filter,'-c:a','aac','-b:a','256k','-movflags','+faststart',final,cwd=folder)
+    if demo_cues is not None:
+        for i in sorted({0,len(demo_cues)//2,len(demo_cues)-1}):
+            a,b,_=demo_cues[i]
+            pixels=subprocess.run(['ffmpeg','-v','error','-ss',str((a+min(b,duration))/2),
+                                   '-i',str(final),'-vf','crop=1080:120:0:1800,format=gray',
+                                   '-frames:v','1','-f','rawvideo','-pix_fmt','gray','-'],
+                                  check=True,capture_output=True).stdout
+            if len(pixels)!=1080*DEMO_BAND or sum(v>180 for v in pixels)<100:
+                raise RuntimeError('Vertical demo subtitle missing from the bottom strip')
+        print('Vertical demo subtitles verified.',flush=True)
     verify_normalization(final,report,report_path)
+
 

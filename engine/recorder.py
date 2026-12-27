@@ -236,6 +236,8 @@ class Recorder:
         # Keep cue timings for diagnostics/recovery, not selectable subtitles
         # alongside the short social video. Horizontal delivery is unchanged.
         write_captions(self.cues,self.diagnostic if vertical else self.folder,self.prefix,self.translations)
+        vertical_captions=vertical and getattr(self,'vertical_captions',False)
+        if vertical_captions:write_captions(self.cues,self.folder,self.prefix,self.translations)
         final=self.folder/(self.prefix+('.mp4' if vertical else '-hybrid.mp4'))
         # Keep the encoded candidate out of the delivery folder until ALL checks pass.
         candidate=self.diagnostic/'unvalidated-hybrid.mp4'
@@ -246,7 +248,7 @@ class Recorder:
             from .vertical import encode_vertical
             encode_vertical(self.raw,candidate,self.cues,self.app_name,
                             audio_options=getattr(self,'audio_options',None),
-                            url=getattr(self,'social_url','www.ixi-audio.net'))
+                            url=getattr(self,'social_url','www.ixi-audio.net'),demo_cues=baked if vertical_captions else None)
         else:
             encode_hybrid(self.raw,candidate,baked,baked_language=language,
                           audio_options=getattr(self,'audio_options',None))
@@ -315,6 +317,7 @@ class Recorder:
                         (self.diagnostic/'partial-diagnostics-error.txt').write_text(traceback.format_exc())
             raise
         finally:self.cleanup()
+
 
 
 

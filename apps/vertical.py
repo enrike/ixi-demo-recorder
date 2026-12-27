@@ -34,7 +34,41 @@ C_SWERVE, C_THROW, C_PLATE, C_END = c.C02, c.C06, c.C09, c.C19
 C_LISTEN = c.C18
 F_SOUND, F_MOTION, F_TRAILS, F_END = f.C03, f.C05, f.C07, f.C12
 F_LISTEN = f.C10
-T_VIRTUAL, T_SCORE, T_STYLE, T_INTENT, T_END = t.C04, t.C05, t.C07, t.C09, t.C12
+T_INTRO = "A musical partner that listens and replies to your phrases."
+T_VIRTUAL = "Use the microphone or, as here, the virtual player."
+T_SCORE = "Red: your hits. Blue: the machine’s replies."
+T_TEMPO = "The machine follows the player’s tempo."
+T_STYLE = "Try irregular phrases and silences."
+T_IMITATION = "Imitation mode answers your phrases."
+T_INTENT = "Intention mode makes its own proposals."
+T_MEMORY = "Memory mode uses phrases learned while playing."
+T_END = t.C12
+TX_SHORT_TRANSLATIONS = {
+    T_INTRO: ("Un compañero musical que escucha y responde a tus frases.",
+              "Tónlistarfélagi sem hlustar og svarar hendingunum þínum.",
+              "Zure esaldiak entzun eta erantzuten dituen musika-bidelaguna."),
+    T_VIRTUAL: ("Usa el micrófono o, como aquí, el intérprete virtual.",
+                "Notaðu hljóðnemann eða sýndarspilarann eins og hér.",
+                "Erabili mikrofonoa edo, hemen bezala, txalapartari birtuala."),
+    T_SCORE: ("Rojo: tus golpes. Azul: las respuestas de la máquina.",
+              "Rautt: þín slög. Blátt: svör vélarinnar.",
+              "Gorriz: zure kolpeak. Urdinez: makinaren erantzunak."),
+    T_TEMPO: ("La máquina sigue el tempo del intérprete.",
+              "Vélin fylgir hraða spilarans.",
+              "Makinak txalapartariaren tempoari jarraitzen dio."),
+    T_STYLE: ("Prueba frases irregulares y silencios.",
+              "Prófaðu óreglulegar hendingar og þagnir.",
+              "Probatu esaldi irregularrak eta hutsuneak."),
+    T_IMITATION: ("El modo imitación responde a tus frases.",
+                  "Eftirlíking svarar hendingunum þínum.",
+                  "Imitazio moduak zure esaldiei erantzuten die."),
+    T_INTENT: ("En el modo intención, la máquina propone sus propias frases.",
+               "Í ásetningsstillingu kemur vélin með eigin tillögur.",
+               "Asmoa moduan, makinak bere proposamenak egiten ditu."),
+    T_MEMORY: ("El modo memoria usa frases aprendidas mientras tocas.",
+               "Minnisstillingin nýtir hendingar sem lærst hafa í leiknum.",
+               "Memoria moduak jotzean ikasitako esaldiak erabiltzen ditu."),
+}
 
 
 class VerticalMixin:
@@ -236,12 +270,19 @@ class FishTankVertical(VerticalMixin, f.FishTankRecorder):
 
 
 class TxalapartaVertical(VerticalMixin, t.TxalapartaRecorder):
-    still_plan = (('virtual-player',T_VIRTUAL,.65,1),('score',T_SCORE,.68,1),('irregular-phrases',T_STYLE,.78,1),('musical-partner',T_INTENT,.78,1))
-    translations = dict(t.TRANSLATIONS, **COMMON)
+    still_plan = (('virtual-player',T_VIRTUAL,.65,1),('score',T_SCORE,.68,1),
+                  ('tempo',T_TEMPO,.35,1),('answer-mode',T_INTENT,.38,1),
+                  ('memory',T_MEMORY,.36,1))
+    translations = dict(t.TRANSLATIONS, **COMMON, **TX_SHORT_TRANSLATIONS)
     thumbnail_caption = T_SCORE
     social_url = 'enrike.ixi-audio.net/Txalaparta'
-    # Native 9:16 mobile viewport: no crop of the phone's score or controls.
-    size = (450,800)
+    intro_caption = T_INTRO
+    intro_seconds = 4
+    vertical_captions = True
+    # 3:5 real mobile viewport scales exactly to 1080x1800. The remaining
+    # 120 px is reserved for the short Basque subtitles, never over the UI.
+    size = (390,650)
+
     def prepare_page(self):
         super().prepare_page()
         self.tap('#bStart');self.page.locator('#start').wait_for(state='hidden',timeout=45000)
@@ -251,17 +292,28 @@ class TxalapartaVertical(VerticalMixin, t.TxalapartaRecorder):
         if not self.page.locator('#vDirect').is_checked():self.tap('#vDirect')
         self.tap('#bVP');self.verify_audio_route();self.scroll_top()
         self.page.wait_for_function("TxalaApp.LOG.human.length >= 4 && TxalaApp.LOG.machine.length >= 2",timeout=45000)
+
+    def show(self,selector):
+        # Scroll real responsive controls into view, without changing CSS
+        # or inventing a phone UI. Allow time for the viewer to read them.
+        self.page.locator(selector).evaluate("(e)=>(e.closest('.card') || e).scrollIntoView({block:'start',behavior:'smooth'})")
+        self.hold(.9)
+
     def perform(self):
-        self.begin('02-player', T_VIRTUAL);self.hold(5);self.end_scene()
-        self.begin('03-score', T_SCORE);self.hold(7);self.end_scene()
-        self.begin('04-style', T_STYLE);self.select('#vStyle','varied');self.scroll_top();self.hold(7);self.end_scene()
-        self.begin('05-intention', T_INTENT);self.select('#pMode','intent');self.range('#pInit',.8,.8);self.scroll_top();self.hold(6);self.end_scene()
-        self.begin('06-link', T_END);self.hold(5);self.end_scene()
+        self.begin('02-player', T_VIRTUAL);self.show('#vpCard');self.hold(4);self.scroll_top();self.end_scene()
+        self.begin('03-score', T_SCORE);self.hold(3);self.range('#scZoom',9,1.1);self.hold(4);self.end_scene()
+        self.begin('04-tempo', T_TEMPO);self.show('#vpCard');self.range('#vBpm',82,1.4);self.hold(2);self.scroll_top();self.hold(4);self.end_scene()
+        self.begin('05-style', T_STYLE);self.show('#vpCard');self.select('#vStyle','varied');self.hold(2);self.scroll_top();self.hold(4);self.end_scene()
+        self.begin('06-imitation', T_IMITATION);self.show('#pMode');self.select('#pMode','imitation');self.hold(2);self.scroll_top();self.hold(4);self.end_scene()
+        self.begin('07-intention', T_INTENT);self.show('#pMode');self.select('#pMode','intent');self.range('#pInit',.8,.8);self.hold(2);self.scroll_top();self.hold(4);self.end_scene()
+        self.begin('08-memory', T_MEMORY);self.select('#pMode','markov1');self.show('#memInfo');self.hold(3);self.scroll_top();self.hold(4);self.proof();self.end_scene()
+        self.begin('09-link', T_END);self.hold(4);self.end_scene()
 
 
 PROFILES = {'lauki':LaukiVertical,'slicer':SlicerVertical,'spindrum':SpinDrumVertical,
             'grainbox':GrainBoxVertical,'stocksynth':StockSynthVertical,'clinamen':ClinamenVertical,
             'fishtank':FishTankVertical,'txalaparta':TxalapartaVertical}
+
 
 
 

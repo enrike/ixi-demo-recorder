@@ -262,3 +262,21 @@ The owner reported `RuntimeError: Timed out: native session file` in `spindrum_v
 - All eight plan/cue offline checks passed; FFmpeg test-pattern extraction
   verified the 4:5 dimensions and actual left/right camera positions.
   Actual photo selection still requires visual review on Ubuntu Studio.
+
+
+## Txalaparta explanatory portrait demo
+
+- Txalaparta is the sole exception to the subtitle-free short social edit:
+  true 390×650 touch viewport, enlarged to 1080×1800 with no crop or
+  browser chrome, and 120px bottom strip with compact permanent Basque
+  subtitles. Optional EN/ES/IS/EU SRTs retained. No extra logo on the UI.
+- Revised performance shows the virtual player/microphone distinction,
+  red/blue score and its zoom, tempo, irregular phrasing, imitation,
+  intention, and learned memory. Smooth real browser scrolling exposes
+  controls before returning to the score; the virtual player remains
+  audible and performance proof checks actual hits and machine replies.
+- Offline profile, translation and FFmpeg portrait/subtitle tests passed.
+  Chromium binary was unavailable in the test environment, so actual
+  mobile layout and sound still need the owner's local rehearsal.
+  All other profiles, original app repositories and landscape demos are
+  unchanged. Photo carousel extraction excludes the subtitle strip.

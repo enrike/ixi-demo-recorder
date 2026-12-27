@@ -77,16 +77,22 @@ def test_one(name,vertical=False):
         baked=localized_cues(base,cls.translations,language)
         assert baked==read_srt(folder/f'{prefix}-{language}.srt')
         if vertical:
-            from engine.vertical import write_vertical_ass
+            from engine.vertical import write_vertical_ass, write_vertical_demo_ass
             from engine.stills import validate_plan
             validate_plan(cls.still_plan,cues)
-            write_vertical_ass(baked,folder,cls.app_name,getattr(cls,'social_url','www.ixi-audio.net'))
+            if getattr(cls,'vertical_captions',False):write_vertical_demo_ass(baked,folder)
+            else:write_vertical_ass(baked,folder,cls.app_name,getattr(cls,'social_url','www.ixi-audio.net'))
             ass=(folder/'vertical.ass').read_text(encoding='utf-8')
             assert 'PlayResX: 1080' in ass and 'PlayResY: 1920' in ass
         else:
             write_fixed_english(baked,folder)
             ass=(folder/'fixed-en.ass').read_text(encoding='utf-8')
-        if vertical:
+        if vertical and getattr(cls,'vertical_captions',False):
+            assert language=='eu'
+            assert len([line for line in ass.splitlines() if line.startswith('Dialogue:')])==len(cues)
+            assert all(text.replace(chr(10),chr(92)+'N') in ass for _,_,text in baked)
+            assert cls.size[0]*1800==cls.size[1]*1080
+        elif vertical:
             assert cls.app_name in ass and getattr(cls,'social_url','www.ixi-audio.net') in ass
             assert len([line for line in ass.splitlines() if line.startswith('Dialogue:')])==3
             # The internal scene timing is retained, but explanatory subtitles
@@ -255,7 +261,7 @@ def stills_from_finished(name,requested):
     cues=read_srt(timing)
     if [c[2] for c in cues]!=scene_messages(mod,cls):
         raise ValueError('Video cue track does not match the current portrait script.')
-    export_stills(source,folder,diag,cues,cls.still_plan,cls.app_name,rendered=True)
+    export_stills(source,folder,diag,cues,cls.still_plan,cls.app_name,rendered=True,rendered_band=120 if getattr(cls,'vertical_captions',False) else 0)
 
 
 def main():
@@ -331,6 +337,7 @@ def main():
 
 
 if __name__=='__main__':main()
+
 
 
 

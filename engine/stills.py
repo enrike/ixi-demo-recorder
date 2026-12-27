@@ -37,12 +37,15 @@ def crop_rect(width,height,centre,zoom):
     y=min(height-h,max(0,round(height*centre[1]-h/2)))//2*2
     return x,y,w,h
 
-def export_stills(src,folder,diagnostic,cues,plan,app_name,rendered=False):
+def export_stills(src,folder,diagnostic,cues,plan,app_name,rendered=False,rendered_band=0):
     src=Path(src).resolve();folder=Path(folder);diagnostic=Path(diagnostic)
     validate_plan(plan,cues)
     width,height=source_geometry(src);duration=media_duration(src)
     if rendered:
         if (width,height)!=(1080,1920):raise ValueError('Expected a full-screen portrait MP4')
+        if rendered_band:
+            if not 0<rendered_band<height:raise ValueError('Invalid subtitle band')
+            height-=rendered_band
         marks=[[0,.5,.5]]
     else:marks=camera_marks(diagnostic/'vertical-camera.json',diagnostic/'vertical-field.json',width,height)
     # Reject corrupt paths using the same validation as the video encoder.
@@ -58,7 +61,7 @@ def export_stills(src,folder,diagnostic,cues,plan,app_name,rendered=False):
             t=min(a+(b-a)*fraction,duration-.1)
             if t<a:raise ValueError('Photo timestamp outside recorded scene: '+name)
             centre=centre_at(marks,t)
-            if rendered:
+            if rendered and not rendered_band:
                 # The finished portrait already contains the camera move.
                 # Avoid title/logo at both ends and prefer the lower part
                 # of the frame for control-detail shots.
@@ -81,3 +84,4 @@ def export_stills(src,folder,diagnostic,cues,plan,app_name,rendered=False):
         for item in report:(tmp/item['file']).replace(out/item['file'])
     (diagnostic/'instagram-stills.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
     print(f'{len(report)} clean Instagram photos generated in {out}',flush=True)
+

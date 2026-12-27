@@ -330,20 +330,23 @@ The sound begins with the performance, not with a separate introductory title
 card. Capture still uses the real GUI and stereo JACK or the browser's
 isolated Pulse/PipeWire sink.
 
-All portrait videos use an exact 9:16 crop of the original captured pixels,
+The other portrait videos use an exact 9:16 crop of the original captured pixels,
 filling the entire 1080×1920 image without margins, bands or stretching.
 The camera pans across the field and follows real control gestures; the
 capture itself is not altered. The horizontal sides of landscape interfaces
-may be intentionally cropped. Txalaparta uses a genuine 450×800 mobile
-viewport and does not lose any sides. Camera keyframes are saved in
+may be intentionally cropped. Txalaparta instead uses a 390×650 mobile viewport, scaled to 1080×1800
+without cropping, leaving only 120px for the permanent Basque subtitles. Camera keyframes are saved in
 diagnostics and reused during recovery.
 
-Only the original ixi audio logo and instrument name are overlaid at the
+For the other instruments, only the original ixi audio logo and instrument name are overlaid at the
 start and end; the website appears in the final four seconds. No explanatory
 subtitles are burned into Reels/Shorts, and no SRTs are delivered alongside
 them. The four internal timed scene tracks remain in diagnostics for
-recovery. The landscape videos retain their original permanent and
-selectable subtitles.
+recovery. Txalaparta is the exception: it is a more explanatory mobile
+demo (around one minute) with short Basque subtitles in the bottom strip
+and four optional SRTs. Its original interface already contains the
+ixi logo; no extra title is placed over the controls. The landscape videos
+retain their original permanent and selectable subtitles.
 
 Outputs default to `outputs/vertical/APP/TIMESTAMP/`, separately from the
 normal horizontal recordings. Each run produces a 1080×1920 MP4 named
@@ -376,8 +379,8 @@ and actual control gestures. They use the original clean captured frames,
 without added logo, subtitles or text, before the raw recording is removed.
 The video itself is unchanged.
 
-To make a carousel from an existing **full-screen, subtitle-free** vertical
-video without recording again (for example a previously recorded FishTank):
+To make a carousel from an existing full-screen vertical video without
+recording again (for example a previously recorded FishTank):
 
 ```sh
 ./record-demo.sh fishtank --stills-from
@@ -385,7 +388,9 @@ video without recording again (for example a previously recorded FishTank):
 ```
 
 This fallback uses the finished video together with its original diagnostics
-and avoids the first/last branding scenes. It cannot recover parts of the
+and avoids the first/last branding scenes (or removes Txalaparta’s lower
+subtitle strip). It cannot recover parts of the
 interface already cropped out of that MP4. Images will be saved alongside
 the video; existing carousels are not overwritten. New recordings produce
 the wider, clean-source photo crops automatically.
+
