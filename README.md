@@ -257,6 +257,14 @@ source .venv/bin/activate
 ./record-demo.sh ixi-history --soundtrack /path/to/your-music.wav
 ```
 
+The history now intercuts real footage from the latest completed narrated horizontal app demos (full views and interface details), if available. To edit an existing narrated documentary without another capture:
+
+```sh
+./record-demo.sh ixi-history --montage
+```
+
+This produces a new upload-ready run in `outputs/ixi-history/` with the original audio, duration, four SRTs, title and description unchanged. It never uses older recordings with permanently burned captions, vertical clips, or the source apps’ audio. Missing app clips are skipped and the website remains visible; `IXI_HISTORY_DEMOS_ROOT` can point to another directory of existing demo runs. In the historical chapters, current footage is explicitly labeled as such. New history recordings also automatically use this montage when matching demos are available.
+
 With no soundtrack argument the recorder uses the latest validated
 `outputs/fishtank-ambient/*/FishTank-ambient.wav`, creating it automatically
 if none exists. To record a fresh three-minute ambient soundtrack separately,
