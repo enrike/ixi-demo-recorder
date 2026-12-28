@@ -443,3 +443,5 @@ All normal horizontal captures now pre-synthesize the actual script using Piper 
   Maider/Antton audition WAVs, opt-in for horizontal Txalaparta only. Default
   Aholab VITS and Alba unchanged. Offline integration tested; real model
   installation and voice synthesis still need verification on Ubuntu Studio.
+
+- Maider (HiTZ StyleTTS2) selected as the default for horizontal Txalaparta narration after user audition. Existing explicit VITS/Piper configurations remain supported, and English Alba and vertical demos are unchanged. Actual local model synthesis and recording still need verification.

@@ -272,7 +272,7 @@ Historical sources are listed in the generated YouTube description.
 
 ## Output
 
-- `<App>-demo-hybrid.mp4`: 1080p video, actual stereo output, narration over the full-height app image (Alba in English, or Aholab in Euskara for Txalaparta) and real stereo instrument audio. No explanatory subtitles are burned into horizontal videos. A visible www.ixi-audio.net URL appears for the final five seconds. The whole interface is kept at its original aspect ratio.
+- `<App>-demo-hybrid.mp4`: 1080p video, actual stereo output, narration over the full-height app image (Alba in English, or HiTZ StyleTTS2 Maider in Euskara for Txalaparta) and real stereo instrument audio. No explanatory subtitles are burned into horizontal videos. A visible www.ixi-audio.net URL appears for the final five seconds. The whole interface is kept at its original aspect ratio.
 - `<App>-demo-en.srt`, `-es.srt`, `-is.srt`, `-eu.srt`: selectable subtitles in English, Spanish, Icelandic and Basque with shared timestamps.
 - `YouTube.txt`: title and description.
 - `thumbnail-preview.jpg`: real frame from the video.
@@ -661,7 +661,7 @@ python -m piper_tts.download_voices --data-dir "$HOME/.local/share/ixi-demo-reco
 If using an older Piper release, use `python -m piper.download_voices` instead of `piper_tts.download_voices`. See [Piper CLI docs](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/CLI.md).
 The first command to render selects the latest completed horizontal hybrid and its English SRT. The result `Clinamen-demo-voice-preview.mp4` retains the exact video stream, mixes centered speech and stereo instrument audio, and ducks the instrument by 6 dB only around spoken cues (100 ms attack, 350 ms recovery). The final existing audio fade is retained. The source MP4, all SRTs, and upload receipts are untouched. The preview is never chosen automatically by the uploader.
 
-Select a specific hybrid or permanent-caption overlay-preview file, another voice, or a more conservative attenuation using `--video`, `--model`, `--duck-db 4`, and `--output`. For Txalaparta the default is the new Aholab Basque voice; for another language provide a suitable local model explicitly with `--model` and `--language`. Speech is started in each recorded cue, tempo-adjusted only when necessary (default maximum 1.35×); if a phrase cannot fit, the conversion stops rather than truncating it. Test voice pronunciation, mix and pacing before adopting it.
+Select a specific hybrid or permanent-caption overlay-preview file, another voice, or a more conservative attenuation using `--video`, `--model`, `--duck-db 4`, and `--output`. For Txalaparta the default is HiTZ StyleTTS2 Maider; for another language provide a suitable local model explicitly with `--model` and `--language`. Speech is started in each recorded cue, tempo-adjusted only when necessary (default maximum 1.35×); if a phrase cannot fit, the conversion stops rather than truncating it. Test voice pronunciation, mix and pacing before adopting it.
 
 
 ### Recover a completed ixi-history documentary after a silent outro
@@ -677,23 +677,24 @@ This selects the latest saved complete capture, rebuilds the local FishTank soun
 
 ## Current horizontal format: narrated, selectable subtitles only
 
-All new landscape demos (including ixi-history) use Alba (`en_GB-alba-medium`) in English. Txalaparta uses Basque via HiTZ/Aholab's local VITS model Maider by default; Antton is an alternative. No explanatory text is burned into the video. Only the canonical URL `www.ixi-audio.net` appears over the final five seconds. Four translated SRTs are aligned to the actual voice and uploaded as optional tracks, including the narrated language. Vertical demos, including Txalaparta's existing short, are unchanged.
+All new landscape demos (including ixi-history) use Alba (`en_GB-alba-medium`) in English. Txalaparta uses Basque via HiTZ StyleTTS2 with the female Maider reference by default; Antton and the legacy Aholab VITS/Piper engines remain alternatives. No explanatory text is burned into the video. Only the canonical URL `www.ixi-audio.net` appears over the final five seconds. Four translated SRTs are aligned to the actual voice and uploaded as optional tracks, including the narrated language. Vertical demos, including Txalaparta's existing short, are unchanged.
 
-Install voices once, in your existing virtual environment:
+Install the English voice once, in your existing virtual environment, and install the separate StyleTTS2 environment for Txalaparta:
 
 ```sh
 python -m pip install piper-tts huggingface_hub
-./setup-voices.sh
+./setup-voices.sh --english-only
+./setup-styletts.sh
 ```
 
-This downloads models outside the repository; local inference subsequently uses no API. You may first try Maider and Antton at https://aholab.ehu.eus/DNN/TTS/ . To select Antton:
+This downloads models outside the repository; local inference subsequently uses no API. The following commands are for the former Aholab VITS engine, not StyleTTS2. You may try its voices at https://aholab.ehu.eus/DNN/TTS/ . To use VITS Antton:
 
 ```sh
 ./setup-voices.sh --basque-only --basque-voice antton
-IXI_AHOTTS_VOICE=antton ./record-demo.sh txalaparta
+IXI_BASQUE_ENGINE=aholab IXI_AHOTTS_VOICE=antton ./record-demo.sh txalaparta
 ```
 
-For an already installed Basque Piper voice use `IXI_BASQUE_PIPER_MODEL=/absolute/path/model.onnx`. The default Aholab engine uses its official Linux x86-64 executable and ONNX model from https://github.com/hitz-zentroa/aHoTTS ; `IXI_AHOTTS_DIR` overrides its location. Official model credits appear in generated YouTube metadata. Alba can be overridden with `IXI_ENGLISH_VOICE_MODEL`.
+For an already installed Basque Piper voice use `IXI_BASQUE_PIPER_MODEL=/absolute/path/model.onnx`. The legacy Aholab engine uses its official Linux x86-64 executable and ONNX model from https://github.com/hitz-zentroa/aHoTTS ; `IXI_AHOTTS_DIR` overrides its location. Official model credits appear in generated YouTube metadata. Alba can be overridden with `IXI_ENGLISH_VOICE_MODEL`.
 
 ```sh
 ./record-demo.sh all
@@ -703,10 +704,10 @@ For an already installed Basque Piper voice use `IXI_BASQUE_PIPER_MODEL=/absolut
 
 The recorder synthesizes the script before starting capture, then extends a scene if it is too short for natural-speed speech. The voice is mixed after capture with smooth instrument ducking. Source stereo sound, final fade, four SRTs and metadata are retained. The final SRTs follow the spoken intervals; the old scene timings remain in diagnostics if recovery is needed. A previously burned subtitle cannot be cleanly removed from full-height video: record again for this format. Historical overlay previews/conversions remain separate and do not provide this new format. No upload is performed automatically.
 
-### Experimental alternative for Txalaparta: HiTZ StyleTTS2
+### Default Basque narration for Txalaparta: HiTZ StyleTTS2
 
-The default Basque voice remains Aholab VITS (Maider). StyleTTS2 is a different
-synthesis architecture, using the official Maider/Antton reference recordings.
+The selected default is StyleTTS2 with Maider. It uses a different synthesis
+architecture from Aholab VITS, with the official Maider/Antton reference recordings.
 Listen to examples at https://huggingface.co/HiTZ/StyleTTS2-eu before choosing.
 
 ```bash
@@ -725,13 +726,13 @@ If your system Python lacks compatible wheels, use an installed compatible
 interpreter, e.g. `./setup-styletts.sh --python python3.12` on a fresh setup
 directory. The upstream dependencies may require compiler tools on Linux.
 
-After selecting a voice, record a horizontal Txalaparta demo with:
+Record a horizontal Txalaparta demo with the selected default:
 
 ```bash
-IXI_BASQUE_ENGINE=styletts2 IXI_STYLETTS_SPEAKER=maider ./record-demo.sh txalaparta
+./record-demo.sh txalaparta
 ```
 
-Change `maider` to `antton` for the other speaker. Omitting these variables
-returns to the existing Aholab/Piper behavior. English and vertical videos
+Set `IXI_STYLETTS_SPEAKER=antton` for the other StyleTTS2 speaker. To return to
+Aholab VITS use `IXI_BASQUE_ENGINE=aholab`. English and vertical videos
 are unaffected. The model is loaded once for all narration cues before capture.
 No models, auditions or videos are committed or uploaded by these commands.

@@ -78,7 +78,9 @@ def aholab_synth(root, voice='maider'):
 
 def standard_synth(language):
     if language=='eu':
-        backend=os.environ.get('IXI_BASQUE_ENGINE','aholab')
+        # Keep previous explicitly configured Basque engines working.
+        legacy=any(os.environ.get(k) for k in ('IXI_BASQUE_PIPER_MODEL','IXI_AHOTTS_VOICE','IXI_AHOTTS_DIR'))
+        backend=os.environ.get('IXI_BASQUE_ENGINE','aholab' if legacy else 'styletts2')
         if backend=='styletts2':
             speaker=os.environ.get('IXI_STYLETTS_SPEAKER','maider')
             synth=StyleTTS(speaker=speaker);synth.check()

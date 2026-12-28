@@ -32,9 +32,22 @@ class StyleTTSTests(unittest.TestCase):
         style.assert_called_once_with(speaker='antton')
         synth.check.assert_called_once()
         self.assertIn('Antton',credit)
+    @patch('engine.narration.StyleTTS')
+    def test_default(self,style):
+        with patch.dict(os.environ,{},clear=True):
+            synth,credit=standard_synth('eu')
+        style.assert_called_once_with(speaker='maider')
+        synth.check.assert_called_once()
+        self.assertIn('Maider',credit)
     @patch('engine.narration.aholab_synth')
-    def test_default(self,aholab):
-        with patch.dict(os.environ,{},clear=True):standard_synth('eu')
-        aholab.assert_called_once()
+    def test_legacy(self,aholab):
+        for env in ({'IXI_BASQUE_ENGINE':'aholab'},{'IXI_AHOTTS_VOICE':'antton'}):
+            with patch.dict(os.environ,env,clear=True):standard_synth('eu')
+        self.assertEqual(aholab.call_count,2)
+    @patch('engine.narration.piper_synth')
+    def test_piper_override(self,piper):
+        with patch.dict(os.environ,{'IXI_BASQUE_PIPER_MODEL':'/tmp/eu.onnx'},clear=True):
+            standard_synth('eu')
+        piper.assert_called_once_with('/tmp/eu.onnx')
 
 if __name__=='__main__':unittest.main()
