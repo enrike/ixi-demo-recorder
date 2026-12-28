@@ -13,6 +13,7 @@ import tempfile
 import wave
 
 from .captions import read_srt, media_duration
+from .styletts import StyleTTS
 
 RATE = 48000
 VOICE_ROOT = Path.home()/'.local/share/ixi-demo-recorder'
@@ -77,6 +78,13 @@ def aholab_synth(root, voice='maider'):
 
 def standard_synth(language):
     if language=='eu':
+        backend=os.environ.get('IXI_BASQUE_ENGINE','aholab')
+        if backend=='styletts2':
+            speaker=os.environ.get('IXI_STYLETTS_SPEAKER','maider')
+            synth=StyleTTS(speaker=speaker);synth.check()
+            return synth,(f'Basque narration: HiTZ StyleTTS2, {speaker.title()} reference speaker '
+                          '(UPV/EHU / HiTZ). https://huggingface.co/HiTZ/StyleTTS2-eu')
+        if backend!='aholab':raise ValueError('IXI_BASQUE_ENGINE must be aholab or styletts2.')
         alternate=os.environ.get('IXI_BASQUE_PIPER_MODEL')
         if alternate:return piper_synth(alternate),'Piper: '+Path(alternate).stem
         voice=os.environ.get('IXI_AHOTTS_VOICE','maider')
@@ -96,14 +104,24 @@ class PreparedSpeech:
     def __init__(self,synth,folder,language):
         self.synth=synth;self.folder=Path(folder);self.folder.mkdir(parents=True,exist_ok=True)
         self.language=language;self.clips={};self.durations={}
+    def prepare_many(self,texts):
+        pending={}
+        for text in texts:
+            spoken=speech_text(text,self.language)
+            if spoken not in self.clips and spoken not in pending:
+                pending[spoken]=self.folder/f'{len(self.clips)+len(pending):03}.wav'
+        if pending:
+            batch=getattr(self.synth,'batch',None)
+            if batch:batch(pending.items())
+            else:
+                for spoken,path in pending.items():self.synth(spoken,path)
+            for spoken,path in pending.items():
+                with wave.open(str(path),'rb') as wav:duration=wav.getnframes()/wav.getframerate()
+                if duration<=0:raise ValueError('Empty speech cue.')
+                self.clips[spoken]=path;self.durations[spoken]=duration
     def prepare(self,text):
-        spoken=speech_text(text,self.language)
-        if spoken not in self.clips:
-            path=self.folder/f'{len(self.clips):03}.wav';self.synth(spoken,path)
-            with wave.open(str(path),'rb') as wav:duration=wav.getnframes()/wav.getframerate()
-            if duration<=0:raise ValueError('Empty speech cue.')
-            self.clips[spoken]=path;self.durations[spoken]=duration
-        return self.durations[spoken]
+        self.prepare_many([text])
+        return self.durations[speech_text(text,self.language)]
     def __call__(self,spoken,path):
         if spoken not in self.clips:raise ValueError('Speech cue was not prepared: '+spoken)
         shutil.copyfile(self.clips[spoken],path)
@@ -139,6 +157,8 @@ def make_narration(cues,duration,synth,path,max_speed=1.35,language='en'):
     frames=round(duration*RATE)
     with tempfile.TemporaryDirectory(prefix='ixi-speech-') as tmp, wave.open(str(path),'wb') as out:
         out.setparams((1,2,RATE,0,'NONE','not compressed'))
+        batch=getattr(synth,'batch',None)
+        if batch:batch((speech_text(text,language),Path(tmp)/f'{i:03}.wav') for i,(_,_,text) in enumerate(cues))
         for i,(a,b,text) in enumerate(cues):
             start=a+.12
             next_start=cues[i+1][0] if i+1<len(cues) else duration
@@ -147,7 +167,7 @@ def make_narration(cues,duration,synth,path,max_speed=1.35,language='en'):
             if available<=.2 or round(start*RATE)<cursor:
                 raise ValueError(f'Cue {i+1} has no usable speech interval.')
             clip=Path(tmp)/f'{i:03}.wav'
-            synth(speech_text(text,language),clip)
+            if not batch:synth(speech_text(text,language),clip)
             try:pcm,seconds,speed=speech_pcm(clip,available,max_speed)
             except ValueError as exc:raise ValueError(f'Cue {i+1}: {text!r}: {exc}') from exc
             first=round(start*RATE);length=len(pcm)//2

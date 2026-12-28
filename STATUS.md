@@ -437,3 +437,9 @@ The complete history capture could fail the raw-outro check because the soundtra
 ## Adopted narrated landscape format
 
 All normal horizontal captures now pre-synthesize the actual script using Piper Alba (English) or Aholab/HiTZ VITS Maider (Euskara, provisional; Antton selectable) and extend short scenes to fit speech before recording. `setup-voices.sh` installs user-local models outside the repository. The shared renderer burns only the canonical ixi website URL for the final five seconds, mixes real stereo instrumental sound with centered narration, applies the original audio fade and preserves picture quality. The four optional SRTs are aligned with spoken timings and all four are selected by the uploader, since no explanatory text is permanently visible. The vertical workflow is unchanged. Earlier caption/overlay tests remain for their historical layouts. Voice demos and live JUCE/browser capture still need review locally. No video uploaded or published.
+
+
+- Optional experimental HiTZ StyleTTS2 Basque backend: isolated CPU environment,
+  Maider/Antton audition WAVs, opt-in for horizontal Txalaparta only. Default
+  Aholab VITS and Alba unchanged. Offline integration tested; real model
+  installation and voice synthesis still need verification on Ubuntu Studio.

@@ -120,6 +120,7 @@ class Recorder:
         self.speech_lengths={}
         primary=localized_cues([[0,1,text] for text in messages],self.translations,language)
         print(f'Preparing {len(primary)} narration cues before recording...',flush=True)
+        self.speech.prepare_many(spoken for _,_,spoken in primary)
         for text,(_,_,spoken) in zip(messages,primary):
             self.speech_lengths[text]=self.speech.prepare(spoken)
         self.last_narration_caption=messages[-1]

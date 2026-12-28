@@ -702,3 +702,36 @@ For an already installed Basque Piper voice use `IXI_BASQUE_PIPER_MODEL=/absolut
 ```
 
 The recorder synthesizes the script before starting capture, then extends a scene if it is too short for natural-speed speech. The voice is mixed after capture with smooth instrument ducking. Source stereo sound, final fade, four SRTs and metadata are retained. The final SRTs follow the spoken intervals; the old scene timings remain in diagnostics if recovery is needed. A previously burned subtitle cannot be cleanly removed from full-height video: record again for this format. Historical overlay previews/conversions remain separate and do not provide this new format. No upload is performed automatically.
+
+### Experimental alternative for Txalaparta: HiTZ StyleTTS2
+
+The default Basque voice remains Aholab VITS (Maider). StyleTTS2 is a different
+synthesis architecture, using the official Maider/Antton reference recordings.
+Listen to examples at https://huggingface.co/HiTZ/StyleTTS2-eu before choosing.
+
+```bash
+./setup-styletts.sh
+./styletts-demo.sh maider
+./styletts-demo.sh antton
+```
+
+The audition WAVs are in `outputs/voice-tests/`. Use `--text "Kaixo!"`
+and `--output /path/to/another.wav` for another audition. The setup downloads
+the official code and weights into
+`~/.local/share/ixi-demo-recorder/styletts2/` (override with `IXI_STYLETTS_ROOT`),
+with its own Python environment. It needs internet and substantial disk space
+for PyTorch and model weights. CPU inference is experimental and may be slow.
+If your system Python lacks compatible wheels, use an installed compatible
+interpreter, e.g. `./setup-styletts.sh --python python3.12` on a fresh setup
+directory. The upstream dependencies may require compiler tools on Linux.
+
+After selecting a voice, record a horizontal Txalaparta demo with:
+
+```bash
+IXI_BASQUE_ENGINE=styletts2 IXI_STYLETTS_SPEAKER=maider ./record-demo.sh txalaparta
+```
+
+Change `maider` to `antton` for the other speaker. Omitting these variables
+returns to the existing Aholab/Piper behavior. English and vertical videos
+are unaffected. The model is loaded once for all narration cues before capture.
+No models, auditions or videos are committed or uploaded by these commands.
