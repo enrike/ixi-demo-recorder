@@ -9,7 +9,8 @@ import wave
 DEFAULT_ROOT = Path.home()/'.local/share/ixi-demo-recorder/styletts2'
 MODEL_DIR = Path('Models/Basque_Multispeaker_Phoneme_wavlm_normal')
 FILES = {
-    'config_basque_multispeaker_phoneme_wavlm_800_2nd_normal.yml': MODEL_DIR/'config_basque_multispeaker_phoneme_wavlm_800_2nd_normal.yml',
+    # The published file has a shorter name than the upstream model card.
+    'config_basque_multispeaker_phoneme_wavlm.yml': MODEL_DIR/'config_basque_multispeaker_phoneme_wavlm_800_2nd_normal.yml',
     'epoch_2nd_00030.pth': MODEL_DIR/'epoch_2nd_00030.pth',
     'epoch_00200.pth': Path('Utils/ASR_basque/epoch_00200.pth'),
     'step_4000000.t7': Path('Utils/PLBERT_phoneme/step_4000000.t7'),

@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 import wave
 from engine.narration import PreparedSpeech, standard_synth
+from engine.styletts import FILES, MODEL_DIR
 
 class BatchVoice:
     def __init__(self):self.calls=[]
@@ -17,6 +18,11 @@ class BatchVoice:
     def __call__(self,*args):raise AssertionError('Expected batch')
 
 class StyleTTSTests(unittest.TestCase):
+    def test_published_config_path(self):
+        self.assertEqual(FILES['config_basque_multispeaker_phoneme_wavlm.yml'],
+                         MODEL_DIR/'config_basque_multispeaker_phoneme_wavlm_800_2nd_normal.yml')
+        self.assertEqual(set(FILES),{'config_basque_multispeaker_phoneme_wavlm.yml',
+                                    'epoch_2nd_00030.pth','epoch_00200.pth','step_4000000.t7'})
     def test_prepare_once(self):
         with tempfile.TemporaryDirectory() as t:
             voice=BatchVoice()

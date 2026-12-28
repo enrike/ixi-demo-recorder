@@ -15,14 +15,19 @@ JDC_URL='https://raw.githubusercontent.com/yl4579/StyleTTS2/main/Utils/JDC/bst.t
 DOWNLOAD_SCRIPT="""
 from huggingface_hub import hf_hub_download
 from pathlib import Path
-import json,shutil,sys
+import json,os,shutil,sys
 for name,dest in json.loads(sys.argv[1]).items():
     dest=Path(dest)
     if dest.exists() and dest.stat().st_size:continue
     dest.parent.mkdir(parents=True,exist_ok=True)
-    src=hf_hub_download(repo_id='HiTZ/StyleTTS2-eu',filename=name)
+    print(f'Downloading {name}...',flush=True)
+    src=Path(hf_hub_download(repo_id='HiTZ/StyleTTS2-eu',filename=name)).resolve()
     temp=dest.with_name(dest.name+'.part')
-    shutil.copyfile(src,temp)
+    temp.unlink(missing_ok=True)
+    try:
+        os.link(src,temp)  # Share cached weights, rather than duplicate gigabytes.
+    except OSError:
+        shutil.copyfile(src,temp)
     temp.replace(dest)
 """
 def run(*args,**kwargs):
