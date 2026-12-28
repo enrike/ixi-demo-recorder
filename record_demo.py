@@ -214,7 +214,7 @@ def history_soundtrack(user_path):
     return path.resolve()
 
 
-def recover_recording(name, requested, vertical=False):
+def recover_recording(name, requested, vertical=False, soundtrack=None):
     """Finish an already completed capture using its exact saved subtitle timings."""
     mod,cls=profile(name,vertical)
     if getattr(cls,'audio_only',False):
@@ -248,7 +248,21 @@ def recover_recording(name, requested, vertical=False):
     rec.folder=folder;rec.diagnostic=diag;rec.raw=raw
     rec.prefix=prefix;rec.cues=cues;rec.cap=None
     print('Recovering completed capture:',raw,flush=True)
-    Recorder.finish(rec,keep_raw=True)
+    if name=='ixi-history':
+        from engine.history_soundtrack import attach_history_soundtrack
+        # Rebuild the soundtrack, never re-record the website or replace the
+        # saved raw recording. Prefer the actual prior local soundtrack.
+        previous=diag/'soundtrack.json'
+        if soundtrack is None and previous.is_file():
+            value=json.loads(previous.read_text()).get('file')
+            if value and Path(value).is_file():soundtrack=Path(value)
+        sound=history_soundtrack(soundtrack)
+        with tempfile.TemporaryDirectory(prefix='ixi-history-recover-',dir=diag) as tmp:
+            rec.raw=Path(tmp)/'capture-with-soundtrack.mkv'
+            attach_history_soundtrack(raw,sound,rec.raw,diag)
+            rec.description+='\nSoundtrack: '+sound.name+' (local audio supplied for this documentary; not the audio of the website).\n'
+            Recorder.finish(rec,keep_raw=True)
+    else:Recorder.finish(rec,keep_raw=True)
     print('Original recording retained:',raw,flush=True)
 
 
@@ -353,10 +367,10 @@ def main():
         if a.soundtrack or a.hybrid_from or a.normalize_video:
             p.error('--vertical records a new short performance; incompatible with soundtrack and conversion options')
     if a.recover is not None:
-        if a.app not in PROFILES or a.binary or a.output or a.soundtrack or a.internal or a.self_test or a.hybrid_from or a.normalize_video:
-            p.error('Use APP --recover [run directory] without other options.')
-        try:recover_recording(a.app,a.recover,a.vertical)
-        except (ValueError,OSError) as err:p.error(str(err))
+        if a.app not in PROFILES or a.binary or a.output or (a.soundtrack and a.app!='ixi-history') or a.internal or a.self_test or a.hybrid_from or a.normalize_video:
+            p.error('Use APP --recover [run directory]; ixi-history also accepts --soundtrack.')
+        try:recover_recording(a.app,a.recover,a.vertical,a.soundtrack)
+        except (ValueError,OSError,RuntimeError,subprocess.CalledProcessError) as err:p.error(str(err))
         return
     if a.soundtrack and a.app!='ixi-history':p.error('--soundtrack is only for ixi-history')
     if a.self_test:

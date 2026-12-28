@@ -663,3 +663,14 @@ If using an older Piper release, use `python -m piper.download_voices` instead o
 The first command to render selects the latest completed horizontal hybrid and its English SRT. The result `Clinamen-demo-voice-preview.mp4` retains the exact video stream, mixes centered speech and stereo instrument audio, and ducks the instrument by 6 dB only around spoken cues (100 ms attack, 350 ms recovery). The final existing audio fade is retained. The source MP4, all SRTs, and upload receipts are untouched. The preview is never chosen automatically by the uploader.
 
 Select a specific hybrid or permanent-caption overlay-preview file, another voice, or a more conservative attenuation using `--video`, `--model`, `--duck-db 4`, and `--output`. For a non-English language (including Txalaparta), provide a suitable local model explicitly with `--model` and `--language`. Speech is started in each recorded cue, tempo-adjusted only when necessary (default maximum 1.35×); if a phrase cannot fit, the conversion stops rather than truncating it. Test voice pronunciation, mix and pacing before adopting it.
+
+
+### Recover a completed ixi-history documentary after a silent outro
+
+If `raw-outro-volume.txt` reports silence after the complete website tour, run:
+
+```sh
+./record-demo.sh ixi-history --recover
+```
+
+This selects the latest saved complete capture, rebuilds the local FishTank soundtrack with an audible ending searched over a full crossfade cycle, then renders the existing picture and captions. It does not re-record the website. The saved raw capture remains intact. For another soundtrack, add `--soundtrack /path/to/local.wav`. To regenerate the sparse soundtrack entirely, first run `./record-demo.sh fishtank-ambient` and pass its new WAV explicitly to recovery. Genuine silence is still rejected, rather than bypassing the audio checks.

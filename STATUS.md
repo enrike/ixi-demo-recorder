@@ -427,3 +427,8 @@ All four local SRT files are still generated and validated.
 Added `narrate-demo.sh clinamen` for a separate, non-uploadable preview from a completed landscape video and its timed SRT. Piper is optional, installed in the owner's virtualenv, and its model files are kept outside the repository. Synthetic speech is centered over real stereo output; fixed-depth 6 dB ducking moves smoothly into and out of speech, combined peaks are limited, the original video stream is copied and verified, and the original audio video and all SRTs stay untouched. Tight cues fail without clipping words. Offline tests mock the synthesizer; actual Piper voice quality and mix remain to be heard locally. No normal recording or Shorts defaults change.
 
 The owner selected `en_GB-alba-medium` as the default English narration voice.
+
+
+## Documentary outro recovery
+
+The complete history capture could fail the raw-outro check because the soundtrack offset search stopped after 24 seconds and silently fell back to zero. Replaced with a full-cycle stereo PCM energy scan, checking the pre-fade six seconds and final two seconds and maintaining the sparse original dynamics. Removed unconditional pre-attenuation; conservative constant gain preserves headroom. `ixi-history --recover` rebuilds the soundtrack using the original diagnostic path or an explicit local WAV and reuses the saved completed footage, without modifying it. Genuine silence still fails validation. Offline regression fixture has resonance only after 34 seconds; real recording awaits owner verification.
