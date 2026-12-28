@@ -6,6 +6,49 @@ from unittest.mock import patch
 from engine import history_montage as hm
 
 class HistoryMontageTests(unittest.TestCase):
+    def history_run(self,base,name,edited=False):
+        folder=base/name;diag=folder/'diagnostics';diag.mkdir(parents=True)
+        (diag/'landscape-layout.json').write_text(json.dumps({'layout':hm.NARRATED_LAYOUT}))
+        video=folder/hm.HISTORY_VIDEO;video.write_bytes(b'edited' if edited else b'original')
+        if edited:(diag/'history-montage.json').write_text(json.dumps({'source':str(diag/'unvalidated-hybrid.mp4')}))
+        return folder
+
+    def test_saved_master_survives_candidate_replacement(self):
+        with tempfile.TemporaryDirectory() as t:
+            base=Path(t);folder=self.history_run(base,'run',True)
+            diag=folder/'diagnostics';candidate=diag/'unvalidated-hybrid.mp4'
+            candidate.write_bytes(b'original')
+            master=hm.save_website_base(candidate,diag)
+            edited=diag/'edited.mp4';edited.write_bytes(b'edited')
+            edited.replace(candidate)
+            self.assertEqual(master.read_bytes(),b'original')
+            self.assertEqual(candidate.read_bytes(),b'edited')
+            self.assertEqual(hm.find_website_source(base),(master,folder))
+            self.assertEqual(hm.find_website_source(base,str(folder/hm.HISTORY_VIDEO)),(master,folder))
+            moved=base/'moved';folder.rename(moved)
+            self.assertEqual(hm.find_website_source(base),(moved/'diagnostics'/hm.WEBSITE_BASE,moved))
+
+    def test_previous_montage_resolves_original_from_report(self):
+        with tempfile.TemporaryDirectory() as t:
+            base=Path(t);original=self.history_run(base,'original')
+            edited=self.history_run(base,'edited',True)
+            (edited/'diagnostics/history-montage.json').write_text(json.dumps({
+                'source':str(original/hm.HISTORY_VIDEO)}))
+            self.assertEqual(hm.find_website_source(base,str(edited)),(original/hm.HISTORY_VIDEO,original))
+            # The recorded absolute parent may have moved with the repository.
+            (edited/'diagnostics/history-montage.json').write_text(json.dumps({
+                'source':str(base/'previous-path'/'original'/hm.HISTORY_VIDEO)}))
+            self.assertEqual(hm.find_website_source(base,str(edited)),(original/hm.HISTORY_VIDEO,original))
+
+    def test_only_edited_history_reports_actionable_error(self):
+        with tempfile.TemporaryDirectory() as t:
+            base=Path(t);folder=self.history_run(base,'edited',True)
+            with self.assertRaisesRegex(ValueError,'Run ./record-demo.sh ixi-history once'):
+                hm.find_website_source(base)
+            (folder/'diagnostics/partial-capture.mkv').touch()
+            with self.assertRaisesRegex(ValueError,'--recover'):
+                hm.find_website_source(base)
+
     def test_plan(self):
         cues=[[i*15,i*15+5,str(i)] for i in range(21)]
         available={slug:(Path(slug+'.mp4'),85) for shots in [hm.OPENING,*hm.PLAN.values(),*hm.GAP_PLAN.values()] for slug,_,_ in shots}

@@ -133,15 +133,17 @@ class IxiHistoryRecorder(WebRecorder):
         self.description+='\nSoundtrack: '+self.soundtrack.name+' (local audio supplied for this documentary; not the audio of the website).\n'
 
     def edit_picture(self,candidate,events):
-        from engine.history_montage import montage,demos_root
+        from engine.history_montage import montage,demos_root,save_website_base
         import subprocess
         edited=self.diagnostic/'montage-candidate.mp4'
         cues=[[e['start'],e['end'],cue[2]] for e,cue in zip(events,self.cues)]
         try:
-            montage(candidate,edited,cues,demos_root(),self.diagnostic/'history-montage.json')
+            master=save_website_base(candidate,self.diagnostic)
+            montage(master,edited,cues,demos_root(),self.diagnostic/'history-montage.json')
             edited.replace(candidate)
         except (ValueError,OSError,RuntimeError,subprocess.CalledProcessError) as err:
             edited.unlink(missing_ok=True)
+            (self.diagnostic/'history-montage.json').unlink(missing_ok=True)
             warning=f'History cutaways skipped; website-only recording retained: {err}'
             (self.diagnostic/'history-montage-warning.txt').write_text(warning+'\n')
             print(warning,flush=True)

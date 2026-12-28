@@ -201,31 +201,94 @@ def montage(source,dest,cues,root,report):
 def demos_root():
     return Path(os.environ.get('IXI_HISTORY_DEMOS_ROOT',str(ROOT/'outputs'))).expanduser().resolve()
 
+HISTORY_VIDEO='ixi-history-demo-hybrid.mp4'
+WEBSITE_BASE='history-website-only.mp4'
+
+def save_website_base(source,diag):
+    """Keep the original narrated picture/audio independently of the edited result.
+
+    A hard link normally costs no extra copy. On other filesystems use an
+    atomic copy. Replacing the render candidate can never replace this base.
+    """
+    source=Path(source).resolve();diag=Path(diag)
+    diag.mkdir(parents=True,exist_ok=True)
+    target=diag/WEBSITE_BASE
+    if source==target.resolve():return target
+    with tempfile.TemporaryDirectory(prefix='.website-base-',dir=diag) as tmp:
+        pending=Path(tmp)/WEBSITE_BASE
+        try:os.link(source,pending)
+        except OSError:shutil.copyfile(source,pending)
+        pending.replace(target)
+    return target
+
+def website_source(folder,base,seen=None):
+    """Resolve the unedited master of a run, including older montage reports."""
+    folder=Path(folder).resolve();base=Path(base).resolve()
+    seen=set() if seen is None else seen
+    if folder in seen:return None
+    seen.add(folder)
+    video=folder/HISTORY_VIDEO
+    diag=folder/'diagnostics';master=diag/WEBSITE_BASE;report=diag/'history-montage.json'
+    if narrated(video):
+        if master.is_file():return master,folder
+        if video.is_file() and not report.exists():return video,folder
+    if report.is_file():
+        try:
+            old=Path(json.loads(report.read_text())['source']).expanduser()
+        except (OSError,ValueError,TypeError,KeyError):return None
+        # Older reports may point at an overwritten temporary candidate.
+        # Only follow recognizable completed runs, never mix an edited video again.
+        parent=old.parent.parent if old.parent.name=='diagnostics' else old.parent
+        for location in (parent,base/parent.name):
+            found=website_source(location,base,seen)
+            if found:return found
+    return None
+
+def find_website_source(base,requested='latest'):
+    base=Path(base).resolve()
+    if requested=='latest':
+        paths=[]
+        for folder in base.glob('*'):
+            if not folder.is_dir():continue
+            found=website_source(folder,base)
+            if found:paths.append(found)
+        if paths:
+            return max(paths,key=lambda entry:entry[0].stat().st_mtime)
+    else:
+        chosen=Path(requested).expanduser().resolve()
+        if chosen.is_file():
+            if chosen.name==HISTORY_VIDEO:chosen=chosen.parent
+            elif chosen.name==WEBSITE_BASE and chosen.parent.name=='diagnostics':chosen=chosen.parent.parent
+            else:raise ValueError('Choose an ixi-history run directory or its documentary MP4.')
+        found=website_source(chosen,base)
+        if found:return found
+    hint='No unedited narrated history master found. Run ./record-demo.sh ixi-history once (keeps a reusable website master); then --montage can reuse it.'
+    if any(base.glob('*/diagnostics/partial-capture.mkv')):
+        hint+=' If a complete failed capture is available, try ./record-demo.sh ixi-history --recover [run directory] first.'
+    raise ValueError(hint)
+
 def edit_existing(requested='latest'):
     base=ROOT/'outputs'/'ixi-history'
-    if requested=='latest':
-        paths=[p for p in base.glob('*/ixi-history-demo-hybrid.mp4')
-               if narrated(p) and not (p.parent/'diagnostics/history-montage.json').exists()]
-        if not paths:raise ValueError('No finished narrated website-only history found.')
-        source=max(paths,key=lambda p:p.stat().st_mtime)
-    else:
-        source=Path(requested).expanduser().resolve()
-        if source.is_dir():source=source/'ixi-history-demo-hybrid.mp4'
-    if not source.is_file() or source.name!='ixi-history-demo-hybrid.mp4' or not narrated(source):
-        raise ValueError('Choose a completed narrated history MP4.')
-    old=source.parent
-    if (old/'diagnostics/history-montage.json').exists():raise ValueError('Choose the original website-only recording.')
+    # Accept an explicit original or a previous montage directory. Never
+    # feed an earlier montage (with mixed app audio) back into the editor.
+    if requested=='latest' and demos_root()!=ROOT/'outputs':
+        try:source,old=find_website_source(demos_root()/'ixi-history')
+        except ValueError:source,old=find_website_source(base)
+    else:source,old=find_website_source(base,requested)
     srt=[old/f'ixi-history-demo-{lang}.srt' for lang in ('en','es','is','eu')]
     if not all(p.is_file() for p in srt) or not (old/'YouTube.txt').is_file():raise ValueError('Original metadata or subtitles are missing.')
     cues=read_srt(srt[0])
     dest=base/(datetime.now().strftime('%Y%m%d-%H%M%S')+'-montage')
     dest.mkdir(parents=True,exist_ok=False)
     diag=dest/'diagnostics';diag.mkdir()
-    video=dest/source.name
+    video=dest/HISTORY_VIDEO
     try:
+        # Keep a reusable original alongside every new edit, including when
+        # the user moves or renames the output folder.
+        master=save_website_base(source,diag)
         from .history_classics import ensure_classics
         ensure_classics(demos_root())
-        cuts=montage(source,video,cues,demos_root(),diag/'history-montage.json')
+        cuts=montage(master,video,cues,demos_root(),diag/'history-montage.json')
         for p in srt+[old/'YouTube.txt',old/'diagnostics/landscape-layout.json']:
             shutil.copyfile(p,(diag if p.suffix=='.json' else dest)/p.name)
         ff('-ss',f'{cuts[len(cuts)//2]["start_frame"]/FPS+0.5:.3f}','-i',video,'-frames:v','1',dest/'thumbnail-preview.jpg')
