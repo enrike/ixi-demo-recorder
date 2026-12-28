@@ -646,3 +646,20 @@ headroom at the combined browser playback output before recording (the
 virtual player is independent of the app's visible Vol control). This
 preserves the relative player/machine levels and detector behaviour;
 normalization and the normal clipping checks remain active.
+
+
+## Optional voice narration experiment
+
+This standalone command does not change the regular recorder, short videos or YouTube uploader. Install Piper in your existing Python virtual environment (free local synthesis, initial voice download requires the internet):
+
+```sh
+python -m pip install piper-tts
+mkdir -p "$HOME/.local/share/ixi-demo-recorder/voices"
+python -m piper_tts.download_voices --data-dir "$HOME/.local/share/ixi-demo-recorder/voices" en_US-lessac-medium
+./narrate-demo.sh clinamen
+```
+
+If using an older Piper release, use `python -m piper.download_voices` instead of `piper_tts.download_voices`. See [Piper CLI docs](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/CLI.md).
+The first command to render selects the latest completed horizontal hybrid and its English SRT. The result `Clinamen-demo-voice-preview.mp4` retains the exact video stream, mixes centered speech and stereo instrument audio, and ducks the instrument by 6 dB only around spoken cues (100 ms attack, 350 ms recovery). The final existing audio fade is retained. The source MP4, all SRTs, and upload receipts are untouched. The preview is never chosen automatically by the uploader.
+
+Select a specific hybrid or permanent-caption overlay-preview file, another voice, or a more conservative attenuation using `--video`, `--model`, `--duck-db 4`, and `--output`. For a non-English language (including Txalaparta), provide a suitable local model explicitly with `--model` and `--language`. Speech is started in each recorded cue, tempo-adjusted only when necessary (default maximum 1.35×); if a phrase cannot fit, the conversion stops rather than truncating it. Test voice pronunciation, mix and pacing before adopting it.

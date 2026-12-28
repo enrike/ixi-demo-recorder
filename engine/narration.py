@@ -1,0 +1,153 @@
+"""Optional offline narration of completed landscape demos, never part of recording."""
+from array import array
+import json
+import math
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import wave
+
+from .captions import read_srt, media_duration
+
+RATE = 48000
+DEFAULT_MODEL = Path.home()/'.local/share/ixi-demo-recorder/voices/en_US-lessac-medium.onnx'
+
+
+def ffmpeg(*args):
+    return subprocess.check_output(['ffmpeg','-hide_banner','-v','error',*map(str,args)])
+
+
+def probe(path):
+    return json.loads(subprocess.check_output(
+        ['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(path)]))
+
+
+def speech_text(text, language='en'):
+    text=' '.join(text.split())
+    if language=='en':
+        for old,new in (('VST3','V S T three'),('LV2','L V two'),('AU','A U'),
+                        ('macOS','Mac O S'),('www.ixi-audio.net','ixi audio dot net')):
+            text=re.sub(r'(?<!\w)'+re.escape(old)+r'(?!\w)',new,text)
+    return text
+
+
+def piper_synth(model):
+    model=Path(model).expanduser().resolve()
+    if not model.is_file() or not model.with_suffix('.onnx.json').is_file():
+        raise ValueError(f'Piper voice or its .onnx.json config missing: {model}. See README setup.')
+    try:
+        try:from piper_tts import PiperVoice
+        except ImportError:from piper import PiperVoice
+    except ImportError as exc:
+        raise ValueError('Install Piper with python -m pip install piper-tts in your virtual environment.') from exc
+    voice=PiperVoice.load(str(model))
+    def synth(text,path):
+        with wave.open(str(path),'wb') as out:
+            voice.synthesize_wav(text,out)
+    return synth
+
+
+def speech_pcm(path, available, max_speed):
+    """Resample, fit without truncating, and normalize a spoken cue."""
+    with wave.open(str(path),'rb') as wav:
+        duration=wav.getnframes()/wav.getframerate()
+    if duration<=0:raise ValueError('Synthesizer returned an empty cue.')
+    speed=max(1., duration/available*1.02 if duration>available else 1.)
+    if speed>max_speed:
+        raise ValueError(f'{duration:.2f}s of speech cannot fit in {available:.2f}s (needs {speed:.2f}× speed).')
+    filt=f'atempo={speed:.6f}' if speed>1 else 'anull'
+    raw=ffmpeg('-i',path,'-af',filt,'-ac','1','-ar',RATE,'-f','s16le','-')
+    samples=array('h');samples.frombytes(raw)
+    if sys.byteorder!='little':samples.byteswap()
+    if not samples or len(samples)>round(available*RATE):
+        raise ValueError('Speech did not fit cue after tempo adjustment; no text was truncated.')
+    peak=max(abs(v) for v in samples)
+    if peak<32:raise ValueError('Synthesizer returned inaudible speech.')
+    rms=math.sqrt(sum(v*v for v in samples)/len(samples))
+    # Speech RMS near -19 dBFS, capped at -5 dBFS peak to protect headroom.
+    gain=min(32767*10**(-19/20)/rms,32767*10**(-5/20)/peak)
+    samples=array('h',(round(v*gain) for v in samples))
+    if sys.byteorder!='little':samples.byteswap()
+    return samples.tobytes(),len(samples)/RATE,speed
+
+
+def make_narration(cues,duration,synth,path,max_speed=1.35,language='en'):
+    """Build a sample-aligned mono speech stem, leaving pauses for sound."""
+    events=[];cursor=0
+    frames=round(duration*RATE)
+    with tempfile.TemporaryDirectory(prefix='ixi-speech-') as tmp, wave.open(str(path),'wb') as out:
+        out.setparams((1,2,RATE,0,'NONE','not compressed'))
+        for i,(a,b,text) in enumerate(cues):
+            start=a+.12
+            next_start=cues[i+1][0] if i+1<len(cues) else duration
+            end=min(b-.12,next_start-.12,duration-1.)
+            available=end-start
+            if available<=.2 or round(start*RATE)<cursor:
+                raise ValueError(f'Cue {i+1} has no usable speech interval.')
+            clip=Path(tmp)/f'{i:03}.wav'
+            synth(speech_text(text,language),clip)
+            try:pcm,seconds,speed=speech_pcm(clip,available,max_speed)
+            except ValueError as exc:raise ValueError(f'Cue {i+1}: {text!r}: {exc}') from exc
+            first=round(start*RATE);length=len(pcm)//2
+            out.writeframesraw(b'\0\0'*(first-cursor))
+            out.writeframesraw(pcm);cursor=first+length
+            events.append({'cue':i+1,'start':first/RATE,'end':cursor/RATE,'speed':speed,'text':text})
+        out.writeframesraw(b'\0\0'*(frames-cursor))
+    return events
+
+
+def duck_expression(events, duck_db):
+    """A fixed-depth duck, ramping down before speech and recovering afterwards."""
+    if not 0<=duck_db<=18:raise ValueError('Ducking must be between 0 and 18 dB.')
+    envelope='0'
+    for e in events:
+        a=e['start'];b=e['end']
+        env=f'clip(min((t-{a-.10:.6f})/0.10,({b+.35:.6f}-t)/0.35),0,1)'
+        envelope=f'max({envelope},{env})'
+    return f'1-{1-10**(-duck_db/20):.8f}*({envelope})'
+
+
+def video_hash(path):
+    return ffmpeg('-i',path,'-map','0:v:0','-c:v','copy','-f','hash','-hash','sha256','-').strip()
+
+
+def narrate(source,captions,final,synth,duck_db=6,max_speed=1.35,language='en'):
+    source=Path(source).resolve();captions=Path(captions).resolve();final=Path(final).resolve()
+    if not source.is_file() or not captions.is_file():raise ValueError('Missing source video or SRT.')
+    if final.exists() or final==source:raise ValueError(f'Refusing to overwrite: {final}')
+    if not 1<=max_speed<=1.6:raise ValueError('Maximum narration speed must be from 1 to 1.6.')
+    if not final.parent.is_dir():raise ValueError('Output directory does not exist.')
+    info=probe(source)
+    v=next((x for x in info['streams'] if x['codec_type']=='video'),{})
+    a=next((x for x in info['streams'] if x['codec_type']=='audio'),{})
+    if (v.get('width'),v.get('height'))!=(1920,1080) or a.get('channels')!=2:
+        raise ValueError('Expected a 1920×1080 landscape demo with stereo sound.')
+    duration=media_duration(source)
+    cues=read_srt(captions)
+    if cues[-1][1]>duration+.15 or any(b[0]<a[1]-.001 for a,b in zip(cues,cues[1:])):
+        raise ValueError('Subtitle timing does not match the video.')
+    with tempfile.TemporaryDirectory(prefix='.ixi-narration-',dir=final.parent) as tmp:
+        tmp=Path(tmp);stem=tmp/'voice.wav';candidate=tmp/'preview.mp4'
+        events=make_narration(cues,duration,synth,stem,max_speed,language)
+        print(f'Synthesized {len(events)} cues. Mixing stereo instrument and voice...',flush=True)
+        expr=duck_expression(events,duck_db)
+        # Exact picture stream is copied. The mono voice is centered; the
+        # stereo instrument keeps its stereo field, with 100ms/350ms duck ramps.
+        # Limit only combined peaks; disable the limiter's automatic makeup gain.
+        filt=(f"[0:a:0]asetpts=PTS-STARTPTS,volume='{expr}':eval=frame[music];"
+              "[1:a:0]pan=stereo|c0=c0|c1=c0[voice];"
+              "[music][voice]amix=inputs=2:duration=first:normalize=0,"
+              "alimiter=limit=0.76:level=0:latency=1[out]")
+        ffmpeg('-y','-i',source,'-i',stem,'-filter_complex',filt,
+               '-map','0:v:0','-map','[out]','-c:v','copy','-c:a','aac','-b:a','256k',
+               '-movflags','+faststart',candidate)
+        result=probe(candidate)
+        audio=next(x for x in result['streams'] if x['codec_type']=='audio')
+        if audio.get('channels')!=2 or abs(media_duration(candidate)-duration)>.20 or video_hash(candidate)!=video_hash(source):
+            raise RuntimeError('Narration preview failed video, duration or stereo validation.')
+        candidate.replace(final)
+    print('Voice preview:',final,flush=True)
+    print('Original video and SRTs are unchanged; preview is not selected by the uploader.',flush=True)
+    return events

@@ -1,0 +1,44 @@
+"""Offline timing and FFmpeg tests with a dummy calibration signal, not Piper speech."""
+import math
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+import struct
+import wave
+from engine.narration import make_narration, narrate, video_hash, probe, speech_text
+
+def dummy(text,path):
+    with wave.open(str(path),'wb') as out:
+        out.setparams((1,2,16000,0,'NONE','not compressed'))
+        out.writeframes(b''.join(struct.pack('<h',int(3500*math.sin(2*math.pi*400*i/16000))) for i in range(12000)))
+
+@unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'),'FFmpeg required')
+class NarrationTests(unittest.TestCase):
+    def test_timing(self):
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t)/'voice.wav'
+            events=make_narration([[0,2,'First.'],[2.2,5,'Second.']],5,dummy,p)
+            self.assertAlmostEqual(events[0]['start'],.12,places=3)
+            self.assertLess(events[0]['end'],2)
+            self.assertAlmostEqual(events[1]['start'],2.32,places=3)
+            with wave.open(str(p)) as w:self.assertEqual(w.getnframes(),5*48000)
+            self.assertEqual(speech_text('macOS and VST3'), 'Mac O S and V S T three')
+            with self.assertRaisesRegex(ValueError,'cannot fit'):
+                make_narration([[0,.55,'Long.']],5,dummy,p)
+
+    def test_preview_copies_image(self):
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t);src=p/'Clinamen-demo-hybrid.mp4';srt=p/'Clinamen-demo-en.srt';dst=p/'voice.mp4'
+            subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=c=gray:s=1920x1080:r=12',
+                '-f','lavfi','-i','sine=frequency=240:sample_rate=48000','-t','5','-ac','2',
+                '-c:v','libx264','-preset','ultrafast','-c:a','aac',str(src)],check=True)
+            srt.write_text('1\n00:00:00,000 --> 00:00:02,000\nFirst.\n\n2\n00:00:02,200 --> 00:00:05,000\nSecond.\n')
+            events=narrate(src,srt,dst,dummy)
+            self.assertEqual(len(events),2)
+            self.assertEqual(video_hash(src),video_hash(dst))
+            self.assertEqual(next(s for s in probe(dst)['streams'] if s['codec_type']=='audio')['channels'],2)
+            with self.assertRaisesRegex(ValueError,'overwrite'):narrate(src,srt,dst,dummy)
+
+if __name__=='__main__':unittest.main()
