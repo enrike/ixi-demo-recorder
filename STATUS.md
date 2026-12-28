@@ -453,3 +453,5 @@ All normal horizontal captures now pre-synthesize the actual script using Piper 
 - Desktop web capture now waits ten seconds after the final fullscreen geometry check, before starting FFmpeg or narration, to keep Chromium’s temporary Esc-to-exit hint out of ixi-history and other desktop web demos. Mobile viewport recordings are unchanged. Offline checks pass; live browser capture still needs local review.
 
 - ixi-history documentary now intercuts local finished app demos (full views plus real interface crops). Existing narrated history can be edited with `--montage` without capturing again; a new run retains audio bit-for-bit, exact subtitle timings and metadata. No source videos are changed and no videos uploaded. Missing clips leave the real website visible.
+
+- Fixed a one-frame-short final montage segment reported from the first real ixi-history montage: bounded two-frame end padding with exact requested frame counts, exact concat segment durations and final frame count validation. Audio stream hash and original duration remain checked; no source is overwritten.

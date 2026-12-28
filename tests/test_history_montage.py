@@ -28,8 +28,17 @@ class HistoryMontageTests(unittest.TestCase):
             # Four seconds of website, then a short cutaway, then original closing picture.
             starts=[0,.2,.4,.6,7.8]+[8+i*.35 for i in range(16)]
             cues=[[x,x+.1,str(i)] for i,x in enumerate(starts)]
-            with patch.dict(hm.PLAN,{4:[('lauki',.4,'detail')]},clear=True):
+            real_ff=hm.ff
+            shifted=[]
+            def seek_one_frame_late(*args):
+                # Simulate the real X11/MP4 seek rounding on the final website segment.
+                if args[0]=='-ss' and args[3]==src and float(args[1])>0:
+                    args=list(args);args[1]=f'{float(args[1])+1/hm.FPS:.6f}';shifted.append(True)
+                real_ff(*args)
+            with patch.dict(hm.PLAN,{4:[('lauki',.4,'detail')]},clear=True),patch.object(hm,'ff',side_effect=seek_one_frame_late):
                 cuts=hm.montage(src,dst,cues,root,report)
+            self.assertTrue(shifted)
+            self.assertEqual(next(x for x in hm.probe(dst)['streams'] if x['codec_type']=='video')['nb_frames'],'420')
             self.assertEqual(len(cuts),1)
             self.assertEqual(hm.audio_hash(src),hm.audio_hash(dst))
             self.assertLess(abs(hm.duration(hm.probe(src))-hm.duration(hm.probe(dst))),.12)

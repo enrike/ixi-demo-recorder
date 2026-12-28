@@ -91,7 +91,10 @@ def montage(source,dest,cues,root,report):
         def segment(path,offset,count,view,scene=0):
             if count<=0:return
             f=tmp/f'{len(segments):03}.mp4'
-            filt='fps=30,setsar=1'
+            # After seeking, timestamp rounding can leave the tail one frame
+            # short. Extend by at most two frames, capped by -frames:v below.
+            # A genuinely truncated/short source still fails the count check.
+            filt='fps=30,setsar=1,tpad=stop_mode=clone:stop=2'
             if view=='detail':filt='crop=1440:810:(iw-ow)/2:(ih-oh)/2,scale=1920:1080:flags=lanczos,'+filt
             # Explicitly label current versions when illustrating the historical era.
             if scene and scene<14:
@@ -101,7 +104,7 @@ def montage(source,dest,cues,root,report):
                '-pix_fmt','yuv420p','-video_track_timescale','90000',f)
             actual=int(next(s for s in probe(f)['streams'] if s['codec_type']=='video')['nb_frames'])
             if actual!=count:raise RuntimeError(f'Montage shot has {actual} frames, expected {count}: {path}')
-            segments.append(f)
+            segments.append((f,count))
         for cut in cuts:
             lo,hi=cut['start_frame'],cut['end_frame']
             if lo<cursor or hi>frames:raise ValueError('Overlapping or out-of-range history shots.')
@@ -110,11 +113,13 @@ def montage(source,dest,cues,root,report):
             segment(cut['source'],cut['source_start'],hi-lo,cut['view'],cut['scene'])
             cursor=hi
         segment(source,cursor/FPS,frames-cursor,'full')
-        playlist=tmp/'parts.txt';playlist.write_text(''.join(f"file '{p.name}'\n" for p in segments))
+        playlist=tmp/'parts.txt';playlist.write_text(''.join(f"file '{p.name}'\nduration {count/FPS:.9f}\n" for p,count in segments))
         result=tmp/'result.mp4'
         ff('-f','concat','-safe','0','-i',playlist,'-i',source,'-map','0:v:0','-map','1:a:0',
            '-c','copy','-movflags','+faststart',result)
-        if abs(duration(probe(result))-length)>.12 or audio_hash(result)!=audio_hash(source):
+        result_meta=probe(result)
+        result_video=next(x for x in result_meta['streams'] if x['codec_type']=='video')
+        if int(result_video['nb_frames'])!=frames or abs(duration(result_meta)-length)>.12 or audio_hash(result)!=audio_hash(source):
             raise RuntimeError('Montage altered documentary duration or audio. Original retained.')
         result.replace(dest)
     Path(report).write_text(json.dumps({'source':str(source),'cuts':cuts,
