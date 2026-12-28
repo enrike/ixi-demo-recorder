@@ -12,7 +12,7 @@ import wave
 from .captions import read_srt, media_duration
 
 RATE = 48000
-DEFAULT_MODEL = Path.home()/'.local/share/ixi-demo-recorder/voices/en_US-lessac-medium.onnx'
+DEFAULT_MODEL = Path.home()/'.local/share/ixi-demo-recorder/voices/en_GB-alba-medium.onnx'
 
 
 def ffmpeg(*args):

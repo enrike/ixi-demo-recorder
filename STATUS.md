@@ -425,3 +425,5 @@ All four local SRT files are still generated and validated.
 ## Optional local narration proof
 
 Added `narrate-demo.sh clinamen` for a separate, non-uploadable preview from a completed landscape video and its timed SRT. Piper is optional, installed in the owner's virtualenv, and its model files are kept outside the repository. Synthetic speech is centered over real stereo output; fixed-depth 6 dB ducking moves smoothly into and out of speech, combined peaks are limited, the original video stream is copied and verified, and the original audio video and all SRTs stay untouched. Tight cues fail without clipping words. Offline tests mock the synthesizer; actual Piper voice quality and mix remain to be heard locally. No normal recording or Shorts defaults change.
+
+The owner selected `en_GB-alba-medium` as the default English narration voice.

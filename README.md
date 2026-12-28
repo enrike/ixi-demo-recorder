@@ -655,7 +655,7 @@ This standalone command does not change the regular recorder, short videos or Yo
 ```sh
 python -m pip install piper-tts
 mkdir -p "$HOME/.local/share/ixi-demo-recorder/voices"
-python -m piper_tts.download_voices --data-dir "$HOME/.local/share/ixi-demo-recorder/voices" en_US-lessac-medium
+python -m piper_tts.download_voices --data-dir "$HOME/.local/share/ixi-demo-recorder/voices" en_GB-alba-medium
 ./narrate-demo.sh clinamen
 ```
 

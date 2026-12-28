@@ -11,7 +11,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('app',help='Recorder profile, e.g. clinamen')
     parser.add_argument('--video',type=Path,help='Exact completed landscape hybrid MP4 (instead of latest)')
-    parser.add_argument('--model',type=Path,help='Piper .onnx voice (default: en_US-lessac-medium)')
+    parser.add_argument('--model',type=Path,help='Piper .onnx voice (default: en_GB-alba-medium)')
     parser.add_argument('--language',choices=('en','es','is','eu'),help='Subtitle language; default English, Euskara for Txalaparta')
     parser.add_argument('--duck-db',type=float,default=6,help='Instrument attenuation during speech, default 6 dB')
     parser.add_argument('--max-speed',type=float,default=1.35,help='Maximum speech speed factor for tight cues')
