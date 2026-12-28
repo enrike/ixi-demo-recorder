@@ -44,6 +44,7 @@ class WebRecorder(Recorder):
     kind='web'
     size=(1280,720)
     mobile=False
+    windowed_capture=False
     baked_language='en'
     url: str
 
@@ -51,7 +52,9 @@ class WebRecorder(Recorder):
     def screen_size(cls):
         # Chromium cannot open an ordinary desktop window as narrow as a phone.
         # Give it room for the real mobile viewport and its browser chrome.
-        return (900,1050) if cls.mobile else cls.size
+        if cls.mobile:return (900,1050)
+        if cls.windowed_capture:return (cls.size[0]+320,cls.size[1]+240)
+        return cls.size
 
     def __init__(self,url,folder):
         self.host_audio_env=os.environ.copy()
@@ -98,7 +101,7 @@ class WebRecorder(Recorder):
         # A browser test input cannot ever expose the real microphone to the site.
         # Txalaparta switches immediately to its own built-in virtual player in direct mode.
         if self.mobile:args+=['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']
-        else:args+=['--start-fullscreen']
+        elif not self.windowed_capture:args+=['--start-fullscreen']
         self.browser=self.pw.chromium.launch(headless=False,args=args,env=self.env,
                                               ignore_default_args=['--mute-audio'])
         context=self.browser.new_context(viewport={'width':w,'height':h},
@@ -109,11 +112,19 @@ class WebRecorder(Recorder):
         self.page.set_default_timeout(12000)
         self.page.on('pageerror',lambda err:self.log('pageerror: '+str(err)))
         self.page.on('console',lambda msg:self.log(msg.type+': '+msg.text) if msg.type in ('warning','error') else None)
+        if self.windowed_capture:
+            # Calibrate on a plain document in the same NORMAL window, before
+            # navigating to the live site (the historic site is a frameset).
+            # Never enter browser fullscreen, so its ESC prompt cannot appear.
+            self.page.bring_to_front();sleep(1)
+            self.enlarge_mobile_window()
+            self.capture_origin=self.locate_mobile_viewport()
+            self.capture_window=self.windowed_geometry()
         response=self.page.goto(self.url,wait_until='domcontentloaded',timeout=60000)
         if response is not None and not response.ok:
             raise RuntimeError(f'Cannot load live web application: HTTP {response.status}')
         self.page.bring_to_front();sleep(1)
-        if not self.mobile:self.fullscreen()
+        if not self.mobile and not self.windowed_capture:self.fullscreen()
         self.prepare_page()
         self.page.bring_to_front()
         if self.mobile:self.enlarge_mobile_window()
@@ -125,6 +136,7 @@ class WebRecorder(Recorder):
         if self.mobile:
             self.window_fills_screen() # save actual outer geometry for diagnostics
             self.capture_origin=self.locate_mobile_viewport()
+        elif self.windowed_capture:self.check_windowed_capture()
         else:self.settle_fullscreen()
         self.snapshot('00-browser')
 
@@ -141,6 +153,17 @@ class WebRecorder(Recorder):
             (self.diagnostic/'browser-window.txt').write_text(geometry)
             def number(label):return int(re.search(rf'{label}:\s*(-?\d+)',geometry)[1])
             return number('Width')>=w+80 and number('Height')>=h+130
+        # A normal browser is mandatory for the history recorder, even if an
+        # unusually sized maximized host already satisfies the dimensions.
+        if self.windowed_capture:
+            session=self.page.context.new_cdp_session(self.page)
+            try:
+                win=session.send('Browser.getWindowForTarget')
+                if win['bounds'].get('windowState')!='normal':
+                    session.send('Browser.setWindowBounds',{'windowId':win['windowId'],
+                                 'bounds':{'windowState':'normal'}})
+                    self.page.wait_for_timeout(500)
+            finally:session.detach()
         if not ready():
             session=self.page.context.new_cdp_session(self.page)
             try:
@@ -188,7 +211,7 @@ class WebRecorder(Recorder):
         if len(matches)==h and all(x==matches[0][0] and y==matches[0][1]+i
                                    for i,(x,y) in enumerate(matches)):
             return matches[0]
-        raise ValueError('Mobile viewport is clipped, scaled or obscured.')
+        raise ValueError('Browser viewport is clipped, scaled or obscured.')
 
     def locate_mobile_viewport(self):
         # Before recording, briefly cover the live page with a solid calibration
@@ -211,15 +234,37 @@ class WebRecorder(Recorder):
                        stdout=sp.PIPE,stderr=sp.PIPE).stdout
             try:origin=self.locate_colour_rect(raw,self.screen_size(),self.size,colour)
             except ValueError as err:
-                self.snapshot('mobile-calibration-failed')
-                raise RuntimeError(str(err)+' See diagnostics/mobile-calibration-failed.png.') from err
-            (self.diagnostic/'mobile-capture.json').write_text(json.dumps({
+                name='windowed-calibration-failed' if self.windowed_capture else 'mobile-calibration-failed'
+                self.snapshot(name)
+                raise RuntimeError(str(err)+f' See diagnostics/{name}.png.') from err
+            marker_file='windowed-capture.json' if self.windowed_capture else 'mobile-capture.json'
+            (self.diagnostic/marker_file).write_text(json.dumps({
                 'screen':self.screen_size(),'viewport':self.size,'origin':origin},indent=2))
             return origin
         finally:
             marker.evaluate('(e)=>e.remove()')
             marker.dispose()
             self.page.wait_for_timeout(300)
+
+    def windowed_geometry(self):
+        """Check that the calibrated X11 host remains the same normal window."""
+        session=self.page.context.new_cdp_session(self.page)
+        try:
+            bounds=session.send('Browser.getWindowForTarget')['bounds']
+        finally:session.detach()
+        if bounds.get('windowState')!='normal':
+            raise RuntimeError('Browser entered fullscreen or changed window mode; capture stopped.')
+        active=output('xdotool','getactivewindow').strip()
+        geometry=output('xwininfo','-id',active)
+        def number(label):return int(re.search(rf'{label}:\s*(-?\d+)',geometry)[1])
+        return (active,*(number(k) for k in ('Absolute upper-left X','Absolute upper-left Y','Width','Height')))
+
+    def check_windowed_capture(self):
+        if self.windowed_geometry()!=self.capture_window:
+            raise RuntimeError('Calibrated browser window moved or resized; capture stopped.')
+        viewport=self.page.evaluate('() => [innerWidth,innerHeight,Boolean(document.fullscreenElement)]')
+        if tuple(viewport)!=(*self.size,False):
+            raise RuntimeError('Browser viewport changed or entered web fullscreen; capture stopped.')
 
     def window_fills_screen(self):
         active=output('xdotool','getactivewindow').strip()
@@ -291,6 +336,7 @@ class WebRecorder(Recorder):
     def prepare_page(self):pass
 
     def start_capture(self):
+        if self.windowed_capture:self.check_windowed_capture()
         w,h=self.size;x,y=self.capture_origin
         self.raw=self.folder/'capture.mkv';self.t0=time.monotonic()
         self.cap=self.proc('ffmpeg-capture','ffmpeg','-hide_banner','-y','-loglevel','warning',

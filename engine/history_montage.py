@@ -10,6 +10,9 @@ from .captions import NARRATED_LAYOUT, read_srt
 from .history_audio import gaps, closest_offset, write_bed
 
 FPS=30
+# Old fullscreen caches can contain Chromium's ESC prompt; keep them intact
+# but never select them for a new clean montage.
+CLASSIC_CACHE='history-classics-windowed-v1'
 ROOT=Path(__file__).resolve().parents[1]
 # Begin with the historical ports; the contemporary instruments arrive in scene 14.
 OPENING=[
@@ -56,7 +59,7 @@ def narrated(path):
 
 def latest_demo(root,slug):
     if slug.startswith('classic-'):
-        path=root/'history-classics'/(slug[8:]+'.mp4')
+        path=root/CLASSIC_CACHE/(slug[8:]+'.mp4')
         if not path.is_file():return None
         try:
             meta=probe(path);v=next(s for s in meta['streams'] if s['codec_type']=='video')

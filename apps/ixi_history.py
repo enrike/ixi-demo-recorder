@@ -55,6 +55,7 @@ TRANSLATIONS={
 class IxiHistoryRecorder(WebRecorder):
     app_name='ixi-history';version='2000–2026';url='https://www.ixi-audio.net/'
     size=(1024,600);baked_language='en'
+    windowed_capture=True
     audio_options={'target_lufs':-23.0,'maximum_true_peak':-6.0}
     title='ixi audio — 25 years of experimental musical instruments (2001–2026)'
     description=('A short history of ixi audio, founded in London in 2000 by Enrike Hurtado and Thor Magnusson. From early graphic instruments and the international workshops to ixiQuarks, ixi lang, independent artistic research and the 2026 software revival. Recorded from the actual website and its archives. Historical reconstructions and current applications remain experimental. Plug-in formats vary by platform (AU is macOS-only).\n\n'
@@ -83,6 +84,7 @@ class IxiHistoryRecorder(WebRecorder):
             target=urljoin(self.url,body)
             response=self.body_frame().goto(target,wait_until='domcontentloaded',timeout=45000)
             if response is not None and not response.ok:raise RuntimeError('Cannot load '+target)
+        self.check_windowed_capture()
         self.hold(1.3)
 
     def archive(self,period):

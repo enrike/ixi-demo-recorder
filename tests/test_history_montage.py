@@ -102,7 +102,7 @@ class HistoryMontageTests(unittest.TestCase):
     def test_archive_has_no_invented_audio(self):
         from engine.history_classics import archive_url
         with tempfile.TemporaryDirectory() as t:
-            root=Path(t);folder=root/'history-classics';folder.mkdir()
+            root=Path(t);folder=root/hm.CLASSIC_CACHE;folder.mkdir()
             (folder/'ixiquarks.mp4').touch()
             meta={'streams':[{'codec_type':'video','width':1920,'height':1080}],'format':{'duration':'20'}}
             with patch.object(hm,'probe',return_value=meta):
@@ -133,7 +133,7 @@ class HistoryMontageTests(unittest.TestCase):
             self.assertFalse(any(pcm[3*48000*2:]))
     def test_mixed_montage(self):
         with tempfile.TemporaryDirectory() as t:
-            p=Path(t);root=p/'outputs';app=root/'history-classics';app.mkdir(parents=True)
+            p=Path(t);root=p/'outputs';app=root/hm.CLASSIC_CACHE;app.mkdir(parents=True)
             clip=app/'tree.mp4';src=p/'history.mp4';dst=p/'edited.mp4'
             for path,color,freq,seconds in [(clip,'blue',700,12),(src,'red',370,14)]:
                 hm.ff('-f','lavfi','-i','color='+color+':s=1920x1080:r=30','-f','lavfi','-i',f'sine=frequency={freq}:sample_rate=48000',

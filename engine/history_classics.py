@@ -33,6 +33,7 @@ def archive_url(slug):
 class ClassicsRecorder(WebRecorder):
     app_name='HistoryClassics'
     size=(1280,720)
+    windowed_capture=True
     def prepare_page(self):pass
 
     def record_archive(self,slug,dest):
@@ -124,14 +125,17 @@ class ClassicsRecorder(WebRecorder):
         canvas=page.locator('#pad0' if slug=='grainbox' else '#stage')
         canvas.wait_for(state='visible')
         page.wait_for_timeout(1200)
-        if not self.window_fills_screen():self.fullscreen();self.settle_fullscreen()
+        self.check_windowed_capture()
         self.prepare_instrument(slug)
+        self.check_windowed_capture()
         # More than the central canvas: retain movable palettes and controls.
         # Record the full genuine browser surface with no toolbar.
+        x,y=self.capture_origin
+        w,h=self.size
         raw=self.folder/(slug+'.mkv')
         self.cap=self.proc('capture-'+slug,'ffmpeg','-hide_banner','-y','-loglevel','warning',
             '-thread_queue_size','512','-f','x11grab','-draw_mouse','1','-framerate','30',
-            '-video_size','1280x720','-i',os.environ['DISPLAY']+'+0,0',
+            '-video_size',f'{w}x{h}','-i',f'{os.environ["DISPLAY"]}+{x},{y}',
             '-thread_queue_size','1024','-f','pulse','-sample_rate','48000','-channels','2',
             '-i',self.sink+'.monitor','-c:v','libx264','-preset','ultrafast','-crf','17',
             '-pix_fmt','yuv420p','-c:a','pcm_s16le',raw)
@@ -167,13 +171,14 @@ def capture(root,slugs):
         finally:rec.cleanup()
 
 def ensure_classics(root):
-    root=(root/'history-classics').resolve()
-    from .history_montage import OPENING,PLAN,GAP_PLAN
+    from .history_montage import OPENING,PLAN,GAP_PLAN,CLASSIC_CACHE
+    root=(root/CLASSIC_CACHE).resolve()
     needed={s[8:] for shots in [OPENING,*PLAN.values(),*GAP_PLAN.values()] for s,_,_ in shots if s.startswith('classic-')}
     missing=[s for s in (*CLASSICS,*ARCHIVES) if s in needed and not (root/(s+'.mp4')).is_file()]
     if not missing or os.environ.get('IXI_CAPTURE_CLASSICS')=='0':return
     print('Capturing missing classic ports (cached locally for future montages): '+', '.join(missing),flush=True)
-    cmd=['xvfb-run','-a','-s','-screen 0 1280x720x24 -nolisten tcp',
+    w,h=ClassicsRecorder.screen_size()
+    cmd=['xvfb-run','-a','-s',f'-screen 0 {w}x{h}x24 -nolisten tcp',
          'dbus-run-session','--','env','-u','WAYLAND_DISPLAY','GDK_BACKEND=x11','GTK_USE_PORTAL=0',
          sys.executable,'-m','engine.history_classics',str(root),*missing]
     try:sp.run(cmd,cwd=ROOT,check=True)
