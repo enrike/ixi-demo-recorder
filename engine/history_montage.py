@@ -15,6 +15,12 @@ FPS=30
 # but never select them for a new clean montage.
 CLASSIC_CACHE='history-classics-windowed-v1'
 ROOT=Path(__file__).resolve().parents[1]
+# Fresh viewport-only homepage replaces any baked-in Chromium notification.
+INTRO_SITE=[('site-ixi-home',0.,'full')]
+
+def classic_clip_name(slug):
+    # Invalidate only the known empty captures; keep all other cached footage.
+    return {'crystals':'crystals-populated-v2.mp4','viruses':'viruses-populated-v2.mp4'}.get(slug,slug+'.mp4')
 # Begin with the historical ports; the contemporary instruments arrive in scene 14.
 OPENING=[
     ('classic-spindrum',.32,'full'),('classic-picker',.46,'full'),('classic-funboxes',.45,'detail'),
@@ -53,7 +59,7 @@ def narrated(path):
 
 def latest_demo(root,slug):
     if slug.startswith(('classic-','site-')):
-        path=root/CLASSIC_CACHE/(slug.split('-',1)[1]+'.mp4')
+        path=root/CLASSIC_CACHE/classic_clip_name(slug.split('-',1)[1])
         if not path.is_file():return None
         try:
             meta=probe(path);v=next(s for s in meta['streams'] if s['codec_type']=='video')
@@ -109,6 +115,10 @@ def plan_cuts(cues,length,available):
                              source_start=round(offset,3),view=mode,audio_source=str(audio_source),audio_intervals=intervals))
             used.add(str(path))
     opening_start=cues[0][1]+.15
+    if 'site-ixi-home' in available:
+        # Cover the full opening sentence and at least the reported 0–2s banner.
+        opening_start=max(3.2,opening_start)
+        add(1,INTRO_SITE,0.,opening_start,1.,20.)
     opening_end=min(30.,cues[3][0]-.5,length-6)
     add(1,OPENING,opening_start,opening_end,5.,8.)
     for number,shots in PLAN.items():
@@ -199,7 +209,7 @@ def montage(source,dest,cues,root,report):
     if (v['width'],v['height'])!=(1920,1080):raise ValueError('Expected full-height 1080p documentary.')
     length=duration(meta);frames=round(float(v.get('duration',length))*FPS)
     if v.get('r_frame_rate')=='30/1' and str(v.get('nb_frames','')).isdigit():frames=int(v['nb_frames'])
-    slugs={s[0] for entries in [OPENING,*PLAN.values(),*GAP_PLAN.values()] for s in entries}
+    slugs={s[0] for entries in [INTRO_SITE,OPENING,*PLAN.values(),*GAP_PLAN.values()] for s in entries}
     available={s:x for s in slugs if (x:=latest_demo(root,s))}
     cuts=plan_cuts(cues,length,available)
     if not cuts:raise ValueError('No matching clean horizontal app recordings found in '+str(root))
@@ -390,6 +400,8 @@ def edit_existing(requested='latest'):
         saved=preserve_tracks(srt,diag)
         from .history_classics import ensure_classics
         ensure_classics(demos_root())
+        if not latest_demo(demos_root(),'site-ixi-home'):
+            raise ValueError('Clean homepage capture missing; rerun with IXI_CAPTURE_CLASSICS=1 and check the browser capture log.')
         cuts=montage(master,video,cues,demos_root(),diag/'history-montage.json')
         removed=json.loads((diag/'history-montage.json').read_text())['removed_pauses']
         write_montage_tracks(saved,dest,removed)

@@ -17,7 +17,7 @@ CLASSICS={
     'tree':'#play','micworld':'#play','stocksynth':'#play',
 }
 ARCHIVES=('ixiquarks',)
-SITES={'thor':'https://users.sussex.ac.uk/~thm21/'}
+SITES={'ixi-home':'https://www.ixi-audio.net/','thor':'https://users.sussex.ac.uk/~thm21/'}
 
 def classic_url(slug):
     base=os.environ.get('IXI_CLASSIC_WEB_ROOT','https://www.ixi-audio.net/classic-web-port/')
@@ -57,7 +57,32 @@ class ClassicsRecorder(WebRecorder):
         finally:part.unlink(missing_ok=True)
         print('Archive screenshot:',dest,flush=True)
 
+    def record_home(self,dest):
+        # The real homepage rendered by Chromium, not an X11 screenshot.
+        # A page compositor screenshot cannot contain browser-level ESC UI.
+        page=self.page
+        response=page.goto(SITES['ixi-home'],wait_until='load',timeout=90000)
+        if response is not None and not response.ok:raise RuntimeError('HTTP '+str(response.status))
+        page.locator('frame[name="body"]').wait_for(state='attached',timeout=20000)
+        frame=page.frame(name='body')
+        if frame is None:raise RuntimeError('Original ixi homepage body frame missing')
+        frame.locator('body').wait_for(state='attached')
+        page.wait_for_timeout(1200)
+        self.check_windowed_capture()
+        still=self.folder/'ixi-home.png'
+        page.screenshot(path=str(still))
+        part=dest.with_suffix('.part.mp4')
+        try:
+            sp.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-loop','1','-framerate','30',
+                '-i',str(still),'-t','24','-an','-vf','scale=1920:1080,setsar=1',
+                '-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p',
+                '-movflags','+faststart',str(part)],check=True)
+            part.replace(dest)
+        finally:part.unlink(missing_ok=True)
+        print('Clean intro homepage:',dest,flush=True)
+
     def record_site(self,slug,dest):
+        if slug=='ixi-home':return self.record_home(dest)
         # Actual personal homepage in a normal Chromium viewport. No website
         # soundtrack is manufactured or imported.
         page=self.page
@@ -94,6 +119,45 @@ class ClassicsRecorder(WebRecorder):
             write_sample(sample,'Mist',4.)
             page.locator('#file').set_input_files(str(sample))
             page.wait_for_function("document.querySelector('#sound')?.value === 'Mist'")
+        elif slug=='crystals':
+            page.wait_for_function('() => running')
+            # Start playback alone creates no crystals. Populate via the actual
+            # UI using six visually separated anchors and varying samples.
+            page.locator('#rl').uncheck()
+            page.locator('#rc').check()
+            canvas=page.locator('#stage');box=canvas.bounding_box()
+            if not box:raise RuntimeError('SoundCrystals stage not visible')
+            points=[(.22,.24),(.48,.25),(.68,.35),(.30,.58),(.52,.67),(.74,.72),
+                    (.14,.45),(.45,.44),(.60,.54),(.37,.78),(.80,.48)]
+            count=0
+            for x,y in points:
+                px,py=box['x']+box['width']*x,box['y']+box['height']*y
+                if not page.evaluate('([x,y])=>document.elementFromPoint(x,y)===document.querySelector("#stage")',[px,py]):continue
+                page.mouse.click(px,py)
+                page.locator('#new').click()
+                page.wait_for_function('(n) => objects.length >= n',arg=count+1)
+                page.locator('#rot').check()
+                # Selected crystal has its own sound, level and orbital radii.
+                sound=page.locator('#sound')
+                n=sound.locator('option').count()
+                if n:sound.select_option(index=count%n)
+                for selector,fraction in (('#vol',.40),('#rh',.22+.04*(count%3)),('#rv',.18+.04*(count%2))):
+                    b=page.locator(selector).bounding_box()
+                    if b:page.mouse.click(b['x']+b['width']*fraction,b['y']+b['height']/2)
+                count+=1
+                if count==6:break
+            if count<4:raise RuntimeError('Could not populate the visible SoundCrystals stage')
+            page.wait_for_function('() => running && objects.length >= 4 && voiceSet.size > 0')
+        elif slug=='viruses':
+            page.wait_for_function('() => running')
+            # The original stage has five cells, but no moving viruses.
+            for i in range(5):
+                page.locator('#new').click()
+                page.wait_for_function('(n) => viruses.length >= n',arg=i+1)
+                sound=page.locator('#sound')
+                n=sound.locator('option').count()
+                if n:sound.select_option(index=i%n)
+            page.wait_for_function('() => running && viruses.length >= 5')
         elif slug=='connector':
             # The recovered pattern4 includes audio but starts with no actors.
             for i in (0,1,2):
@@ -172,6 +236,13 @@ class ClassicsRecorder(WebRecorder):
             if self.cap.poll() is not None:raise RuntimeError('Capture did not start')
             self.perform_instrument(slug,canvas)
         finally:self.close_capture()
+        if slug in ('crystals','viruses'):
+            import re
+            audio=sp.run(['ffmpeg','-hide_banner','-i',str(raw),'-vn','-af','volumedetect','-f','null','-'],
+                         check=True,capture_output=True,text=True).stderr
+            peak=re.search(r'max_volume:\s*(-?[\d.]+) dB',audio)
+            if not peak or float(peak[1])<-65:
+                raise RuntimeError(f'{slug} performance was silent; not caching an empty clip.')
         # The source pixels are never redrawn. Crop only in the montage.
         part=dest.with_suffix('.part.mp4')
         try:
@@ -185,7 +256,8 @@ class ClassicsRecorder(WebRecorder):
 
 def capture(root,slugs):
     root=root.resolve();root.mkdir(parents=True,exist_ok=True)
-    slugs=[s for s in slugs if s in (*CLASSICS,*ARCHIVES,*SITES) and not (root/(s+'.mp4')).is_file()]
+    from .history_montage import classic_clip_name
+    slugs=[s for s in slugs if s in (*CLASSICS,*ARCHIVES,*SITES) and not (root/classic_clip_name(s)).is_file()]
     if not slugs:return
     with tempfile.TemporaryDirectory(prefix='ixi-classics-') as tmp:
         rec=ClassicsRecorder('about:blank',Path(tmp))
@@ -193,19 +265,19 @@ def capture(root,slugs):
             rec.setup()
             for slug in slugs:
                 try:
-                    if slug in ARCHIVES:rec.record_archive(slug,root/(slug+'.mp4'))
-                    elif slug in SITES:rec.record_site(slug,root/(slug+'.mp4'))
-                    else:rec.record_clip(slug,root/(slug+'.mp4'))
+                    if slug in ARCHIVES:rec.record_archive(slug,root/classic_clip_name(slug))
+                    elif slug in SITES:rec.record_site(slug,root/classic_clip_name(slug))
+                    else:rec.record_clip(slug,root/classic_clip_name(slug))
                 except Exception as err:print(f'Classic {slug} skipped: {err}',flush=True)
         finally:rec.cleanup()
 
 def ensure_classics(root):
-    from .history_montage import OPENING,PLAN,GAP_PLAN,CLASSIC_CACHE
+    from .history_montage import INTRO_SITE,OPENING,PLAN,GAP_PLAN,CLASSIC_CACHE,classic_clip_name
     root=(root/CLASSIC_CACHE).resolve()
-    needed={s.split('-',1)[1] for shots in [OPENING,*PLAN.values(),*GAP_PLAN.values()] for s,_,_ in shots if s.startswith(('classic-','site-'))}
-    missing=[s for s in (*CLASSICS,*ARCHIVES,*SITES) if s in needed and not (root/(s+'.mp4')).is_file()]
+    needed={s.split('-',1)[1] for shots in [INTRO_SITE,OPENING,*PLAN.values(),*GAP_PLAN.values()] for s,_,_ in shots if s.startswith(('classic-','site-'))}
+    missing=[s for s in (*CLASSICS,*ARCHIVES,*SITES) if s in needed and not (root/classic_clip_name(s)).is_file()]
     if not missing or os.environ.get('IXI_CAPTURE_CLASSICS')=='0':return
-    print('Capturing missing classic ports (cached locally for future montages): '+', '.join(missing),flush=True)
+    print('Capturing missing or updated history footage (cached locally): '+', '.join(missing),flush=True)
     w,h=ClassicsRecorder.screen_size()
     cmd=['xvfb-run','-a','-s',f'-screen 0 {w}x{h}x24 -nolisten tcp',
          'dbus-run-session','--','env','-u','WAYLAND_DISPLAY','GDK_BACKEND=x11','GTK_USE_PORTAL=0',

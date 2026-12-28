@@ -51,16 +51,21 @@ class HistoryMontageTests(unittest.TestCase):
 
     def test_plan(self):
         cues=[[i*15,i*15+5,str(i)] for i in range(21)]
-        available={slug:(Path(slug+'.mp4'),85) for shots in [hm.OPENING,*hm.PLAN.values(),*hm.GAP_PLAN.values()] for slug,_,_ in shots}
+        available={slug:(Path(slug+'.mp4'),85) for shots in [hm.INTRO_SITE,hm.OPENING,*hm.PLAN.values(),*hm.GAP_PLAN.values()] for slug,_,_ in shots}
         cuts=hm.plan_cuts(cues,315,available)
         self.assertGreaterEqual(len(cuts),20)
-        opening=[c for c in cuts if c['scene']==1]
+        opening=[c for c in cuts if c['scene']==1 and c['app']!='site-ixi-home']
+        intro=cuts[0]
+        self.assertEqual(intro['app'],'site-ixi-home')
+        self.assertEqual(intro['start_frame'],0)
+        self.assertGreaterEqual(intro['end_frame'],3*30)
+        self.assertEqual(intro['end_frame'],opening[0]['start_frame'])
         self.assertEqual(len(opening),len(hm.OPENING))
         self.assertGreaterEqual(opening[0]['start_frame'],round(cues[0][1]*30))
         self.assertLessEqual(opening[-1]['end_frame'],900)
-        self.assertTrue(all(c['end_frame']-c['start_frame']>=5*30 for c in cuts))
+        self.assertTrue(all(c['end_frame']-c['start_frame']>=5*30 for c in cuts if c['app']!='site-ixi-home'))
         self.assertEqual(len({c['source'] for c in cuts}),len(cuts))
-        self.assertTrue(all(c['app'].startswith('classic-') for c in cuts if c['scene']<14 and c['app']!='site-thor'))
+        self.assertTrue(all(c['app'].startswith('classic-') for c in cuts if c['scene']<14 and not c['app'].startswith('site-')))
         self.assertFalse(any('fishtank' in c['app'] for c in cuts))
         principal={'classic-'+s for s in ('spindrum','lauki','grainbox','slicer','picker','connector','ixiquarks')}
         self.assertTrue(principal <= {c['app'] for c in cuts})
@@ -116,6 +121,38 @@ class HistoryMontageTests(unittest.TestCase):
             self.assertEqual(hm.audio_hash(src),hm.audio_hash(dst))
             self.assertLess(abs(hm.duration(hm.probe(src))-hm.duration(hm.probe(dst))),.12)
             self.assertTrue(report.is_file())
+    def test_intro_replaces_first_frame_and_keeps_original_audio(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t);root=p/'outputs';cache=root/hm.CLASSIC_CACHE;cache.mkdir(parents=True)
+            site=cache/'ixi-home.mp4';src=p/'history.mp4';dst=p/'edited.mp4'
+            hm.ff('-f','lavfi','-i','color=blue:s=1920x1080:r=30','-t','12','-an',
+                  '-c:v','libx264','-preset','ultrafast','-threads','3',site)
+            hm.ff('-f','lavfi','-i','color=red:s=1920x1080:r=30',
+                  '-f','lavfi','-i','sine=frequency=370:sample_rate=48000',
+                  '-t','14','-ac','2','-c:a','aac','-c:v','libx264','-preset','ultrafast','-threads','3',src)
+            cues=[[0,4,'intro']]+[[4.2+i*.4,4.3+i*.4,str(i)] for i in range(20)]
+            with patch.dict(hm.PLAN,{},clear=True),patch.object(hm,'OPENING',[]):
+                cuts=hm.montage(src,dst,cues,root,p/'report.json')
+            self.assertEqual(cuts[0]['app'],'site-ixi-home')
+            rgb=subprocess.check_output(['ffmpeg','-v','error','-ss','0.2','-i',str(dst),
+                '-frames:v','1','-vf','scale=1:1','-pix_fmt','rgb24','-f','rawvideo','-'])
+            self.assertGreater(rgb[2],rgb[0])
+            self.assertEqual(hm.audio_hash(src),hm.audio_hash(dst))
+
+    def test_empty_classic_caches_are_not_reused(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t);folder=root/hm.CLASSIC_CACHE;folder.mkdir()
+            for slug in ('crystals','viruses'):
+                (folder/(slug+'.mp4')).touch()
+                self.assertIsNone(hm.latest_demo(root,'classic-'+slug))
+                new=folder/hm.classic_clip_name(slug);new.touch()
+                meta={'streams':[{'codec_type':'video','width':1920,'height':1080},
+                                 {'codec_type':'audio','channels':2}],'format':{'duration':'20'}}
+                with patch.object(hm,'probe',return_value=meta):
+                    source=hm.latest_demo(root,'classic-'+slug)
+                self.assertEqual(source[0],new)
+
     def test_archive_has_no_invented_audio(self):
         from engine.history_classics import archive_url
         with tempfile.TemporaryDirectory() as t:
