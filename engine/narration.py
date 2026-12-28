@@ -83,7 +83,7 @@ def standard_synth(language):
         backend=os.environ.get('IXI_BASQUE_ENGINE','aholab' if legacy else 'styletts2')
         if backend=='styletts2':
             speaker=os.environ.get('IXI_STYLETTS_SPEAKER','maider')
-            synth=StyleTTS(speaker=speaker);synth.check()
+            synth=StyleTTS(speaker=speaker);synth.check(allow_cached=True)
             return synth,(f'Basque narration: HiTZ StyleTTS2, {speaker.title()} reference speaker '
                           '(UPV/EHU / HiTZ). https://huggingface.co/HiTZ/StyleTTS2-eu')
         if backend!='aholab':raise ValueError('IXI_BASQUE_ENGINE must be aholab or styletts2.')

@@ -447,3 +447,5 @@ All normal horizontal captures now pre-synthesize the actual script using Piper 
 - Maider (HiTZ StyleTTS2) selected as the default for horizontal Txalaparta narration after user audition. Existing explicit VITS/Piper configurations remain supported, and English Alba and vertical demos are unchanged. Actual local model synthesis and recording still need verification.
 
 - Fixed StyleTTS2 installation after a successful dependency install: the actual published Hugging Face YAML filename differs from the model card; download the verified filename and keep the local upstream path. Existing installations resume at the model downloads, sharing cached weights via hard links where possible.
+
+- Added exact-text pre-generated StyleTTS2 cue support and a Txalaparta voice export command so users on slow connections can download only matched speech WAVs. The upstream checkout does not contain its documented reference WAVs; use the official samples from the model repository as speaker references. Basque punctuation and the web URL are adapted for the phonemizer without changing displayed subtitles.

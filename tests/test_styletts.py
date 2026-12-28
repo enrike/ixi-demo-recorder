@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 import wave
 from engine.narration import PreparedSpeech, standard_synth
-from engine.styletts import FILES, MODEL_DIR
+from engine.styletts import FILES, MODEL_DIR, StyleTTS
 
 class BatchVoice:
     def __init__(self):self.calls=[]
@@ -22,7 +22,20 @@ class StyleTTSTests(unittest.TestCase):
         self.assertEqual(FILES['config_basque_multispeaker_phoneme_wavlm.yml'],
                          MODEL_DIR/'config_basque_multispeaker_phoneme_wavlm_800_2nd_normal.yml')
         self.assertEqual(set(FILES),{'config_basque_multispeaker_phoneme_wavlm.yml',
-                                    'epoch_2nd_00030.pth','epoch_00200.pth','step_4000000.t7'})
+                                    'epoch_2nd_00030.pth','epoch_00200.pth','step_4000000.t7',
+                                    'sample_maider.wav','sample_antton.wav'})
+    def test_cached_batch_without_model(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);synth=StyleTTS(root,'maider')
+            text='Kaixo.';clip=synth.cue_path(text)
+            clip.parent.mkdir(parents=True)
+            BatchVoice().batch([(text,clip)])
+            synth.check(allow_cached=True)
+            out=root/'copy.wav'
+            synth(text,out)
+            self.assertEqual(clip.read_bytes(),out.read_bytes())
+            with self.assertRaisesRegex(ValueError,'not installed'):
+                synth('Agur.',root/'missing.wav')
     def test_prepare_once(self):
         with tempfile.TemporaryDirectory() as t:
             voice=BatchVoice()
@@ -36,14 +49,14 @@ class StyleTTSTests(unittest.TestCase):
         with patch.dict(os.environ,{'IXI_BASQUE_ENGINE':'styletts2','IXI_STYLETTS_SPEAKER':'antton'}):
             synth,credit=standard_synth('eu')
         style.assert_called_once_with(speaker='antton')
-        synth.check.assert_called_once()
+        synth.check.assert_called_once_with(allow_cached=True)
         self.assertIn('Antton',credit)
     @patch('engine.narration.StyleTTS')
     def test_default(self,style):
         with patch.dict(os.environ,{},clear=True):
             synth,credit=standard_synth('eu')
         style.assert_called_once_with(speaker='maider')
-        synth.check.assert_called_once()
+        synth.check.assert_called_once_with(allow_cached=True)
         self.assertIn('Maider',credit)
     @patch('engine.narration.aholab_synth')
     def test_legacy(self,aholab):

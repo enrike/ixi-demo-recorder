@@ -736,3 +736,15 @@ Set `IXI_STYLETTS_SPEAKER=antton` for the other StyleTTS2 speaker. To return to
 Aholab VITS use `IXI_BASQUE_ENGINE=aholab`. English and vertical videos
 are unaffected. The model is loaded once for all narration cues before capture.
 No models, auditions or videos are committed or uploaded by these commands.
+
+#### Use pre-generated Txalaparta speech on a slow connection
+
+A matching cue archive generated with `python export_txalaparta_voice.py txalaparta-styletts2-maider.zip` contains only the spoken WAVs and manifest, not neural weights. Extract it into:
+
+```sh
+mkdir -p ~/.local/share/ixi-demo-recorder/styletts2/cues/maider
+unzip /path/to/txalaparta-styletts2-maider.zip -d ~/.local/share/ixi-demo-recorder/styletts2/cues/maider
+./record-demo.sh txalaparta
+```
+
+With a complete matching archive, no model installation or remote API is required. Each cue is selected by the hash of its exact current spoken text; a changed or missing cue requires the installed model rather than silently using different speech. English and vertical videos remain unaffected.
