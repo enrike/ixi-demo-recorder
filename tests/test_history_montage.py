@@ -17,7 +17,10 @@ class HistoryMontageTests(unittest.TestCase):
         self.assertLessEqual(opening[-1]['end_frame'],900)
         self.assertTrue(all(c['start_frame']>=round(cues[c['scene']-1][1]*30) for c in cuts if c['scene'] in hm.GAP_PLAN))
         self.assertTrue(any(c['view']=='detail' for c in cuts))
-        self.assertTrue(all(c['start_frame']>=round(cues[c['scene']-1][0]*30)+45 for c in cuts))
+        self.assertTrue(all(c['start_frame']>=round(cues[c['scene']-1][0]*30)+45 for c in cuts if c['scene']!=18))
+        self.assertTrue(all(c['app'].startswith('classic-') for c in cuts if c['scene']<14))
+        self.assertFalse(any('fishtank' in c['app'] for c in cuts))
+        self.assertEqual(sum(c['app']=='lauki' for c in cuts),1)
         self.assertTrue(all(a['end_frame']<=b['start_frame'] for a,b in zip(cuts,cuts[1:])))
         self.assertTrue(all(c['end_frame']<309*30 for c in cuts))
         self.assertEqual(hm.plan_cuts(cues,315,{}),[])
@@ -48,4 +51,37 @@ class HistoryMontageTests(unittest.TestCase):
             self.assertEqual(hm.audio_hash(src),hm.audio_hash(dst))
             self.assertLess(abs(hm.duration(hm.probe(src))-hm.duration(hm.probe(dst))),.12)
             self.assertTrue(report.is_file())
+    def test_audio_bed(self):
+        import wave
+        from array import array
+        from engine.history_audio import gaps,closest_offset,write_bed
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t);clip=p/'app.wav';bed=p/'bed.wav'
+            hm.ff('-f','lavfi','-i','sine=frequency=700:sample_rate=48000','-t','8','-ac','2',clip)
+            safe=gaps([[2,4,'voice']],8)
+            offset=closest_offset(2,8,2,safe,0,6)
+            self.assertTrue(offset>=4.35)
+            cut=dict(start_frame=30,end_frame=150,source_start=0,audio_source=str(clip),audio_intervals=[(0,1.65),(4.35,8)])
+            written=write_bed(bed,[cut],[[1,2.7,'history speech']],7,30)
+            self.assertAlmostEqual(written,1.65,places=2)
+            with wave.open(str(bed)) as f:
+                self.assertEqual(f.getnchannels(),2)
+                self.assertEqual(f.getnframes(),7*48000)
+                pcm=array('h',f.readframes(f.getnframes()))
+            self.assertTrue(any(pcm[48000*2:2*48000*2]))
+            self.assertFalse(any(pcm[3*48000*2:]))
+    def test_mixed_montage(self):
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t);root=p/'outputs';app=root/'history-classics';app.mkdir(parents=True)
+            clip=app/'tree.mp4';src=p/'history.mp4';dst=p/'edited.mp4'
+            for path,color,freq,seconds in [(clip,'blue',700,12),(src,'red',370,14)]:
+                hm.ff('-f','lavfi','-i','color='+color+':s=1920x1080:r=30','-f','lavfi','-i',f'sine=frequency={freq}:sample_rate=48000',
+                    '-t',str(seconds),'-ac','2','-c:a','aac','-c:v','libx264','-preset','ultrafast','-threads','3',path)
+            starts=[0,.2,.4,.6,7.8]+[8+i*.35 for i in range(16)]
+            cues=[[x,x+.1,str(i)] for i,x in enumerate(starts)]
+            with patch.dict(hm.PLAN,{4:[('classic-tree',.4,'detail')]},clear=True),patch.object(hm,'OPENING',[]),patch.dict(hm.GAP_PLAN,{},clear=True):
+                hm.montage(src,dst,cues,root,p/'report.json')
+            self.assertNotEqual(hm.audio_hash(src),hm.audio_hash(dst))
+            self.assertGreater(json.loads((p/'report.json').read_text())['seconds_of_app_audio'],3)
+            self.assertEqual(next(x for x in hm.probe(dst)['streams'] if x['codec_type']=='audio')['channels'],2)
 if __name__=='__main__':unittest.main()

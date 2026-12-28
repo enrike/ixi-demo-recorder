@@ -416,6 +416,10 @@ def main():
     if folder.exists() and any(folder.iterdir()):
         p.error(f'Output directory is not empty: {folder}. Choose a new directory.')
     test_one(a.app,a.vertical)
+    if a.app=='ixi-history':
+        from engine.history_classics import ensure_classics
+        from engine.history_montage import demos_root
+        ensure_classics(demos_root())
     print(f'Capturing {cls.app_name} {cls.version} into {folder}',flush=True)
     # Start D-Bus after Xvfb has set DISPLAY; keep the real desktop untouched.
     w,h=cls.screen_size() if web else (1800,1040)

@@ -1,4 +1,4 @@
-"""Edit genuine local demonstration footage into the documentary without touching audio."""
+"""Edit genuine local demonstration footage into the documentary with genuine app sound under the documentary narration."""
 from pathlib import Path
 import json
 import os
@@ -7,41 +7,38 @@ import subprocess as sp
 import tempfile
 from datetime import datetime
 from .captions import NARRATED_LAYOUT, read_srt
+from .history_audio import gaps, closest_offset, write_bed
 
 FPS=30
 ROOT=Path(__file__).resolve().parents[1]
-# The very first spoken sentence establishes the actual website. Then show
-# a brisk visual overture of the present-day instruments, returning around 30s.
+# Begin with the historical ports; the contemporary instruments arrive in scene 14.
 OPENING=[
-    ('clinamen',.28,'detail'),('lauki',.25,'detail'),('spindrum',.32,'detail'),
-    ('slicer',.31,'detail'),('stocksynth',.31,'detail'),('grainbox',.27,'detail'),
-    ('fishtank',.25,'detail'),('ixilang',.25,'detail'),('txalaparta',.32,'detail'),
+    ('classic-funboxes',.25,'detail'),('classic-worms',.52,'detail'),
+    ('classic-crystals',.35,'detail'),('classic-viruses',.45,'detail'),
+    ('classic-tree',.37,'detail'),('classic-micworld',.40,'detail'),
+    ('classic-spindrum',.48,'detail'),('classic-stocksynth',.42,'detail'),
 ]
-# Instrument-specific chapters can show moving interfaces while the narration
-# is speaking. Full shots establish each instrument, details reveal its action.
 PLAN={
-    4:[('lauki',.38,'detail'),('fishtank',.51,'detail'),('clinamen',.35,'full')],
-    5:[('lauki',.54,'full'),('spindrum',.48,'detail'),('slicer',.42,'full')],
-    8:[('ixilang',.35,'full'),('ixilang',.49,'detail')],
-    10:[('txalaparta',.48,'full'),('txalaparta',.68,'detail')],
+    4:[('classic-crystals',.66,'full'),('classic-micworld',.76,'detail')],
+    5:[('classic-spindrum',.25,'full'),('classic-slicer',.42,'full')],
+    8:[('classic-tree',.65,'detail'),('classic-stocksynth',.65,'full')],
     14:[('clinamen',.42,'detail'),('stocksynth',.42,'full'),('grainbox',.40,'detail')],
-    15:[('grainbox',.47,'detail'),('spindrum',.68,'detail'),('lauki',.62,'full')],
+    15:[('slicer',.47,'detail'),('spindrum',.68,'full')],
     16:[('slicer',.58,'detail'),('lauki',.7,'detail'),('spindrum',.57,'full'),
         ('stocksynth',.65,'detail'),('grainbox',.62,'full')],
-    18:[('ixilang',.62,'detail'),('fishtank',.7,'full'),('fishtank',.76,'detail')],
-    20:[('clinamen',.65,'full'),('lauki',.79,'detail'),('fishtank',.85,'detail')],
+    17:[('classic-funboxes',.65,'full'),('classic-viruses',.66,'detail')],
+    18:[('ixilang',.35,'full'),('ixilang',.65,'detail'),('txalaparta',.48,'full')],
+    20:[('clinamen',.65,'full'),('grainbox',.79,'detail'),('spindrum',.85,'detail')],
 }
-# Historical archive/person chapters retain the website during their spoken
-# text. Contemporary cutaways in the pauses are identified as current versions.
 GAP_PLAN={
-    6:[('spindrum',.39,'detail'),('lauki',.47,'detail')],
-    7:[('grainbox',.35,'detail'),('stocksynth',.36,'detail')],
-    9:[('fishtank',.57,'detail'),('ixilang',.53,'detail')],
-    11:[('txalaparta',.76,'detail'),('clinamen',.50,'detail')],
-    12:[('ixilang',.72,'detail')],
-    13:[('clinamen',.58,'detail'),('spindrum',.72,'detail')],
-    17:[('fishtank',.63,'detail'),('ixilang',.81,'detail')],
-    19:[('lauki',.83,'detail'),('slicer',.72,'detail')],
+    6:[('classic-worms',.66,'detail'),('classic-viruses',.6,'detail')],
+    7:[('classic-slicer',.6,'detail'),('classic-tree',.28,'full')],
+    9:[('classic-funboxes',.67,'detail'),('classic-micworld',.75,'detail')],
+    10:[('classic-crystals',.63,'detail')],
+    11:[('classic-micworld',.6,'full')],
+    12:[('classic-stocksynth',.72,'detail')],
+    13:[('classic-spindrum',.75,'detail')],
+    19:[('classic-worms',.83,'detail'),('classic-slicer',.72,'detail')],
 }
 
 def ff(*args):
@@ -58,12 +55,33 @@ def narrated(path):
     except (OSError,ValueError,KeyError):return False
 
 def latest_demo(root,slug):
+    if slug.startswith('classic-'):
+        path=root/'history-classics'/(slug[8:]+'.mp4')
+        if not path.is_file():return None
+        try:
+            meta=probe(path);v=next(s for s in meta['streams'] if s['codec_type']=='video')
+            if (v['width'],v['height'])==(1920,1080) and duration(meta)>10:
+                return path,duration(meta),path,[(0.,duration(meta))]
+        except (ValueError,KeyError,StopIteration,sp.CalledProcessError):pass
+        return None
     candidates=sorted((root/slug).glob('*/*-demo-hybrid.mp4'),key=lambda p:p.stat().st_mtime,reverse=True)
     for path in candidates:
         if not narrated(path):continue
         try:
             meta=probe(path);v=next(s for s in meta['streams'] if s['codec_type']=='video')
-            if (v['width'],v['height'])==(1920,1080) and duration(meta)>24:return path,duration(meta)
+            seconds=duration(meta)
+            if (v['width'],v['height'])!=(1920,1080) or seconds<=24:continue
+            stem=path.parent/'diagnostics/app-audio.m4a'
+            if stem.is_file() and abs(duration(probe(stem))-seconds)<.2:
+                return path,seconds,stem,[(0.,seconds)]
+            # Existing demos: never sample a second narrator. SRTs contain exact speech timings.
+            lang=json.loads((path.parent/'diagnostics/landscape-layout.json').read_text()).get('primary_language','en')
+            captions=path.with_name(path.name.removesuffix('-hybrid.mp4')+'-'+lang+'.srt')
+            safe=[]
+            if captions.is_file():
+                try:safe=gaps(read_srt(captions),seconds)
+                except (OSError,ValueError):pass
+            return path,seconds,path,safe
         except (ValueError,KeyError,StopIteration,sp.CalledProcessError):continue
     return None
 
@@ -78,12 +96,16 @@ def plan_cuts(cues,length,available):
         while len(choices)>1 and (last-first)/len(choices)<min_seconds*FPS:choices.pop()
         for i,(slug,fraction,mode) in enumerate(choices):
             lo=first+round((last-first)*i/len(choices));hi=first+round((last-first)*(i+1)/len(choices))
-            path,seconds=available[slug]
+            path,seconds,*audio=available[slug]
             clip=(hi-lo)/FPS
-            if seconds<clip+15:continue
-            offset=8+(seconds-8-7-clip)*fraction
+            classic=slug.startswith('classic-')
+            left,right=(1.,1.) if classic else (8.,7.)
+            if seconds<clip+left+right:continue
+            offset=left+(seconds-left-right-clip)*fraction
+            audio_source,intervals=audio if audio else (path,[])
+            offset=closest_offset(offset,seconds,clip,intervals,left,seconds-right-clip)
             cuts.append(dict(scene=number,app=slug,start_frame=lo,end_frame=hi,source=str(path),
-                             source_start=round(offset,3),view=mode))
+                             source_start=round(offset,3),view=mode,audio_source=str(audio_source),audio_intervals=intervals))
     # Do not obscure the first sentence or overlap the first instrument chapter.
     opening_start=cues[0][1]+.15
     opening_end=min(30.,cues[3][0]-.5,length-6)
@@ -95,6 +117,8 @@ def plan_cuts(cues,length,available):
         end=min(next_start-.35,length-6)
         count=sum(1 for slug,_,_ in shots if slug in available)
         start=max(a+1.5,end-4.3*count)
+        if number==18 and count:
+            start=a;end=min(next_start,length-6)
         add(number,shots,start,end)
     for number,shots in GAP_PLAN.items():
         a,b,_=cues[number-1];next_start=cues[number][0]
@@ -130,12 +154,12 @@ def montage(source,dest,cues,root,report):
             if view=='detail':
                 # A closer center crop of the phone recording and stronger
                 # detail zoom for the unusually wide moving fields.
-                cw,ch=(960,540) if app=='txalaparta' else (1280,720) if app in ('fishtank','clinamen') else (1440,810)
+                cw,ch=(960,540) if app=='txalaparta' else (1280,720) if app=='clinamen' else (1440,810)
                 filt=f'crop={cw}:{ch}:(iw-ow)/2:(ih-oh)/2,scale=1920:1080:flags=lanczos,'+filt
-            # Explicitly label current versions when illustrating the historical era.
-            if scene and (scene<14 or scene in GAP_PLAN):
-                names={'ixilang':'ixi lang','fishtank':'FishTank','stocksynth':'StockSynth','grainbox':'GrainBox','spindrum':'SpinDrum'}
-                label=names.get(app,app.capitalize())+' - current version'
+            if app and app.startswith('classic-'):
+                names={'funboxes':'FunBoxes','micworld':'micWorld','stocksynth':'StockSynth','spindrum':'SpinDrum'}
+                slug=app[8:]
+                label=names.get(slug,slug.capitalize())+' - classic version'
                 filt+=f",drawtext=text='{label}':fontcolor=white:fontsize=28:box=1:boxcolor=black@0.60:boxborderw=9:x=32:y=32"
             ff('-ss',f'{offset:.6f}','-i',path,'-map','0:v:0','-an','-vf',filt,
                '-frames:v',count,'-c:v','libx264','-preset','veryfast','-crf','18','-threads','3',
@@ -153,16 +177,25 @@ def montage(source,dest,cues,root,report):
         segment(source,cursor/FPS,frames-cursor,'full')
         playlist=tmp/'parts.txt';playlist.write_text(''.join(f"file '{p.name}'\nduration {count/FPS:.9f}\n" for p,count in segments))
         result=tmp/'result.mp4'
-        ff('-f','concat','-safe','0','-i',playlist,'-i',source,'-map','0:v:0','-map','1:a:0',
-           '-c','copy','-movflags','+faststart',result)
+        bed=tmp/'app-audio.wav'
+        audio_seconds=write_bed(bed,cuts,cues,length,FPS)
+        if audio_seconds:
+            ff('-f','concat','-safe','0','-i',playlist,'-i',source,'-i',bed,
+               '-filter_complex','[1:a:0][2:a:0]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.76:level=0:latency=1[a]',
+               '-map','0:v:0','-map','[a]','-c:v','copy','-c:a','aac','-b:a','256k','-movflags','+faststart',result)
+        else:
+            ff('-f','concat','-safe','0','-i',playlist,'-i',source,'-map','0:v:0','-map','1:a:0',
+               '-c','copy','-movflags','+faststart',result)
         result_meta=probe(result)
         result_video=next(x for x in result_meta['streams'] if x['codec_type']=='video')
-        if int(result_video['nb_frames'])!=frames or abs(duration(result_meta)-length)>.12 or audio_hash(result)!=audio_hash(source):
-            raise RuntimeError('Montage altered documentary duration or audio. Original retained.')
+        result_audio=next(x for x in result_meta['streams'] if x['codec_type']=='audio')
+        if (int(result_video['nb_frames'])!=frames or abs(duration(result_meta)-length)>.12
+            or result_audio.get('channels')!=2 or (not audio_seconds and audio_hash(result)!=audio_hash(source))):
+            raise RuntimeError('Montage altered documentary duration or stereo. Original retained.')
         result.replace(dest)
     Path(report).write_text(json.dumps({'source':str(source),'cuts':cuts,
         'seconds_of_cutaways':sum((x['end_frame']-x['start_frame'])/FPS for x in cuts),
-        'missing_apps':sorted(slugs-set(available))},indent=2)+'\n')
+        'seconds_of_app_audio':round(audio_seconds,2),'missing_apps':sorted(slugs-set(available))},indent=2)+'\n')
     return cuts
 
 def demos_root():
@@ -190,6 +223,8 @@ def edit_existing(requested='latest'):
     diag=dest/'diagnostics';diag.mkdir()
     video=dest/source.name
     try:
+        from .history_classics import ensure_classics
+        ensure_classics(demos_root())
         cuts=montage(source,video,cues,demos_root(),diag/'history-montage.json')
         for p in srt+[old/'YouTube.txt',old/'diagnostics/landscape-layout.json']:
             shutil.copyfile(p,(diag if p.suffix=='.json' else dest)/p.name)

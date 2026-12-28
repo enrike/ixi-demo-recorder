@@ -289,6 +289,8 @@ class Recorder:
             write_captions([[e['start'],e['end'],cue[2]] for e,cue in zip(events,self.cues)],
                            self.folder,self.prefix,self.translations)
             self.description+='\n'+self.voice_credit+'\n'
+            if not hasattr(self,'edit_picture'):
+                run('ffmpeg','-hide_banner','-loglevel','error','-y','-i',clean,'-map','0:a:0','-c:a','copy',self.diagnostic/'app-audio.m4a')
             clean.unlink(missing_ok=True)
             if hasattr(self,'edit_picture'):self.edit_picture(candidate,events)
         meta=json.loads(output('ffprobe','-v','error','-show_streams','-show_format','-of','json',candidate));(self.diagnostic/'ffprobe.json').write_text(json.dumps(meta,indent=2))

@@ -23,7 +23,7 @@ C14="In 2026, the oldest applications began to return in new and expanded versio
 C15="Rebuilt in C++/JUCE for Windows, macOS and Linux: standalone and VST3, LV2 or AU plug-ins."
 C16="Slicer, Lauki, SpinDrum, StockSynth and GrainBox are available in experimental new builds."
 C17="Classic web ports preserve earlier interfaces and ideas for research and experimentation."
-C18="ixi lang and FishTank can now be explored directly in a modern browser."
+C18="ixi lang and other musical experiments can now be explored directly in a modern browser."
 C19="The archive retains its original visual identity and historical material, including old references."
 C20="Twenty-five years after the first tools, the question remains: what else can a musical instrument be?"
 C21="Explore the software and its history at www.ixi-audio.net."
@@ -46,7 +46,7 @@ TRANSLATIONS={
     C15:["Reconstruidos en C++/JUCE para Windows, macOS y Linux: autónomos y plugins VST3, LV2 o AU.","Endurbyggð í C++/JUCE fyrir Windows, macOS og Linux: sjálfstæð forrit og VST3, LV2 eða AU viðbætur.","C++/JUCE bidez berreraikiak Windows, macOS eta Linuxerako: autonomoak eta VST3, LV2 edo AU pluginak."],
     C16:["Slicer, Lauki, SpinDrum, StockSynth y GrainBox cuentan con nuevas versiones experimentales.","Slicer, Lauki, SpinDrum, StockSynth og GrainBox eru fáanleg í nýjum tilraunaútgáfum.","Slicer, Lauki, SpinDrum, StockSynth eta GrainBox-en bertsio esperimental berriak eskuragarri daude."],
     C17:["Las versiones web clásicas preservan interfaces e ideas anteriores para la investigación y la experimentación.","Klassísku vefútgáfurnar varðveita fyrri viðmót og hugmyndir til rannsókna og tilrauna.","Web bertsio klasikoek lehengo interfazeak eta ideiak gordetzen dituzte ikerketarako eta esperimentaziorako."],
-    C18:["ixi lang y FishTank se pueden explorar ahora directamente en un navegador moderno.","Nú má kanna ixi lang og FishTank beint í nútímavafra.","ixi lang eta FishTank orain zuzenean esplora daitezke arakatzaile moderno batean."],
+    C18:["ixi lang y otros experimentos musicales se pueden explorar ahora directamente en un navegador moderno.","Nú má kanna ixi lang og aðrar tónlistartilraunir beint í nútímavafra.","ixi lang eta beste musika-esperimentu batzuk zuzenean esplora daitezke orain arakatzaile moderno batean."],
     C19:["El archivo conserva su identidad visual y sus materiales históricos, incluidas las referencias antiguas.","Safnið varðveitir upprunalegt útlit sitt og sögulegt efni, þar á meðal eldri tilvísanir.","Artxiboak jatorrizko nortasun bisuala eta material historikoak gordetzen ditu, erreferentzia zaharrak barne."],
     C20:["Veinticinco años después de las primeras herramientas, sigue la pregunta: ¿qué más puede ser un instrumento musical?","Tuttugu og fimm árum eftir fyrstu verkfærin stendur spurningin enn: hvað annað getur hljóðfæri verið?","Lehen tresnetatik hogeita bost urtera, galderak bizirik dirau: zer gehiago izan daiteke musika-tresna bat?"],
     C21:["Explora el software y su historia en www.ixi-audio.net.","Kannaðu hugbúnaðinn og sögu hans á www.ixi-audio.net.","Arakatu softwarea eta haren historia www.ixi-audio.net helbidean."],
@@ -120,7 +120,7 @@ class IxiHistoryRecorder(WebRecorder):
         self.begin('15-platforms',C15);self.body('content/body_software.html');self.hold(11);self.end_scene()
         self.begin('16-five-instruments',C16);self.navigate('content/software.html');self.hold(12);self.end_scene()
         self.begin('17-classic-archive',C17);self.navigate('classic-web-port/');self.hold(6);self.scroll(400,False);self.hold(7);self.end_scene()
-        self.begin('18-web-ports',C18);self.body('content/body_software_ixilang.html');self.hold(6);self.navigate('https://enrike.ixi-audio.net/FishTank/');self.hold(7);self.end_scene()
+        self.begin('18-web-ports',C18);self.body('content/body_software_ixilang.html');self.hold(6);self.navigate('https://enrike.ixi-audio.net/Txalaparta/');self.hold(7);self.end_scene()
         self.begin('19-preservation',C19);self.archive('2005_2008');self.hold(7);self.scroll(300);self.hold(6);self.end_scene()
         self.begin('20-continuity',C20);self.navigate('content/about.html');self.hold(12);self.end_scene()
         self.begin('21-link',C21);self.navigate('');self.hold(8);self.end_scene();self.cues[-1][1]=self.elapsed()
@@ -142,7 +142,6 @@ class IxiHistoryRecorder(WebRecorder):
             edited.replace(candidate)
         except (ValueError,OSError,RuntimeError,subprocess.CalledProcessError) as err:
             edited.unlink(missing_ok=True)
-            (self.diagnostic/'history-montage.json').unlink(missing_ok=True)
             warning=f'History cutaways skipped; website-only recording retained: {err}'
             (self.diagnostic/'history-montage-warning.txt').write_text(warning+'\n')
             print(warning,flush=True)
