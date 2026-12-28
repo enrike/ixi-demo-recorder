@@ -59,7 +59,7 @@ class IxiHistoryRecorder(WebRecorder):
     audio_options={'target_lufs':-23.0,'maximum_true_peak':-6.0}
     title='ixi audio — 25 years of experimental musical instruments (2001–2026)'
     description=('A short history of ixi audio, founded in London in 2000 by Enrike Hurtado and Thor Magnusson. From early graphic instruments and the international workshops to ixiQuarks, ixi lang, independent artistic research and the 2026 software revival. Recorded from the actual website and its archives. Historical reconstructions and current applications remain experimental. Plug-in formats vary by platform (AU is macOS-only).\n\n'
-                 'https://www.ixi-audio.net/\nhttps://nime.org/proc/nime2005_magnusson/\nhttps://www.buchsenhausen.at/en/fellow/ixi-software-enrike-hurtado-und-thor-magnusson/\nhttps://www.ixi-audio.net/txalaparta/digital/index_es.html\nhttps://thormagnusson.github.io/threnoscope/\nhttps://iil.is/\nhttps://enrike.ixi-audio.net/\n')
+                 'https://www.ixi-audio.net/\nhttps://nime.org/proc/nime2005_magnusson/\nhttps://www.buchsenhausen.at/en/fellow/ixi-software-enrike-hurtado-und-thor-magnusson/\nhttps://www.ixi-audio.net/txalaparta/digital/index_es.html\nhttps://thormagnusson.github.io/threnoscope/\nhttps://users.sussex.ac.uk/~thm21/\nhttps://iil.is/\nhttps://enrike.ixi-audio.net/\n')
     translations=TRANSLATIONS;thumbnail_caption=C16
 
     def __init__(self,url,folder,soundtrack):
@@ -135,16 +135,26 @@ class IxiHistoryRecorder(WebRecorder):
         self.description+='\nSoundtrack: '+self.soundtrack.name+' (local audio supplied for this documentary; not the audio of the website).\n'
 
     def edit_picture(self,candidate,events):
-        from engine.history_montage import montage,demos_root,save_website_base
+        from engine.history_montage import (montage,demos_root,save_website_base,
+            preserve_tracks,write_montage_tracks,retime_cues,LANGS)
         import subprocess
         edited=self.diagnostic/'montage-candidate.mp4'
         cues=[[e['start'],e['end'],cue[2]] for e,cue in zip(events,self.cues)]
+        tracks=[self.folder/f'ixi-history-demo-{lang}.srt' for lang in LANGS]
+        saved=None
         try:
             master=save_website_base(candidate,self.diagnostic)
-            montage(master,edited,cues,demos_root(),self.diagnostic/'history-montage.json')
+            saved=preserve_tracks(tracks,self.diagnostic)
+            report=self.diagnostic/'history-montage.json'
+            montage(master,edited,cues,demos_root(),report)
+            removed=json.loads(report.read_text())['removed_pauses']
+            write_montage_tracks(saved,self.folder,removed)
+            delivery=retime_cues(self.cues,removed,strict=False)
             edited.replace(candidate)
+            self.delivery_cues=delivery
         except (ValueError,OSError,RuntimeError,subprocess.CalledProcessError) as err:
             edited.unlink(missing_ok=True)
+            if saved:write_montage_tracks(saved,self.folder,[])
             (self.diagnostic/'history-montage.json').unlink(missing_ok=True)
             warning=f'History cutaways skipped; website-only recording retained: {err}'
             (self.diagnostic/'history-montage-warning.txt').write_text(warning+'\n')

@@ -216,7 +216,7 @@ class Recorder:
             try:self.cap.wait(15)
             except sp.TimeoutExpired:self.cap.kill();self.cap.wait()
         self.cap=None
-    def audio_by_scene(self, path, duration, name='scene-audio.json'):
+    def audio_by_scene(self, path, duration, name='scene-audio.json', cues=None):
         """Log each recorded cue's audio level to help diagnose silent scenes.
 
         Levels are diagnostic, not pass/fail thresholds: an intro or an
@@ -224,7 +224,7 @@ class Recorder:
         checks remain mandatory.
         """
         report=[]
-        for start,end,caption in self.cues:
+        for start,end,caption in self.cues if cues is None else cues:
             end=min(end,duration)
             if end<=start:continue
             info=sp.run(['ffmpeg','-hide_banner','-ss',str(start),'-i',str(path),
@@ -298,7 +298,7 @@ class Recorder:
         loud=sp.run(['ffmpeg','-hide_banner','-i',str(candidate),'-vn','-af','volumedetect','-f','null','-'],capture_output=True,text=True,check=True).stderr
         (self.diagnostic/'volume.txt').write_text(loud);m=re.search(r'mean_volume:\s*(-?[\d.]+) dB',loud);p=re.search(r'max_volume:\s*(-?[\d.]+) dB',loud)
         duration=float(meta['format']['duration'])
-        self.audio_by_scene(candidate,duration)
+        self.audio_by_scene(candidate,duration,cues=getattr(self,'delivery_cues',None))
         if not m or not p or float(m[1])< -57 or float(p[1])>-0.1:raise RuntimeError('Audio silence or possible clipping: inspect diagnostics before delivery.')
         if duration<(25 if vertical else 60):raise RuntimeError('Capture too short.')
         # Detect a silent outro independently of the overall recording level.
@@ -317,7 +317,7 @@ class Recorder:
             (self.folder/'YouTube.txt').write_text(short_title+' #Shorts\n\n'+short_description+'\nSuggested visibility: Unlisted\n',encoding='utf-8')
         else:
             (self.folder/'YouTube.txt').write_text(self.title+'\n\n'+self.description+'\nSuggested visibility: Unlisted\n')
-        thumbnail_time=next(((a+b)/2 for a,b,text in self.cues if text==getattr(self,'thumbnail_caption',None)),35)
+        thumbnail_time=next(((a+b)/2 for a,b,text in getattr(self,'delivery_cues',self.cues) if text==getattr(self,'thumbnail_caption',None)),35)
         run('ffmpeg','-hide_banner','-loglevel','error','-y','-ss',str(min(thumbnail_time,duration-1)),'-i',candidate,'-frames:v','1',self.folder/'thumbnail-preview.jpg')
         if not vertical:
             (self.diagnostic/'landscape-layout.json').write_text(json.dumps({'layout':NARRATED_LAYOUT,'primary_language':language})+'\n')

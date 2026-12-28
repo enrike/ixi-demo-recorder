@@ -1,12 +1,13 @@
 """Edit genuine local demonstration footage into the documentary with genuine app sound under the documentary narration."""
 from pathlib import Path
 import json
+import math
 import os
 import shutil
 import subprocess as sp
 import tempfile
 from datetime import datetime
-from .captions import NARRATED_LAYOUT, read_srt
+from .captions import NARRATED_LAYOUT, read_srt, stamp
 from .history_audio import gaps, closest_offset, write_bed
 
 FPS=30
@@ -16,33 +17,26 @@ CLASSIC_CACHE='history-classics-windowed-v1'
 ROOT=Path(__file__).resolve().parents[1]
 # Begin with the historical ports; the contemporary instruments arrive in scene 14.
 OPENING=[
-    ('classic-spindrum',.32,'detail'),('classic-lauki',.58,'detail'),
-    ('classic-grainbox',.40,'detail'),('classic-slicer',.31,'detail'),
-    ('classic-picker',.46,'detail'),('classic-connector',.38,'detail'),
-    ('classic-ixiquarks',.20,'full'),('classic-funboxes',.45,'detail'),
+    ('classic-spindrum',.32,'full'),('classic-picker',.46,'full'),('classic-funboxes',.45,'detail'),
 ]
+# An instrument appears once, with time to see its action. The early
+# historical chapters are deliberately dominated by actual instruments.
 PLAN={
-    4:[('classic-picker',.65,'full'),('classic-connector',.65,'full')],
-    5:[('classic-lauki',.45,'full'),('classic-spindrum',.25,'full'),('classic-slicer',.42,'full')],
-    7:[('classic-ixiquarks',.35,'full'),('classic-ixiquarks',.55,'detail')],
-    8:[('classic-grainbox',.65,'full'),('classic-connector',.55,'detail')],
-    14:[('clinamen',.42,'detail'),('stocksynth',.42,'full'),('grainbox',.40,'detail')],
-    15:[('slicer',.47,'detail'),('spindrum',.68,'full')],
-    16:[('slicer',.58,'detail'),('lauki',.7,'detail'),('spindrum',.57,'full'),
-        ('stocksynth',.65,'detail'),('grainbox',.62,'full')],
-    17:[('classic-picker',.72,'detail'),('classic-grainbox',.7,'detail'),('classic-viruses',.66,'full')],
-    18:[('ixilang',.35,'full'),('ixilang',.65,'detail'),('txalaparta',.48,'full')],
-    20:[('clinamen',.65,'full'),('grainbox',.79,'detail'),('spindrum',.85,'detail')],
+    4:[('classic-connector',.38,'full')],
+    5:[('classic-lauki',.58,'full'),('classic-slicer',.31,'full')],
+    6:[('classic-crystals',.6,'detail'),('classic-viruses',.66,'full')],
+    7:[('classic-ixiquarks',.20,'full')],
+    8:[('classic-grainbox',.40,'full'),('classic-stocksynth',.42,'full')],
+    9:[('classic-worms',.67,'detail'),('classic-micworld',.6,'full')],
+    12:[('site-thor',.35,'full')],
+    14:[('clinamen',.42,'full')],
+    15:[('stocksynth',.42,'full'),('lauki',.7,'full')],
+    16:[('slicer',.58,'full'),('spindrum',.57,'full')],
+    17:[('classic-tree',.37,'full')],
+    18:[('ixilang',.35,'full'),('txalaparta',.48,'full')],
+    20:[('grainbox',.62,'full')],
 }
-GAP_PLAN={
-    6:[('classic-crystals',.6,'detail')],
-    9:[('classic-worms',.67,'detail'),('classic-funboxes',.67,'detail')],
-    10:[('classic-picker',.63,'detail')],
-    11:[('classic-micworld',.6,'full')],
-    12:[('classic-grainbox',.72,'detail')],
-    13:[('classic-connector',.75,'detail')],
-    19:[('classic-ixiquarks',.83,'detail'),('classic-slicer',.72,'detail')],
-}
+GAP_PLAN={}
 
 def ff(*args):
     sp.run(['ffmpeg','-hide_banner','-loglevel','error','-y',*map(str,args)],check=True)
@@ -58,8 +52,8 @@ def narrated(path):
     except (OSError,ValueError,KeyError):return False
 
 def latest_demo(root,slug):
-    if slug.startswith('classic-'):
-        path=root/CLASSIC_CACHE/(slug[8:]+'.mp4')
+    if slug.startswith(('classic-','site-')):
+        path=root/CLASSIC_CACHE/(slug.split('-',1)[1]+'.mp4')
         if not path.is_file():return None
         try:
             meta=probe(path);v=next(s for s in meta['streams'] if s['codec_type']=='video')
@@ -89,47 +83,111 @@ def latest_demo(root,slug):
     return None
 
 def plan_cuts(cues,length,available):
-    """Preserve the spoken opening, prioritize real apps, and fill voice gaps."""
+    """Use long, unique real shots, keeping the first line and final URL."""
     if len(cues)!=21:raise ValueError('History montage expects the current 21-scene documentary.')
-    cuts=[]
-    def add(number,shots,first,last,min_seconds=1.8):
-        choices=[entry for entry in shots if entry[0] in available]
+    cuts=[];used=set()
+    def add(number,shots,first,last,min_seconds=5.,max_seconds=11.):
+        choices=[entry for entry in shots if entry[0] in available and str(available[entry[0]][0]) not in used]
         first=round(first*FPS);last=round(last*FPS)
         if last-first < min_seconds*FPS or not choices:return
         while len(choices)>1 and (last-first)/len(choices)<min_seconds*FPS:choices.pop()
+        # Prefer actual footage during the spoken explanation, not only after it.
+        last=min(last,first+round(max_seconds*FPS*len(choices)))
         for i,(slug,fraction,mode) in enumerate(choices):
             lo=first+round((last-first)*i/len(choices));hi=first+round((last-first)*(i+1)/len(choices))
             path,seconds,*audio=available[slug]
+            if str(path) in used:continue
+            classic=slug.startswith(('classic-','site-'))
+            left,right=(.7,.7) if classic else (8.,7.)
+            hi=min(hi,lo+math.floor((seconds-left-right)*FPS))
             clip=(hi-lo)/FPS
-            classic=slug.startswith('classic-')
-            left,right=(1.,1.) if classic else (8.,7.)
-            if seconds<clip+left+right:continue
+            if clip<min_seconds:continue
             offset=left+(seconds-left-right-clip)*fraction
             audio_source,intervals=audio if audio else (path,[])
             offset=closest_offset(offset,seconds,clip,intervals,left,seconds-right-clip)
             cuts.append(dict(scene=number,app=slug,start_frame=lo,end_frame=hi,source=str(path),
                              source_start=round(offset,3),view=mode,audio_source=str(audio_source),audio_intervals=intervals))
-    # Do not obscure the first sentence or overlap the first instrument chapter.
+            used.add(str(path))
     opening_start=cues[0][1]+.15
     opening_end=min(30.,cues[3][0]-.5,length-6)
-    count=sum(1 for slug,_,_ in OPENING if slug in available)
-    opening_end=min(opening_end,opening_start+3.2*count)
-    add(1,OPENING,opening_start,opening_end,1.65)
+    add(1,OPENING,opening_start,opening_end,5.,8.)
     for number,shots in PLAN.items():
         a,b,_=cues[number-1];next_start=cues[number][0]
-        end=min(next_start-.35,length-6)
-        count=sum(1 for slug,_,_ in shots if slug in available)
-        start=max(a+1.5,end-4.3*count)
-        if number==18 and count:
-            start=a;end=min(next_start,length-6)
-        add(number,shots,start,end)
+        end=min(next_start-.30,length-6)
+        start=a+.15
+        # The Thor personal page is shown once, for a readable but brief interval.
+        if number==12:
+            end=min(end,start+7.)
+        if number==18:end=min(next_start,length-6)
+        add(number,shots,start,end,5.,11.)
     for number,shots in GAP_PLAN.items():
         a,b,_=cues[number-1];next_start=cues[number][0]
-        end=min(next_start-.35,length-6)
-        count=sum(1 for slug,_,_ in shots if slug in available)
-        start=max(b+.12,end-3.5*count)
-        add(number,shots,start,end)
+        add(number,shots,b+.15,min(next_start-.35,length-6),5.,11.)
     return sorted(cuts,key=lambda c:c['start_frame'])
+
+def website_pauses(cues,cuts,frames):
+    """Remove only unoccupied, non-spoken web pauses. Features and outro stay."""
+    removed=[]
+    for i,((_,end,_),(start,_,_)) in enumerate(zip(cues,cues[1:])):
+        lo=math.ceil((end+.45)*FPS);hi=math.floor((start-.35)*FPS)
+        # Preserve a brief readable view of Enrike's website near the end of chapter 11.
+        if i==10:hi=min(hi,math.floor((start-3.5)*FPS))
+        hi=min(hi,frames-6*FPS)
+        if hi<=lo:continue
+        pos=lo
+        for c in cuts:
+            a=max(lo,c['start_frame']);b=min(hi,c['end_frame'])
+            if b<=a:continue
+            if a-pos>1.5*FPS:removed.append((pos+8,a-8))
+            pos=max(pos,b)
+        if hi-pos>1.5*FPS:removed.append((pos+8,hi-8))
+    return removed
+
+def keep_ranges(frames,removed):
+    cursor=0;out=[]
+    for a,b in removed:
+        if not cursor<=a<b<=frames:raise ValueError('Invalid pause edit')
+        if a>cursor:out.append((cursor,a))
+        cursor=b
+    if cursor<frames:out.append((cursor,frames))
+    return out
+
+def timeline_time(seconds,removed):
+    frame=seconds*FPS
+    return (frame-sum(max(0,min(frame,b)-a) for a,b in removed))/FPS
+
+def retime_cues(cues,removed,strict=True):
+    out=[]
+    for a,b,text in cues:
+        if strict and any(a*FPS<y and b*FPS>x for x,y in removed):
+            raise ValueError('Pause edit would remove spoken words')
+        x,y=timeline_time(a,removed),timeline_time(b,removed)
+        if y>x:out.append([x,y,text])
+    return out
+
+def output_cut(c,removed):
+    result=dict(c,original_start_frame=c['start_frame'],original_end_frame=c['end_frame'])
+    result.update(start_frame=round(timeline_time(c['start_frame']/FPS,removed)*FPS),
+                  end_frame=round(timeline_time(c['end_frame']/FPS,removed)*FPS))
+    return result
+
+def audio_edit_filter(keep,mix):
+    """Trim stereo on the same integral frame/sample boundaries as the picture."""
+    rate=48000
+    prefix=('[1:a:0][2:a:0]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.76:level=0:latency=1,' if mix else '[1:a:0]')
+    if len(keep)==1 and keep[0][0]==0:
+        return prefix.rstrip(',')+'[a]' if mix else '[1:a:0]anull[a]'
+    n=len(keep)
+    parts=[prefix+'aresample=48000,asplit='+str(n)+''.join(f'[b{i}]' for i in range(n))]
+    for i,(a,b) in enumerate(keep):
+        count=(b-a)*rate//FPS
+        filters=f'atrim=start_sample={a*rate//FPS}:end_sample={b*rate//FPS},asetpts=PTS-STARTPTS'
+        fade=min(1680,count//4)
+        if i:filters+=f',afade=t=in:ss=0:ns={fade}'
+        if i<n-1:filters+=f',afade=t=out:ss={count-fade}:ns={fade}'
+        parts.append(f'[b{i}]'+filters+f'[p{i}]')
+    parts.append(''.join(f'[p{i}]' for i in range(n))+f'concat=n={n}:v=0:a=1[a]')
+    return ';'.join(parts)
 
 def audio_hash(path):
     return sp.check_output(['ffmpeg','-v','error','-i',str(path),'-map','0:a:0','-c:a','copy','-f','hash','-hash','sha256','-'])
@@ -145,6 +203,10 @@ def montage(source,dest,cues,root,report):
     available={s:x for s in slugs if (x:=latest_demo(root,s))}
     cuts=plan_cuts(cues,length,available)
     if not cuts:raise ValueError('No matching clean horizontal app recordings found in '+str(root))
+    removed=website_pauses(cues,cuts,frames)
+    keep=keep_ranges(frames,removed)
+    expected_frames=sum(b-a for a,b in keep)
+    retime_cues(cues,removed)  # verify no narration is removed before rendering
     with tempfile.TemporaryDirectory(prefix='ixi-history-montage-',dir=dest.parent) as tmp:
         tmp=Path(tmp);segments=[];cursor=0
         def segment(path,offset,count,view,scene=0,app=None):
@@ -170,21 +232,27 @@ def montage(source,dest,cues,root,report):
             actual=int(next(s for s in probe(f)['streams'] if s['codec_type']=='video')['nb_frames'])
             if actual!=count:raise RuntimeError(f'Montage shot has {actual} frames, expected {count}: {path}')
             segments.append((f,count))
+        def website_segment(lo,hi):
+            for a,b in keep:
+                start=max(a,lo);end=min(b,hi)
+                if end>start:segment(source,start/FPS,end-start,'full')
         for cut in cuts:
             lo,hi=cut['start_frame'],cut['end_frame']
             if lo<cursor or hi>frames:raise ValueError('Overlapping or out-of-range history shots.')
-            segment(source,cursor/FPS,lo-cursor,'full')
+            website_segment(cursor,lo)
+            if any(lo<b and hi>a for a,b in removed):raise ValueError('Pause overlaps an app shot')
             print(f"History cutaway: {cut['app']} ({cut['view']}) at {lo/FPS:.1f}s",flush=True)
             segment(cut['source'],cut['source_start'],hi-lo,cut['view'],cut['scene'],cut['app'])
             cursor=hi
-        segment(source,cursor/FPS,frames-cursor,'full')
+        website_segment(cursor,frames)
         playlist=tmp/'parts.txt';playlist.write_text(''.join(f"file '{p.name}'\nduration {count/FPS:.9f}\n" for p,count in segments))
         result=tmp/'result.mp4'
         bed=tmp/'app-audio.wav'
         audio_seconds=write_bed(bed,cuts,cues,length,FPS)
-        if audio_seconds:
-            ff('-f','concat','-safe','0','-i',playlist,'-i',source,'-i',bed,
-               '-filter_complex','[1:a:0][2:a:0]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.76:level=0:latency=1[a]',
+        if audio_seconds or removed:
+            inputs=['-f','concat','-safe','0','-i',playlist,'-i',source]
+            if audio_seconds:inputs+=['-i',bed]
+            ff(*inputs,'-filter_complex',audio_edit_filter(keep,bool(audio_seconds)),
                '-map','0:v:0','-map','[a]','-c:v','copy','-c:a','aac','-b:a','256k','-movflags','+faststart',result)
         else:
             ff('-f','concat','-safe','0','-i',playlist,'-i',source,'-map','0:v:0','-map','1:a:0',
@@ -192,11 +260,13 @@ def montage(source,dest,cues,root,report):
         result_meta=probe(result)
         result_video=next(x for x in result_meta['streams'] if x['codec_type']=='video')
         result_audio=next(x for x in result_meta['streams'] if x['codec_type']=='audio')
-        if (int(result_video['nb_frames'])!=frames or abs(duration(result_meta)-length)>.12
-            or result_audio.get('channels')!=2 or (not audio_seconds and audio_hash(result)!=audio_hash(source))):
+        if (int(result_video['nb_frames'])!=expected_frames or abs(duration(result_meta)-expected_frames/FPS)>.12
+            or result_audio.get('channels')!=2 or (not audio_seconds and not removed and audio_hash(result)!=audio_hash(source))):
             raise RuntimeError('Montage altered documentary duration or stereo. Original retained.')
         result.replace(dest)
+    cuts=[output_cut(c,removed) for c in cuts]
     Path(report).write_text(json.dumps({'source':str(source),'cuts':cuts,
+        'removed_pauses':removed,'original_duration':length,'output_duration':expected_frames/FPS,
         'seconds_of_cutaways':sum((x['end_frame']-x['start_frame'])/FPS for x in cuts),
         'seconds_of_app_audio':round(audio_seconds,2),'missing_apps':sorted(slugs-set(available))},indent=2)+'\n')
     return cuts
@@ -270,6 +340,34 @@ def find_website_source(base,requested='latest'):
         hint+=' If a complete failed capture is available, try ./record-demo.sh ixi-history --recover [run directory] first.'
     raise ValueError(hint)
 
+LANGS=('en','es','is','eu')
+
+def original_tracks(folder):
+    folder=Path(folder)
+    saved=[folder/'diagnostics'/f'history-base-{lang}.srt' for lang in LANGS]
+    if all(p.is_file() for p in saved):return saved
+    # In older builds montages had exactly the original timing.
+    report=folder/'diagnostics/history-montage.json'
+    if report.is_file() and json.loads(report.read_text()).get('removed_pauses'):
+        raise ValueError('Original subtitle timings missing from the shortened run.')
+    return [folder/f'ixi-history-demo-{lang}.srt' for lang in LANGS]
+
+def preserve_tracks(srt,diag):
+    for lang,p in zip(LANGS,srt):
+        target=Path(diag)/f'history-base-{lang}.srt'
+        if p.resolve()!=target.resolve():shutil.copyfile(p,target)
+    return [Path(diag)/f'history-base-{lang}.srt' for lang in LANGS]
+
+def write_montage_tracks(srt,folder,removed):
+    # Parse and validate every language before replacing any delivery track.
+    out=[]
+    for lang,path in zip(LANGS,srt):
+        cues=retime_cues(read_srt(path),removed)
+        out.append((Path(folder)/f'ixi-history-demo-{lang}.srt',
+                    '\n'.join(f'{i}\n{stamp(a)} --> {stamp(b)}\n{text}\n'
+                              for i,(a,b,text) in enumerate(cues,1))))
+    for path,text in out:path.write_text(text,encoding='utf-8')
+
 def edit_existing(requested='latest'):
     base=ROOT/'outputs'/'ixi-history'
     # Accept an explicit original or a previous montage directory. Never
@@ -278,7 +376,7 @@ def edit_existing(requested='latest'):
         try:source,old=find_website_source(demos_root()/'ixi-history')
         except ValueError:source,old=find_website_source(base)
     else:source,old=find_website_source(base,requested)
-    srt=[old/f'ixi-history-demo-{lang}.srt' for lang in ('en','es','is','eu')]
+    srt=original_tracks(old)
     if not all(p.is_file() for p in srt) or not (old/'YouTube.txt').is_file():raise ValueError('Original metadata or subtitles are missing.')
     cues=read_srt(srt[0])
     dest=base/(datetime.now().strftime('%Y%m%d-%H%M%S')+'-montage')
@@ -289,10 +387,13 @@ def edit_existing(requested='latest'):
         # Keep a reusable original alongside every new edit, including when
         # the user moves or renames the output folder.
         master=save_website_base(source,diag)
+        saved=preserve_tracks(srt,diag)
         from .history_classics import ensure_classics
         ensure_classics(demos_root())
         cuts=montage(master,video,cues,demos_root(),diag/'history-montage.json')
-        for p in srt+[old/'YouTube.txt',old/'diagnostics/landscape-layout.json']:
+        removed=json.loads((diag/'history-montage.json').read_text())['removed_pauses']
+        write_montage_tracks(saved,dest,removed)
+        for p in [old/'YouTube.txt',old/'diagnostics/landscape-layout.json']:
             shutil.copyfile(p,(diag if p.suffix=='.json' else dest)/p.name)
         ff('-ss',f'{cuts[len(cuts)//2]["start_frame"]/FPS+0.5:.3f}','-i',video,'-frames:v','1',dest/'thumbnail-preview.jpg')
     except Exception:

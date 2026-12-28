@@ -17,6 +17,7 @@ CLASSICS={
     'tree':'#play','micworld':'#play','stocksynth':'#play',
 }
 ARCHIVES=('ixiquarks',)
+SITES={'thor':'https://users.sussex.ac.uk/~thm21/'}
 
 def classic_url(slug):
     base=os.environ.get('IXI_CLASSIC_WEB_ROOT','https://www.ixi-audio.net/classic-web-port/')
@@ -55,6 +56,33 @@ class ClassicsRecorder(WebRecorder):
             part.replace(dest)
         finally:part.unlink(missing_ok=True)
         print('Archive screenshot:',dest,flush=True)
+
+    def record_site(self,slug,dest):
+        # Actual personal homepage in a normal Chromium viewport. No website
+        # soundtrack is manufactured or imported.
+        page=self.page
+        response=page.goto(SITES[slug],wait_until='domcontentloaded',timeout=90000)
+        if response is not None and not response.ok:raise RuntimeError('HTTP '+str(response.status))
+        self.check_windowed_capture()
+        x,y=self.capture_origin;w,h=self.size;raw=self.folder/(slug+'.mkv')
+        self.cap=self.proc('capture-site-'+slug,'ffmpeg','-hide_banner','-y','-loglevel','warning',
+            '-f','x11grab','-draw_mouse','0','-framerate','30','-video_size',f'{w}x{h}',
+            '-i',f'{os.environ["DISPLAY"]}+{x},{y}','-c:v','libx264','-preset','ultrafast','-crf','17',
+            '-pix_fmt','yuv420p','-an',raw)
+        try:
+            sleep(9)
+            if self.cap.poll() is not None:raise RuntimeError('Website capture did not start')
+            page.evaluate("window.scrollBy({top:280,behavior:'smooth'})")
+            sleep(7)
+        finally:self.close_capture()
+        part=dest.with_suffix('.part.mp4')
+        try:
+            sp.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-i',str(raw),'-an',
+                '-vf','scale=1920:1080,setsar=1,fps=30','-c:v','libx264','-preset','veryfast','-crf','18',
+                '-pix_fmt','yuv420p','-movflags','+faststart',str(part)],check=True)
+            part.replace(dest)
+        finally:part.unlink(missing_ok=True)
+        print('Personal website recording:',dest,flush=True)
 
     def prepare_instrument(self,slug):
         page=self.page
@@ -157,7 +185,7 @@ class ClassicsRecorder(WebRecorder):
 
 def capture(root,slugs):
     root=root.resolve();root.mkdir(parents=True,exist_ok=True)
-    slugs=[s for s in slugs if s in (*CLASSICS,*ARCHIVES) and not (root/(s+'.mp4')).is_file()]
+    slugs=[s for s in slugs if s in (*CLASSICS,*ARCHIVES,*SITES) and not (root/(s+'.mp4')).is_file()]
     if not slugs:return
     with tempfile.TemporaryDirectory(prefix='ixi-classics-') as tmp:
         rec=ClassicsRecorder('about:blank',Path(tmp))
@@ -166,6 +194,7 @@ def capture(root,slugs):
             for slug in slugs:
                 try:
                     if slug in ARCHIVES:rec.record_archive(slug,root/(slug+'.mp4'))
+                    elif slug in SITES:rec.record_site(slug,root/(slug+'.mp4'))
                     else:rec.record_clip(slug,root/(slug+'.mp4'))
                 except Exception as err:print(f'Classic {slug} skipped: {err}',flush=True)
         finally:rec.cleanup()
@@ -173,8 +202,8 @@ def capture(root,slugs):
 def ensure_classics(root):
     from .history_montage import OPENING,PLAN,GAP_PLAN,CLASSIC_CACHE
     root=(root/CLASSIC_CACHE).resolve()
-    needed={s[8:] for shots in [OPENING,*PLAN.values(),*GAP_PLAN.values()] for s,_,_ in shots if s.startswith('classic-')}
-    missing=[s for s in (*CLASSICS,*ARCHIVES) if s in needed and not (root/(s+'.mp4')).is_file()]
+    needed={s.split('-',1)[1] for shots in [OPENING,*PLAN.values(),*GAP_PLAN.values()] for s,_,_ in shots if s.startswith(('classic-','site-'))}
+    missing=[s for s in (*CLASSICS,*ARCHIVES,*SITES) if s in needed and not (root/(s+'.mp4')).is_file()]
     if not missing or os.environ.get('IXI_CAPTURE_CLASSICS')=='0':return
     print('Capturing missing classic ports (cached locally for future montages): '+', '.join(missing),flush=True)
     w,h=ClassicsRecorder.screen_size()

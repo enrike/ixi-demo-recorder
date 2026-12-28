@@ -53,25 +53,42 @@ class HistoryMontageTests(unittest.TestCase):
         cues=[[i*15,i*15+5,str(i)] for i in range(21)]
         available={slug:(Path(slug+'.mp4'),85) for shots in [hm.OPENING,*hm.PLAN.values(),*hm.GAP_PLAN.values()] for slug,_,_ in shots}
         cuts=hm.plan_cuts(cues,315,available)
-        self.assertGreaterEqual(len(cuts),36)
+        self.assertGreaterEqual(len(cuts),20)
         opening=[c for c in cuts if c['scene']==1]
         self.assertEqual(len(opening),len(hm.OPENING))
         self.assertGreaterEqual(opening[0]['start_frame'],round(cues[0][1]*30))
         self.assertLessEqual(opening[-1]['end_frame'],900)
-        self.assertTrue(all(c['start_frame']>=round(cues[c['scene']-1][1]*30) for c in cuts if c['scene'] in hm.GAP_PLAN))
-        self.assertTrue(any(c['view']=='detail' for c in cuts))
-        self.assertTrue(all(c['start_frame']>=round(cues[c['scene']-1][0]*30)+45 for c in cuts if c['scene']!=18))
-        self.assertTrue(all(c['app'].startswith('classic-') for c in cuts if c['scene']<14))
+        self.assertTrue(all(c['end_frame']-c['start_frame']>=5*30 for c in cuts))
+        self.assertEqual(len({c['source'] for c in cuts}),len(cuts))
+        self.assertTrue(all(c['app'].startswith('classic-') for c in cuts if c['scene']<14 and c['app']!='site-thor'))
         self.assertFalse(any('fishtank' in c['app'] for c in cuts))
-        self.assertEqual(sum(c['app']=='lauki' for c in cuts),1)
         principal={'classic-'+s for s in ('spindrum','lauki','grainbox','slicer','picker','connector','ixiquarks')}
-        self.assertTrue(principal <= {c['app'] for c in opening})
-        self.assertTrue(any(c['app']=='classic-ixiquarks' and c['scene']==7 for c in cuts))
-        self.assertTrue(any(c['app']=='classic-funboxes' for c in cuts))
-        self.assertTrue(all(c['scene']<14 for c in opening))
+        self.assertTrue(principal <= {c['app'] for c in cuts})
+        self.assertTrue(any(c['app']=='site-thor' and c['scene']==12 for c in cuts))
         self.assertTrue(all(a['end_frame']<=b['start_frame'] for a,b in zip(cuts,cuts[1:])))
         self.assertTrue(all(c['end_frame']<309*30 for c in cuts))
+        self.assertGreater(sum(max(0,min(c['end_frame'],120*30)-max(c['start_frame'],40*30)) for c in cuts),40*30)
         self.assertEqual(hm.plan_cuts(cues,315,{}),[])
+        removed=hm.website_pauses(cues,cuts,315*30)
+        self.assertGreater(sum(b-a for a,b in removed),10*30)
+        self.assertFalse(any(c['start_frame']<b and c['end_frame']>a for c in cuts for a,b in removed))
+        retimed=hm.retime_cues(cues,removed)
+        self.assertEqual([x[2] for x in retimed],[x[2] for x in cues])
+        for old,new in zip(cues,retimed):self.assertAlmostEqual(old[1]-old[0],new[1]-new[0],places=5)
+        self.assertLess(retimed[-1][0],cues[-1][0])
+
+    def test_original_tracks_survive_shortening(self):
+        with tempfile.TemporaryDirectory() as t:
+            folder=Path(t);diag=folder/'diagnostics';diag.mkdir()
+            for lang in hm.LANGS:
+                (folder/f'ixi-history-demo-{lang}.srt').write_text('1\n00:00:00,000 --> 00:00:01,000\nfirst\n\n2\n00:00:06,000 --> 00:00:07,000\nsecond\n')
+            originals=hm.preserve_tracks(hm.original_tracks(folder),diag)
+            removed=[(60,150)]
+            hm.write_montage_tracks(originals,folder,removed)
+            for lang,original in zip(hm.LANGS,originals):
+                self.assertEqual(hm.read_srt(original)[1][:2],[6.,7.])
+                self.assertEqual(hm.read_srt(folder/f'ixi-history-demo-{lang}.srt')[1][:2],[3.,4.])
+            self.assertEqual(hm.original_tracks(folder),originals)
     def test_actual_ffmpeg_edit(self):
         with tempfile.TemporaryDirectory() as t:
             p=Path(t);root=p/'outputs';app=root/'lauki'/'run';(app/'diagnostics').mkdir(parents=True)
@@ -135,14 +152,18 @@ class HistoryMontageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             p=Path(t);root=p/'outputs';app=root/hm.CLASSIC_CACHE;app.mkdir(parents=True)
             clip=app/'tree.mp4';src=p/'history.mp4';dst=p/'edited.mp4'
-            for path,color,freq,seconds in [(clip,'blue',700,12),(src,'red',370,14)]:
+            for path,color,freq,seconds in [(clip,'blue',700,12),(src,'red',370,20)]:
                 hm.ff('-f','lavfi','-i','color='+color+':s=1920x1080:r=30','-f','lavfi','-i',f'sine=frequency={freq}:sample_rate=48000',
                     '-t',str(seconds),'-ac','2','-c:a','aac','-c:v','libx264','-preset','ultrafast','-threads','3',path)
-            starts=[0,.2,.4,.6,7.8]+[8+i*.35 for i in range(16)]
+            starts=[0,.2,3.8,4,12.5]+[12.7+i*.35 for i in range(16)]
             cues=[[x,x+.1,str(i)] for i,x in enumerate(starts)]
             with patch.dict(hm.PLAN,{4:[('classic-tree',.4,'detail')]},clear=True),patch.object(hm,'OPENING',[]),patch.dict(hm.GAP_PLAN,{},clear=True):
                 hm.montage(src,dst,cues,root,p/'report.json')
             self.assertNotEqual(hm.audio_hash(src),hm.audio_hash(dst))
-            self.assertGreater(json.loads((p/'report.json').read_text())['seconds_of_app_audio'],3)
+            report=json.loads((p/'report.json').read_text())
+            self.assertGreater(report['seconds_of_app_audio'],5)
+            self.assertGreater(sum(b-a for a,b in report['removed_pauses']),30)
+            self.assertLess(hm.duration(hm.probe(dst)),19)
+            self.assertAlmostEqual(hm.duration(hm.probe(dst)),report['output_duration'],delta=.12)
             self.assertEqual(next(x for x in hm.probe(dst)['streams'] if x['codec_type']=='audio')['channels'],2)
 if __name__=='__main__':unittest.main()
