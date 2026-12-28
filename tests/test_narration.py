@@ -7,7 +7,8 @@ import unittest
 from pathlib import Path
 import struct
 import wave
-from engine.narration import make_narration, narrate, video_hash, probe, speech_text
+from engine.narration import make_narration, narrate, video_hash, probe, speech_text, PreparedSpeech
+from engine.captions import encode_narrated_picture, write_fixed_english, closing_url_cues, END_URL
 
 def dummy(text,path):
     with wave.open(str(path),'wb') as out:
@@ -27,6 +28,31 @@ class NarrationTests(unittest.TestCase):
             self.assertEqual(speech_text('macOS and VST3'), 'Mac O S and V S T three')
             with self.assertRaisesRegex(ValueError,'cannot fit'):
                 make_narration([[0,.55,'Long.']],5,dummy,p)
+
+    def test_prepared_clips_and_url_only_render(self):
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t);raw=p/'raw.mkv';clean=p/'picture.mp4';srt=p/'test-en.srt';dst=p/'voice.mp4'
+            prepared=PreparedSpeech(dummy,p/'speech','en')
+            self.assertAlmostEqual(prepared.prepare('First.'),.75)
+            self.assertEqual(prepared.prepare('First.'),.75)
+            self.assertEqual(len(prepared.clips),1)
+            subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=c=gray:s=1280x980:r=12',
+                '-f','lavfi','-i','sine=frequency=240:sample_rate=48000','-t','8','-ac','2',
+                '-c:v','libx264','-preset','ultrafast','-c:a','pcm_s16le',str(raw)],check=True)
+            encode_narrated_picture(raw,clean)
+            write_fixed_english(closing_url_cues(8),p)
+            ass=(p/'fixed-en.ass').read_text()
+            self.assertIn(END_URL,ass)
+            self.assertEqual(sum(l.startswith('Dialogue:') for l in ass.splitlines()),1)
+            # Before the closing URL the gray picture has no white subtitle pixels.
+            frame=subprocess.check_output(['ffmpeg','-v','error','-ss','1','-i',str(clean),
+                '-frames:v','1','-vf','format=gray','-f','rawvideo','-'])
+            self.assertLess(sum(v>220 for v in frame),50)
+            prepared.prepare('Second.')
+            srt.write_text('1\n00:00:00,000 --> 00:00:03,000\nFirst.\n\n2\n00:00:03,000 --> 00:00:08,000\nSecond.\n')
+            events=narrate(clean,srt,dst,prepared,preview=False)
+            self.assertEqual(len(events),2)
+            self.assertEqual(video_hash(clean),video_hash(dst))
 
     def test_preview_copies_image(self):
         with tempfile.TemporaryDirectory() as t:

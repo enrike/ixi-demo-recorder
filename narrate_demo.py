@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 import subprocess
-from engine.narration import DEFAULT_MODEL, narrate, piper_synth
+from engine.narration import DEFAULT_MODEL, narrate, piper_synth, standard_synth
 
 ROOT=Path(__file__).resolve().parent
 
@@ -21,8 +21,8 @@ def main():
         if not args.app or any(c not in 'abcdefghijklmnopqrstuvwxyz0123456789-' for c in args.app):
             raise ValueError('Choose a recorder profile.')
         language=args.language or ('eu' if args.app=='txalaparta' else 'en')
-        if language!='en' and args.model is None:
-            raise ValueError('For a non-English preview, supply a compatible Piper voice with --model.')
+        if language not in ('en','eu') and args.model is None:
+            raise ValueError('For a non-English/non-Basque preview, supply a compatible Piper voice with --model.')
         if args.video:
             source=args.video.expanduser().resolve()
         else:
@@ -37,7 +37,12 @@ def main():
         final=args.output or source.with_name(prefix+'-voice-preview.mp4')
         print('Video:',source,flush=True)
         print('Captions:',captions,flush=True)
-        narrate(source,captions,final,piper_synth(args.model or DEFAULT_MODEL),
+        synth=piper_synth(args.model) if args.model else standard_synth(language)[0]
+        # Do not add a second narration to a new production master.
+        marker=source.parent/'diagnostics'/'landscape-layout.json'
+        if marker.is_file() and 'full-height-narrated-v1' in marker.read_text():
+            raise ValueError('This video already has narration; choose an old un-narrated recording.')
+        narrate(source,captions,final,synth,
                 duck_db=args.duck_db,max_speed=args.max_speed,language=language)
     except (ValueError,OSError,RuntimeError,subprocess.CalledProcessError) as err:
         parser.error(str(err))

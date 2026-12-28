@@ -118,9 +118,9 @@ Euskara, and the application's own virtual player in direct mode rather
 than an actual microphone. It demonstrates tempo, varied phrases, imitation,
 intention and learned phrase memory. Both export a centered 1920×1080 video
 with original stereo sound, final fade, four SRTs and YouTube metadata.
-Txalaparta has permanent Euskara captions; FishTank and native apps retain
-English permanent captions. Web demos end with their online URL, not a
-native plug-in availability claim. This is browser emulation, not an actual
+Txalaparta has Euskara narration; FishTank and native apps use English
+narration. All landscape captions are optional. Web demos end with their online URL
+in the spoken script, not a native plug-in availability claim. This is browser emulation, not an actual
 Android/iOS device test. The browser uses a clean temporary profile.
 
 An optional URL may be supplied as the second argument, configured in
@@ -138,8 +138,8 @@ The [live coding storyboard](storyboards/ixilang.md) uses the actual online
 editor and its original Web Audio playback. It types original short scores
 and evaluates them using Ctrl+Enter: independent sample rhythms, melodic and
 concrete scores, transformations, effects and scheduled operations. Playback
-continues until the final fade. The landscape version has English permanent
-captions and four SRTs; the separate portrait performance crops the real
+continues until the final fade. The landscape version has English narration
+and four optional SRTs; the separate portrait performance crops the real
 editor and agent activity to 1080×1920, with branding only and five detail
 photos. Use `IXI_IXILANG_URL` or the `ixilang` config key to override the
 default online URL. Included in `all-web`, not `all`.
@@ -165,7 +165,7 @@ changes trajectory handles and plate resonance, and releases the frozen
 circles into an evolving composition. The portrait edit follows the actual
 gestures with a full-height crop and exports Instagram detail images.
 The common JACK path captures the real stereo sound; the horizontal
-version has English permanent captions and four SRTs. Native capture still
+version has English narration and four optional SRTs. Native capture still
 needs its first local GUI/audio rehearsal.
 
 For the former HTML interface, use the separate compatibility profile:
@@ -247,8 +247,7 @@ The launcher starts Xvfb first and then an isolated D-Bus session so the file ch
 
 The separate `ixi-history` profile records the actual ixi website, its
 historical news frames, the original instrument pages, the two founders'
-artistic and research trajectories, and the 2026 revival. English is
-permanent and EN/ES/IS/EU SRTs are exported. This is not included in
+artistic and research trajectories, and the 2026 revival. English narration and optional EN/ES/IS/EU SRTs are exported. This is not included in
 either `all` or `all-web`.
 
 ```sh
@@ -273,13 +272,13 @@ Historical sources are listed in the generated YouTube description.
 
 ## Output
 
-- `<App>-demo-hybrid.mp4`: 1080p video, actual stereo output, permanent explanation over the full-height app image (English, or Euskara for Txalaparta) and normalized stereo audio. No dedicated subtitle band: the primary caption sits 204 px above the bottom, leaving room below for ordinary optional player captions. The whole interface is kept at its original aspect ratio.
+- `<App>-demo-hybrid.mp4`: 1080p video, actual stereo output, narration over the full-height app image (Alba in English, or Aholab in Euskara for Txalaparta) and real stereo instrument audio. No explanatory subtitles are burned into horizontal videos. A visible www.ixi-audio.net URL appears for the final five seconds. The whole interface is kept at its original aspect ratio.
 - `<App>-demo-en.srt`, `-es.srt`, `-is.srt`, `-eu.srt`: selectable subtitles in English, Spanish, Icelandic and Basque with shared timestamps.
 - `YouTube.txt`: title and description.
 - `thumbnail-preview.jpg`: real frame from the video.
 - `diagnostics/`: scene screenshots, media checks, logs and native session proof. If a late scene fails, existing real footage is retained as `diagnostics/partial-capture.mkv` and the traceback as `diagnostics/error.txt`. A partial capture is not the final MP4 and has no fixed captions. Do not upload it. An encoded video that fails validation stays in `diagnostics/unvalidated-hybrid.mp4` instead of receiving the final delivery name. The `scene-audio.json` (or `scene-audio-partial.json` on failed captures) lists measured mean and peak dBFS per caption/scene for locating audible or silent sections.
 
-Upload only the hybrid MP4, the selected language tracks and optional thumbnail to your own YouTube channel, initially Private (or Unlisted when uploading manually). Rendered permanent captions and non-silent outro audio are checked automatically; review the video, stereo sound and translations before publishing. The exact positioning of player subtitles depends on the viewer's selected font size and position.
+Upload only the hybrid MP4, the selected language tracks and optional thumbnail to your own YouTube channel, initially Private (or Unlisted when uploading manually). The visible closing URL, narration mix and non-silent outro audio are checked automatically; review the video, stereo sound and translations before publishing. The exact positioning of player subtitles depends on the viewer's selected font size and position.
 
 To convert an earlier clean video from the initial Lauki recorder without recording again:
 
@@ -310,7 +309,7 @@ bit-for-bit, preserving the original loudness and ending fade. The existing
 video is not overwritten; the result is named `<App>-demo-overlay-preview.mp4`
 and is not automatically selected by the YouTube uploader. This is a
 second-generation preview of the already encoded image, not a fresh master.
-Historical preview commands remain available for old band-layout sources. New landscape recordings now use the adopted separated layout; portrait formats are unchanged.
+Historical preview commands remain available for old band-layout sources. New landscape recordings use the narrated layout below; portrait formats are unchanged.
 
 For **one subtitle language at a time**, use the selectable version instead:
 
@@ -328,17 +327,17 @@ Neither preview is automatically selected for upload. Use the selectable
 version if viewers should see only their chosen translation; the permanent
 English version cannot hide captions when another language is enabled.
 
-For a preview of the now-adopted layout from an old recording, use `./record-demo.sh clinamen --overlay-separated`.
+For a preview of the earlier separated layout from an old recording, use `./record-demo.sh clinamen --overlay-separated`.
 It produces `<App>-demo-overlay-separated.mp4` with permanent English (or
 Euskara for Txalaparta) raised to 204 pixels above the bottom of the full-height
 1080p picture. This leaves the lower area of the actual app available for
 player translations, with no opaque band. This spacing targets ordinary
 two-line YouTube captions; unusually large or repositioned player captions
-may still overlap. The original four SRTs are preserved. No upload occurs; the normal new-recording default now uses this layout.
+may still overlap. The original four SRTs are preserved. No upload occurs; the normal new-recording default now uses the narrated layout.
 
 ## Upgrade existing landscape recordings without capturing again
 
-New horizontal recordings now use the full-height separated layout by default.
+The commands in this section convert the older band layout to the historical separated-caption layout. They do not produce the current narrated, caption-free master.
 The original raw footage is fitted inside 1920×1080 without distortion or
 cropping, and the permanent primary subtitles are drawn over the interface.
 Vertical videos are unchanged.
@@ -662,7 +661,7 @@ python -m piper_tts.download_voices --data-dir "$HOME/.local/share/ixi-demo-reco
 If using an older Piper release, use `python -m piper.download_voices` instead of `piper_tts.download_voices`. See [Piper CLI docs](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/CLI.md).
 The first command to render selects the latest completed horizontal hybrid and its English SRT. The result `Clinamen-demo-voice-preview.mp4` retains the exact video stream, mixes centered speech and stereo instrument audio, and ducks the instrument by 6 dB only around spoken cues (100 ms attack, 350 ms recovery). The final existing audio fade is retained. The source MP4, all SRTs, and upload receipts are untouched. The preview is never chosen automatically by the uploader.
 
-Select a specific hybrid or permanent-caption overlay-preview file, another voice, or a more conservative attenuation using `--video`, `--model`, `--duck-db 4`, and `--output`. For a non-English language (including Txalaparta), provide a suitable local model explicitly with `--model` and `--language`. Speech is started in each recorded cue, tempo-adjusted only when necessary (default maximum 1.35×); if a phrase cannot fit, the conversion stops rather than truncating it. Test voice pronunciation, mix and pacing before adopting it.
+Select a specific hybrid or permanent-caption overlay-preview file, another voice, or a more conservative attenuation using `--video`, `--model`, `--duck-db 4`, and `--output`. For Txalaparta the default is the new Aholab Basque voice; for another language provide a suitable local model explicitly with `--model` and `--language`. Speech is started in each recorded cue, tempo-adjusted only when necessary (default maximum 1.35×); if a phrase cannot fit, the conversion stops rather than truncating it. Test voice pronunciation, mix and pacing before adopting it.
 
 
 ### Recover a completed ixi-history documentary after a silent outro
@@ -674,3 +673,32 @@ If `raw-outro-volume.txt` reports silence after the complete website tour, run:
 ```
 
 This selects the latest saved complete capture, rebuilds the local FishTank soundtrack with an audible ending searched over a full crossfade cycle, then renders the existing picture and captions. It does not re-record the website. The saved raw capture remains intact. For another soundtrack, add `--soundtrack /path/to/local.wav`. To regenerate the sparse soundtrack entirely, first run `./record-demo.sh fishtank-ambient` and pass its new WAV explicitly to recovery. Genuine silence is still rejected, rather than bypassing the audio checks.
+
+
+## Current horizontal format: narrated, selectable subtitles only
+
+All new landscape demos (including ixi-history) use Alba (`en_GB-alba-medium`) in English. Txalaparta uses Basque via HiTZ/Aholab's local VITS model Maider by default; Antton is an alternative. No explanatory text is burned into the video. Only the canonical URL `www.ixi-audio.net` appears over the final five seconds. Four translated SRTs are aligned to the actual voice and uploaded as optional tracks, including the narrated language. Vertical demos, including Txalaparta's existing short, are unchanged.
+
+Install voices once, in your existing virtual environment:
+
+```sh
+python -m pip install piper-tts huggingface_hub
+./setup-voices.sh
+```
+
+This downloads models outside the repository; local inference subsequently uses no API. You may first try Maider and Antton at https://aholab.ehu.eus/DNN/TTS/ . To select Antton:
+
+```sh
+./setup-voices.sh --basque-only --basque-voice antton
+IXI_AHOTTS_VOICE=antton ./record-demo.sh txalaparta
+```
+
+For an already installed Basque Piper voice use `IXI_BASQUE_PIPER_MODEL=/absolute/path/model.onnx`. The default Aholab engine uses its official Linux x86-64 executable and ONNX model from https://github.com/hitz-zentroa/aHoTTS ; `IXI_AHOTTS_DIR` overrides its location. Official model credits appear in generated YouTube metadata. Alba can be overridden with `IXI_ENGLISH_VOICE_MODEL`.
+
+```sh
+./record-demo.sh all
+./record-demo.sh all-web
+./record-demo.sh ixi-history
+```
+
+The recorder synthesizes the script before starting capture, then extends a scene if it is too short for natural-speed speech. The voice is mixed after capture with smooth instrument ducking. Source stereo sound, final fade, four SRTs and metadata are retained. The final SRTs follow the spoken intervals; the old scene timings remain in diagnostics if recovery is needed. A previously burned subtitle cannot be cleanly removed from full-height video: record again for this format. Historical overlay previews/conversions remain separate and do not provide this new format. No upload is performed automatically.

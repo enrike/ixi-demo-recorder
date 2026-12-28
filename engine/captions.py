@@ -168,6 +168,30 @@ def encode_hybrid(src, final, cues, from_clean=False, baked_language='en', audio
     if not from_clean:verify_normalization(final,report,report_path)
 
 
+NARRATED_LAYOUT = 'full-height-narrated-v1'
+END_URL = 'www.ixi-audio.net'
+
+def closing_url_cues(duration):
+    return [[max(0,duration-5),duration,END_URL]]
+
+def encode_narrated_picture(src,final,audio_options=None):
+    """Render a full-height app with only the final URL, not explanations."""
+    src=Path(src).resolve();final=Path(final).resolve()
+    duration=media_duration(src);url=closing_url_cues(duration)
+    if src==final:raise ValueError('Refusing to overwrite the input.')
+    with tempfile.TemporaryDirectory(prefix='ixi-url-') as tmp:
+        folder=Path(tmp);write_fixed_english(url,folder)
+        fade=f'afade=t=out:st={max(0,duration-1.5):.3f}:d=1.5'
+        audio_filter,report=normalization_plan(src,fade,**(audio_options or {}))
+        report_path=final.parent/'loudness.json';write_report(report_path,report)
+        run('ffmpeg','-hide_banner','-y','-loglevel','warning','-i',src,
+            '-vf','setpts=PTS-STARTPTS,'+LANDSCAPE_FILTER+',ass=fixed-en.ass',
+            '-c:v','libx264','-preset','medium','-crf','19','-pix_fmt','yuv420p',
+            '-af',audio_filter,'-c:a','aac','-b:a','256k','-movflags','+faststart',final,cwd=folder)
+    verify_fixed_captions(final,url,'closing URL')
+    verify_normalization(final,report,report_path)
+
+
 def hybrid_from_clean(source):
     source=Path(source).resolve()
     if not source.is_file():raise RuntimeError('Clean MP4 not found: '+str(source))

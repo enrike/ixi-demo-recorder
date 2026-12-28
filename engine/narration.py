@@ -1,7 +1,10 @@
-"""Optional offline narration of completed landscape demos, never part of recording."""
+"""Local narration, shared by normal landscape recordings and previews."""
 from array import array
 import json
 import math
+import os
+import shutil
+import unicodedata
 from pathlib import Path
 import re
 import subprocess
@@ -12,7 +15,9 @@ import wave
 from .captions import read_srt, media_duration
 
 RATE = 48000
-DEFAULT_MODEL = Path.home()/'.local/share/ixi-demo-recorder/voices/en_GB-alba-medium.onnx'
+VOICE_ROOT = Path.home()/'.local/share/ixi-demo-recorder'
+DEFAULT_MODEL = VOICE_ROOT/'voices/en_GB-alba-medium.onnx'
+DEFAULT_AHOTTS = VOICE_ROOT/'aHoTTS'
 
 
 def ffmpeg(*args):
@@ -47,6 +52,61 @@ def piper_synth(model):
         with wave.open(str(path),'wb') as out:
             voice.synthesize_wav(text,out)
     return synth
+
+
+def aholab_synth(root, voice='maider'):
+    """Direct, shell-free invocation of the official HiTZ/Aholab VITS engine."""
+    root=Path(root).expanduser().resolve()
+    if voice not in ('maider','antton'):raise ValueError('Choose maider or antton for Aholab.')
+    binary=root/'ahotts/tts';model=root/'ahotts/voices/eu'/voice
+    dictionary=root/'ahotts/dicts/eu/eu_dicc'
+    if not binary.is_file() or not (model/'vits.onnx').is_file():
+        raise ValueError(f'Aholab {voice} not installed at {root}. Run ./setup-voices.sh --basque-only.')
+    env=os.environ.copy()
+    env['LD_LIBRARY_PATH']=str(root)+(':'+env['LD_LIBRARY_PATH'] if env.get('LD_LIBRARY_PATH') else '')
+    def synth(text,path):
+        text=unicodedata.normalize('NFKC',text).translate(str.maketrans({
+            '’':"'",'‘':"'",'“':'"','”':'"','–':'-','—':'-','…':'...','→':' '}))
+        data=(text+'\n').encode('iso-8859-1',errors='replace')
+        subprocess.run([str(binary),'-Lang=eu','-Method=Vits',f'-HDic={dictionary}',
+                        f'-voice_path={model}',str(Path(path).resolve())],
+                       input=data,cwd=root,env=env,check=True)
+        if not Path(path).is_file():raise RuntimeError('Aholab did not produce the requested WAV.')
+    return synth
+
+
+def standard_synth(language):
+    if language=='eu':
+        alternate=os.environ.get('IXI_BASQUE_PIPER_MODEL')
+        if alternate:return piper_synth(alternate),'Piper: '+Path(alternate).stem
+        voice=os.environ.get('IXI_AHOTTS_VOICE','maider')
+        root=os.environ.get('IXI_AHOTTS_DIR',str(DEFAULT_AHOTTS))
+        return aholab_synth(root,voice),(
+            f'Basque narration: {voice.title()} (HiTZ / Aholab, UPV/EHU, ILENIA). '
+            f'https://huggingface.co/HiTZ/TTS-eu_{voice}')
+    if language!='en':raise ValueError('Standard narration is English or Basque.')
+    model=Path(os.environ.get('IXI_ENGLISH_VOICE_MODEL',str(DEFAULT_MODEL)))
+    return piper_synth(model),(
+        'English narration: Piper '+model.stem+
+        ' (voice resource: https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/alba/medium).')
+
+
+class PreparedSpeech:
+    """Pre-synthesize the actual script once before any GUI capture."""
+    def __init__(self,synth,folder,language):
+        self.synth=synth;self.folder=Path(folder);self.folder.mkdir(parents=True,exist_ok=True)
+        self.language=language;self.clips={};self.durations={}
+    def prepare(self,text):
+        spoken=speech_text(text,self.language)
+        if spoken not in self.clips:
+            path=self.folder/f'{len(self.clips):03}.wav';self.synth(spoken,path)
+            with wave.open(str(path),'rb') as wav:duration=wav.getnframes()/wav.getframerate()
+            if duration<=0:raise ValueError('Empty speech cue.')
+            self.clips[spoken]=path;self.durations[spoken]=duration
+        return self.durations[spoken]
+    def __call__(self,spoken,path):
+        if spoken not in self.clips:raise ValueError('Speech cue was not prepared: '+spoken)
+        shutil.copyfile(self.clips[spoken],path)
 
 
 def speech_pcm(path, available, max_speed):
@@ -113,7 +173,7 @@ def video_hash(path):
     return ffmpeg('-i',path,'-map','0:v:0','-c:v','copy','-f','hash','-hash','sha256','-').strip()
 
 
-def narrate(source,captions,final,synth,duck_db=6,max_speed=1.35,language='en'):
+def narrate(source,captions,final,synth,duck_db=6,max_speed=1.35,language='en',preview=True):
     source=Path(source).resolve();captions=Path(captions).resolve();final=Path(final).resolve()
     if not source.is_file() or not captions.is_file():raise ValueError('Missing source video or SRT.')
     if final.exists() or final==source:raise ValueError(f'Refusing to overwrite: {final}')
@@ -148,6 +208,6 @@ def narrate(source,captions,final,synth,duck_db=6,max_speed=1.35,language='en'):
         if audio.get('channels')!=2 or abs(media_duration(candidate)-duration)>.20 or video_hash(candidate)!=video_hash(source):
             raise RuntimeError('Narration preview failed video, duration or stereo validation.')
         candidate.replace(final)
-    print('Voice preview:',final,flush=True)
-    print('Original video and SRTs are unchanged; preview is not selected by the uploader.',flush=True)
+    print('Voice '+('preview' if preview else 'mix')+':',final,flush=True)
+    if preview:print('Original video and SRTs are unchanged; preview is not selected by the uploader.',flush=True)
     return events

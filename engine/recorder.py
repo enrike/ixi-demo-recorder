@@ -3,7 +3,8 @@ from __future__ import annotations
 import json, os, re, shutil, signal, subprocess as sp, tempfile, time, traceback
 from pathlib import Path
 from .util import run, output, sleep, wait_for
-from .captions import INTRO, write_captions, encode_hybrid, localized_cues, media_duration, LANDSCAPE_LAYOUT
+from .captions import INTRO, write_captions, encode_narrated_picture, localized_cues, media_duration, NARRATED_LAYOUT
+from .narration import standard_synth, PreparedSpeech, narrate
 
 def finalize_cues(cues, duration):
     """Keep the last scene visible until the actual end of the captured media."""
@@ -110,7 +111,29 @@ class Recorder:
         if self.cues:self.cues[-1][1]=now
         self.cues.append([now,now,text]);self.scene_name=name
     def hold(self,n):sleep(n)
-    def end_scene(self):self.snapshot(self.scene_name)
+    def prepare_narration(self):
+        if getattr(self,'vertical',False) or getattr(self,'audio_only',False):return
+        language=getattr(self,'baked_language','en')
+        synth,self.voice_credit=standard_synth(language)
+        self.speech=PreparedSpeech(synth,self.work/'prepared-speech',language)
+        messages=self.narration_messages
+        self.speech_lengths={}
+        primary=localized_cues([[0,1,text] for text in messages],self.translations,language)
+        print(f'Preparing {len(primary)} narration cues before recording...',flush=True)
+        for text,(_,_,spoken) in zip(messages,primary):
+            self.speech_lengths[text]=self.speech.prepare(spoken)
+        self.last_narration_caption=messages[-1]
+
+    def end_scene(self):
+        if hasattr(self,'speech_lengths') and self.cues:
+            start,_,text=self.cues[-1]
+            # Leave time for the complete natural-speed sentence, and room
+            # for the instrument to be heard before the next scene.
+            minimum=self.speech_lengths[text]+1.5
+            if text==self.last_narration_caption:minimum=max(5.2,minimum)
+            remaining=minimum-(self.elapsed()-start)
+            if remaining>0:self.hold(remaining)
+        self.snapshot(self.scene_name)
     def geometry(self):
         d=output('xwininfo','-id',self.win)
         def read(k):return int(re.search(rf'{k}:\s*(-?\d+)',d)[1])
@@ -250,8 +273,22 @@ class Recorder:
                             audio_options=getattr(self,'audio_options',None),
                             url=getattr(self,'social_url','www.ixi-audio.net'),demo_cues=baked if vertical_captions else None)
         else:
-            encode_hybrid(self.raw,candidate,baked,baked_language=language,
-                          audio_options=getattr(self,'audio_options',None))
+            clean=self.diagnostic/'unvalidated-picture.mp4'
+            encode_narrated_picture(self.raw,clean,audio_options=getattr(self,'audio_options',None))
+            if candidate.exists():candidate.unlink()  # stale unvalidated output from a failed render
+            if hasattr(self,'speech'):
+                synth=self.speech
+            else:
+                synth,self.voice_credit=standard_synth(language)  # recovery uses recorded timings
+            events=narrate(clean,self.folder/(self.prefix+'-'+language+'.srt'),candidate,synth,
+                           language=language,preview=False)
+            (self.diagnostic/'narration.json').write_text(json.dumps(events,indent=2)+'\n')
+            # Keep scene timings for recovery/diagnostics; optional captions
+            # follow the actual spoken intervals in the final delivery files.
+            write_captions([[e['start'],e['end'],cue[2]] for e,cue in zip(events,self.cues)],
+                           self.folder,self.prefix,self.translations)
+            self.description+='\n'+self.voice_credit+'\n'
+            clean.unlink(missing_ok=True)
         meta=json.loads(output('ffprobe','-v','error','-show_streams','-show_format','-of','json',candidate));(self.diagnostic/'ffprobe.json').write_text(json.dumps(meta,indent=2))
         vid=next(s for s in meta['streams'] if s['codec_type']=='video');audio=next(s for s in meta['streams'] if s['codec_type']=='audio');assert (vid['width'],vid['height'])==((1080,1920) if vertical else (1920,1080)) and audio['channels']==2
         loud=sp.run(['ffmpeg','-hide_banner','-i',str(candidate),'-vn','-af','volumedetect','-f','null','-'],capture_output=True,text=True,check=True).stderr
@@ -279,11 +316,11 @@ class Recorder:
         thumbnail_time=next(((a+b)/2 for a,b,text in self.cues if text==getattr(self,'thumbnail_caption',None)),35)
         run('ffmpeg','-hide_banner','-loglevel','error','-y','-ss',str(min(thumbnail_time,duration-1)),'-i',candidate,'-frames:v','1',self.folder/'thumbnail-preview.jpg')
         if not vertical:
-            (self.diagnostic/'landscape-layout.json').write_text(json.dumps({'layout':LANDSCAPE_LAYOUT,'primary_language':language})+'\n')
+            (self.diagnostic/'landscape-layout.json').write_text(json.dumps({'layout':NARRATED_LAYOUT,'primary_language':language})+'\n')
         candidate.replace(final)
         if not keep_raw:self.raw.unlink(missing_ok=True)
         print('Full-screen social video generated; visually review before publishing.' if vertical else
-              'Full-height landscape recording and four SRTs generated; visually review before publishing.',flush=True)
+              'Narrated full-height landscape recording and four optional SRTs generated; visually review before publishing.',flush=True)
     def cleanup(self):
         self.close_capture()
         for p in reversed(self.procs):
@@ -293,7 +330,7 @@ class Recorder:
                     if p.poll() is None:os.killpg(p.pid,signal.SIGKILL)
         shutil.rmtree(self.work,ignore_errors=True)
     def run(self):
-        try:self.setup();self.start_capture();self.perform();self.finish()
+        try:self.prepare_narration();self.setup();self.start_capture();self.perform();self.finish()
         except BaseException:
             (self.diagnostic/'error.txt').write_text(traceback.format_exc())
             try:self.snapshot('99-failure')

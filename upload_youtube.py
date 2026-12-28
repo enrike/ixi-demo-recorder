@@ -106,6 +106,8 @@ def build_plan(app, vertical=False, folder=None, output_root=None, playlist=None
     layout = folder / "diagnostics" / "landscape-layout.json"
     if not vertical and layout.is_file():
         marker = json.loads(layout.read_text(encoding="utf-8"))
+        if marker.get("layout") == "full-height-narrated-v1" and marker.get("primary_language") != language:
+            raise ValueError("Unexpected narration language in landscape layout marker.")
         if marker.get("layout") == "full-height-separated-v1":
             if marker.get("primary_language") != language:
                 raise ValueError("Unexpected permanent caption language in landscape layout marker.")

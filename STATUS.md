@@ -432,3 +432,8 @@ The owner selected `en_GB-alba-medium` as the default English narration voice.
 ## Documentary outro recovery
 
 The complete history capture could fail the raw-outro check because the soundtrack offset search stopped after 24 seconds and silently fell back to zero. Replaced with a full-cycle stereo PCM energy scan, checking the pre-fade six seconds and final two seconds and maintaining the sparse original dynamics. Removed unconditional pre-attenuation; conservative constant gain preserves headroom. `ixi-history --recover` rebuilds the soundtrack using the original diagnostic path or an explicit local WAV and reuses the saved completed footage, without modifying it. Genuine silence still fails validation. Offline regression fixture has resonance only after 34 seconds; real recording awaits owner verification.
+
+
+## Adopted narrated landscape format
+
+All normal horizontal captures now pre-synthesize the actual script using Piper Alba (English) or Aholab/HiTZ VITS Maider (Euskara, provisional; Antton selectable) and extend short scenes to fit speech before recording. `setup-voices.sh` installs user-local models outside the repository. The shared renderer burns only the canonical ixi website URL for the final five seconds, mixes real stereo instrumental sound with centered narration, applies the original audio fade and preserves picture quality. The four optional SRTs are aligned with spoken timings and all four are selected by the uploader, since no explanatory text is permanently visible. The vertical workflow is unchanged. Earlier caption/overlay tests remain for their historical layouts. Voice demos and live JUCE/browser capture still need review locally. No video uploaded or published.

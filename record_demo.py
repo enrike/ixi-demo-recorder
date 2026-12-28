@@ -86,8 +86,11 @@ def test_one(name,vertical=False):
             ass=(folder/'vertical.ass').read_text(encoding='utf-8')
             assert 'PlayResX: 1080' in ass and 'PlayResY: 1920' in ass
         else:
-            write_fixed_english(baked,folder)
+            from engine.captions import closing_url_cues, END_URL
+            write_fixed_english(closing_url_cues(cues[-1][1]),folder)
             ass=(folder/'fixed-en.ass').read_text(encoding='utf-8')
+            assert END_URL in ass and sum(line.startswith('Dialogue:') for line in ass.splitlines())==1
+            assert all(text.replace(chr(10),chr(92)+'N') not in ass for _,_,text in baked)
         if vertical and getattr(cls,'vertical_captions',False):
             assert language=='eu'
             assert len([line for line in ass.splitlines() if line.startswith('Dialogue:')])==len(cues)
@@ -100,11 +103,9 @@ def test_one(name,vertical=False):
             # must never be embedded in the social edit.
             assert all(msg not in ass for msg in messages[:-1])
             assert (folder/'ixi-logo.gif').read_bytes().startswith(b'GIF89a')
-        elif name in WEB_PROFILES:
-            assert cls.url.rstrip('/').split('://')[1] in ass
-            if name!='ixi-history':assert 'VST3' not in ass
+        else:
             assert language==('eu' if name=='txalaparta' else 'en')
-        else:assert 'VST3' in ass
+            if name not in WEB_PROFILES:assert any('VST3' in msg for msg in messages)
     print(f'{cls.app_name} {cls.version}: offline scene, samples, layout and '+('social branding/diagnostic cue' if vertical else 'four-caption')+' tests passed.')
 
 
@@ -395,7 +396,9 @@ def main():
         try:soundtrack=history_soundtrack(a.soundtrack)
         except (ValueError,OSError,subprocess.CalledProcessError) as err:p.error(str(err))
     if a.internal:
-        (cls(bin,folder,soundtrack) if soundtrack else cls(bin,folder)).run();return
+        rec=cls(bin,folder,soundtrack) if soundtrack else cls(bin,folder)
+        if not a.vertical and not getattr(cls,'audio_only',False):rec.narration_messages=scene_messages(mod,cls)
+        rec.run();return
     if web:
         try:web_dependencies()
         except RuntimeError as err:p.error(str(err))
