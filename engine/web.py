@@ -125,8 +125,7 @@ class WebRecorder(Recorder):
         if self.mobile:
             self.window_fills_screen() # save actual outer geometry for diagnostics
             self.capture_origin=self.locate_mobile_viewport()
-        elif not self.window_fills_screen():
-            raise RuntimeError('Browser lost fullscreen after page preparation; see browser-window.txt.')
+        else:self.settle_fullscreen()
         self.snapshot('00-browser')
 
     def enlarge_mobile_window(self):
@@ -229,6 +228,21 @@ class WebRecorder(Recorder):
         def number(label):return int(re.search(rf'{label}:\s*(-?\d+)',geometry)[1])
         return (number('Absolute upper-left X'),number('Absolute upper-left Y'),
                 number('Width'),number('Height'))==(0,0,*self.size)
+
+    def settle_fullscreen(self):
+        # Chromium draws the temporary "Press Esc to exit fullscreen" bubble
+        # outside the DOM. Wait for it to disappear *before* X11 capture and
+        # before the narration clock starts. Keep the pointer off the top edge
+        # (where Chromium may show fullscreen controls again).
+        if not self.window_fills_screen():
+            raise RuntimeError('Browser lost fullscreen after page preparation; see browser-window.txt.')
+        pointer=output('xdotool','getmouselocation','--shell')
+        y=re.search(r'^Y=(-?\d+)$',pointer,re.M)
+        if y and int(y[1])<40:
+            w,h=self.size;run('xdotool','mousemove',w-2,h-2)
+        sleep(10)
+        if not self.window_fills_screen():
+            raise RuntimeError('Browser lost fullscreen while waiting for startup chrome to disappear; see browser-window.txt.')
 
     def fullscreen(self):
         # Startup fullscreen alone is insufficient: Playwright creates the page after
