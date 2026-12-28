@@ -4,16 +4,20 @@ import os
 import subprocess as sp
 import sys
 import tempfile
+from urllib.parse import urljoin
 from .web import WebRecorder
-from .util import sleep
+from .util import sleep, write_sample
 
 ROOT=Path(__file__).resolve().parents[1]
 # Actual IDs in the classic ports; every interaction goes through their own UI.
 CLASSICS={
+    'spindrum':'#audio','lauki':'#play','grainbox':'#start','slicer':'#play',
+    'picker':'#start','connector':'#audio',
     'funboxes':'#audio','worms':'#audio','crystals':'#play','viruses':'#play',
-    'tree':'#play','micworld':'#play','slicer':'#play','spindrum':'#audio',
-    'stocksynth':'#play',
+    'tree':'#play','micworld':'#play','stocksynth':'#play',
 }
+ARCHIVES=('ixiquarks',)
+
 def classic_url(slug):
     base=os.environ.get('IXI_CLASSIC_WEB_ROOT','https://www.ixi-audio.net/classic-web-port/')
     if '://' not in base:
@@ -22,22 +26,106 @@ def classic_url(slug):
         return (p/(slug+'.html')).as_uri()
     return base.rstrip('/')+'/'+slug+'.html'
 
+def archive_url(slug):
+    if slug!='ixiquarks':raise ValueError('Unknown archive: '+slug)
+    return urljoin(classic_url('lauki'),'../content/scrshots/ixiQuarks.jpg')
+
 class ClassicsRecorder(WebRecorder):
     app_name='HistoryClassics'
     size=(1280,720)
     def prepare_page(self):pass
 
+    def record_archive(self,slug,dest):
+        # Original photograph/screenshot from the ixi archive, not a reconstruction.
+        page=self.page
+        response=page.goto(archive_url(slug),wait_until='load',timeout=90000)
+        if response is not None and not response.ok:raise RuntimeError('HTTP '+str(response.status))
+        img=page.locator('img').first
+        img.wait_for(state='visible')
+        page.wait_for_function("document.images[0]?.complete && document.images[0].naturalWidth > 100")
+        still=self.folder/(slug+'.png');img.screenshot(path=str(still))
+        part=dest.with_suffix('.part.mp4')
+        try:
+            sp.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-loop','1','-framerate','30',
+                '-i',str(still),'-t','20','-vf',
+                'scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x202020,setsar=1',
+                '-an','-c:v','libx264','-preset','veryfast','-crf','18','-threads','3',
+                '-pix_fmt','yuv420p','-movflags','+faststart',str(part)],check=True)
+            part.replace(dest)
+        finally:part.unlink(missing_ok=True)
+        print('Archive screenshot:',dest,flush=True)
+
+    def prepare_instrument(self,slug):
+        page=self.page
+        page.locator(CLASSICS[slug]).click()
+        if slug=='lauki':
+            # The recovered port ships with empty pads. Load the recorder's
+            # existing original demo sample through its real file import.
+            sample=self.folder/'Mist.wav'
+            write_sample(sample,'Mist',4.)
+            page.locator('#file').set_input_files(str(sample))
+            page.wait_for_function("document.querySelector('#sound')?.value === 'Mist'")
+        elif slug=='connector':
+            # The recovered pattern4 includes audio but starts with no actors.
+            for i in (0,1,2):
+                page.locator('#a'+str(i)).click()
+                page.wait_for_timeout(350)
+        elif slug=='picker':
+            # Enable its built-in demo sonification (the original is an OSC controller).
+            page.locator('#random').check()
+        elif slug=='grainbox':
+            page.wait_for_function("document.querySelector('#start')?.textContent === 'stop audio'")
+
+    def perform_instrument(self,slug,canvas):
+        page=self.page
+        def drag(a,b):
+            page.mouse.move(*a)
+            page.mouse.down()
+            try:page.mouse.move(*b,steps=25)
+            finally:page.mouse.up()
+        if slug=='lauki':
+            # Inspect the actual recovered pad positions; trigger them via clicks.
+            points=page.evaluate("() => visibleBoxes().map(b=>[b.x/W,b.y/H])")
+            box=canvas.bounding_box()
+            candidates=[(box['x']+box['width']*x,box['y']+box['height']*y) for x,y in points
+                        if .08<x<.80 and .12<y<.85]
+            candidates=[(x,y) for x,y in candidates if page.evaluate(
+                '([x,y]) => document.elementFromPoint(x,y) === document.querySelector("#stage")',[x,y])]
+            if not candidates:raise RuntimeError('No accessible Lauki pads')
+            for x,y in candidates[:6]:
+                page.mouse.click(x,y)
+                page.wait_for_timeout(1900)
+            # Even a pattern with very few accessible pads yields a complete shot.
+            page.wait_for_timeout(6000+max(0,6-len(candidates))*1900)
+        elif slug=='grainbox':
+            # Move actual coloured parameter nodes in both granular fields.
+            for which,index,dx,dy in ((0,0,.24,-.12),(1,4,-.17,.23),(0,5,-.2,.18),(1,2,.19,-.17)):
+                x,y=page.evaluate("([p,j]) => pads[p].points[j]",[which,index])
+                box=page.locator('#pad'+str(which)).bounding_box()
+                w,h=box['width']-14,box['height']-14
+                start=(box['x']+7+x*w,box['y']+7+(1-y)*h)
+                target=(box['x']+7+max(.04,min(.96,x+dx))*w,
+                        box['y']+7+max(.04,min(.96,1-y+dy))*h)
+                drag(start,target);page.wait_for_timeout(3000)
+            page.wait_for_timeout(5000)
+        else:
+            box=canvas.bounding_box()
+            if not box:raise RuntimeError('Classic stage not visible')
+            for ax,ay,bx,by in ((.30,.35,.55,.47),(.58,.65,.38,.38),(.42,.34,.68,.62),(.66,.44,.47,.70)):
+                coordinates=lambda x,y:(box['x']+box['width']*x,box['y']+box['height']*y)
+                drag(coordinates(ax,ay),coordinates(bx,by))
+                page.wait_for_timeout(3000)
+            sleep(5)
+
     def record_clip(self,slug,dest):
         page=self.page
         response=page.goto(classic_url(slug),wait_until='load',timeout=90000)
         if response is not None and not response.ok:raise RuntimeError('HTTP '+str(response.status))
-        canvas=page.locator('#stage')
+        canvas=page.locator('#pad0' if slug=='grainbox' else '#stage')
         canvas.wait_for(state='visible')
         page.wait_for_timeout(1200)
         if not self.window_fills_screen():self.fullscreen();self.settle_fullscreen()
-        page.locator(CLASSICS[slug]).click()
-        box=canvas.bounding_box()
-        if not box:raise RuntimeError('Classic stage not visible')
+        self.prepare_instrument(slug)
         # More than the central canvas: retain movable palettes and controls.
         # Record the full genuine browser surface with no toolbar.
         raw=self.folder/(slug+'.mkv')
@@ -50,14 +138,7 @@ class ClassicsRecorder(WebRecorder):
         try:
             sleep(1)
             if self.cap.poll() is not None:raise RuntimeError('Capture did not start')
-            for i,(ax,ay,bx,by) in enumerate(((.30,.35,.55,.47),(.58,.65,.38,.38),(.42,.34,.68,.62),(.66,.44,.47,.70))):
-                coordinates=lambda x,y:(box['x']+box['width']*x,box['y']+box['height']*y)
-                page.mouse.move(*coordinates(ax,ay))
-                page.mouse.down()
-                try:page.mouse.move(*coordinates(bx,by),steps=25)
-                finally:page.mouse.up()
-                page.wait_for_timeout(3000)
-            sleep(5)
+            self.perform_instrument(slug,canvas)
         finally:self.close_capture()
         # The source pixels are never redrawn. Crop only in the montage.
         part=dest.with_suffix('.part.mp4')
@@ -72,20 +153,24 @@ class ClassicsRecorder(WebRecorder):
 
 def capture(root,slugs):
     root=root.resolve();root.mkdir(parents=True,exist_ok=True)
-    slugs=[s for s in slugs if s in CLASSICS and not (root/(s+'.mp4')).is_file()]
+    slugs=[s for s in slugs if s in (*CLASSICS,*ARCHIVES) and not (root/(s+'.mp4')).is_file()]
     if not slugs:return
     with tempfile.TemporaryDirectory(prefix='ixi-classics-') as tmp:
         rec=ClassicsRecorder('about:blank',Path(tmp))
         try:
             rec.setup()
             for slug in slugs:
-                try:rec.record_clip(slug,root/(slug+'.mp4'))
+                try:
+                    if slug in ARCHIVES:rec.record_archive(slug,root/(slug+'.mp4'))
+                    else:rec.record_clip(slug,root/(slug+'.mp4'))
                 except Exception as err:print(f'Classic {slug} skipped: {err}',flush=True)
         finally:rec.cleanup()
 
 def ensure_classics(root):
     root=(root/'history-classics').resolve()
-    missing=[s for s in CLASSICS if not (root/(s+'.mp4')).is_file()]
+    from .history_montage import OPENING,PLAN,GAP_PLAN
+    needed={s[8:] for shots in [OPENING,*PLAN.values(),*GAP_PLAN.values()] for s,_,_ in shots if s.startswith('classic-')}
+    missing=[s for s in (*CLASSICS,*ARCHIVES) if s in needed and not (root/(s+'.mp4')).is_file()]
     if not missing or os.environ.get('IXI_CAPTURE_CLASSICS')=='0':return
     print('Capturing missing classic ports (cached locally for future montages): '+', '.join(missing),flush=True)
     cmd=['xvfb-run','-a','-s','-screen 0 1280x720x24 -nolisten tcp',

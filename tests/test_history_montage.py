@@ -21,6 +21,11 @@ class HistoryMontageTests(unittest.TestCase):
         self.assertTrue(all(c['app'].startswith('classic-') for c in cuts if c['scene']<14))
         self.assertFalse(any('fishtank' in c['app'] for c in cuts))
         self.assertEqual(sum(c['app']=='lauki' for c in cuts),1)
+        principal={'classic-'+s for s in ('spindrum','lauki','grainbox','slicer','picker','connector','ixiquarks')}
+        self.assertTrue(principal <= {c['app'] for c in opening})
+        self.assertTrue(any(c['app']=='classic-ixiquarks' and c['scene']==7 for c in cuts))
+        self.assertTrue(any(c['app']=='classic-funboxes' for c in cuts))
+        self.assertTrue(all(c['scene']<14 for c in opening))
         self.assertTrue(all(a['end_frame']<=b['start_frame'] for a,b in zip(cuts,cuts[1:])))
         self.assertTrue(all(c['end_frame']<309*30 for c in cuts))
         self.assertEqual(hm.plan_cuts(cues,315,{}),[])
@@ -51,6 +56,19 @@ class HistoryMontageTests(unittest.TestCase):
             self.assertEqual(hm.audio_hash(src),hm.audio_hash(dst))
             self.assertLess(abs(hm.duration(hm.probe(src))-hm.duration(hm.probe(dst))),.12)
             self.assertTrue(report.is_file())
+    def test_archive_has_no_invented_audio(self):
+        from engine.history_classics import archive_url
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t);folder=root/'history-classics';folder.mkdir()
+            (folder/'ixiquarks.mp4').touch()
+            meta={'streams':[{'codec_type':'video','width':1920,'height':1080}],'format':{'duration':'20'}}
+            with patch.object(hm,'probe',return_value=meta):
+                source=hm.latest_demo(root,'classic-ixiquarks')
+            self.assertEqual(source[3],[])
+            with patch.dict('os.environ',{'IXI_CLASSIC_WEB_ROOT':str(root)}):
+                self.assertEqual(archive_url('ixiquarks'),(root.parent/'content/scrshots/ixiQuarks.jpg').as_uri())
+            with patch.dict('os.environ',{'IXI_CLASSIC_WEB_ROOT':'https://www.ixi-audio.net/classic-web-port/'}):
+                self.assertEqual(archive_url('ixiquarks'),'https://www.ixi-audio.net/content/scrshots/ixiQuarks.jpg')
     def test_audio_bed(self):
         import wave
         from array import array

@@ -13,32 +13,32 @@ FPS=30
 ROOT=Path(__file__).resolve().parents[1]
 # Begin with the historical ports; the contemporary instruments arrive in scene 14.
 OPENING=[
-    ('classic-funboxes',.25,'detail'),('classic-worms',.52,'detail'),
-    ('classic-crystals',.35,'detail'),('classic-viruses',.45,'detail'),
-    ('classic-tree',.37,'detail'),('classic-micworld',.40,'detail'),
-    ('classic-spindrum',.48,'detail'),('classic-stocksynth',.42,'detail'),
+    ('classic-spindrum',.32,'detail'),('classic-lauki',.58,'detail'),
+    ('classic-grainbox',.40,'detail'),('classic-slicer',.31,'detail'),
+    ('classic-picker',.46,'detail'),('classic-connector',.38,'detail'),
+    ('classic-ixiquarks',.20,'full'),('classic-funboxes',.45,'detail'),
 ]
 PLAN={
-    4:[('classic-crystals',.66,'full'),('classic-micworld',.76,'detail')],
-    5:[('classic-spindrum',.25,'full'),('classic-slicer',.42,'full')],
-    8:[('classic-tree',.65,'detail'),('classic-stocksynth',.65,'full')],
+    4:[('classic-picker',.65,'full'),('classic-connector',.65,'full')],
+    5:[('classic-lauki',.45,'full'),('classic-spindrum',.25,'full'),('classic-slicer',.42,'full')],
+    7:[('classic-ixiquarks',.35,'full'),('classic-ixiquarks',.55,'detail')],
+    8:[('classic-grainbox',.65,'full'),('classic-connector',.55,'detail')],
     14:[('clinamen',.42,'detail'),('stocksynth',.42,'full'),('grainbox',.40,'detail')],
     15:[('slicer',.47,'detail'),('spindrum',.68,'full')],
     16:[('slicer',.58,'detail'),('lauki',.7,'detail'),('spindrum',.57,'full'),
         ('stocksynth',.65,'detail'),('grainbox',.62,'full')],
-    17:[('classic-funboxes',.65,'full'),('classic-viruses',.66,'detail')],
+    17:[('classic-picker',.72,'detail'),('classic-grainbox',.7,'detail'),('classic-viruses',.66,'full')],
     18:[('ixilang',.35,'full'),('ixilang',.65,'detail'),('txalaparta',.48,'full')],
     20:[('clinamen',.65,'full'),('grainbox',.79,'detail'),('spindrum',.85,'detail')],
 }
 GAP_PLAN={
-    6:[('classic-worms',.66,'detail'),('classic-viruses',.6,'detail')],
-    7:[('classic-slicer',.6,'detail'),('classic-tree',.28,'full')],
-    9:[('classic-funboxes',.67,'detail'),('classic-micworld',.75,'detail')],
-    10:[('classic-crystals',.63,'detail')],
+    6:[('classic-crystals',.6,'detail')],
+    9:[('classic-worms',.67,'detail'),('classic-funboxes',.67,'detail')],
+    10:[('classic-picker',.63,'detail')],
     11:[('classic-micworld',.6,'full')],
-    12:[('classic-stocksynth',.72,'detail')],
-    13:[('classic-spindrum',.75,'detail')],
-    19:[('classic-worms',.83,'detail'),('classic-slicer',.72,'detail')],
+    12:[('classic-grainbox',.72,'detail')],
+    13:[('classic-connector',.75,'detail')],
+    19:[('classic-ixiquarks',.83,'detail'),('classic-slicer',.72,'detail')],
 }
 
 def ff(*args):
@@ -61,7 +61,7 @@ def latest_demo(root,slug):
         try:
             meta=probe(path);v=next(s for s in meta['streams'] if s['codec_type']=='video')
             if (v['width'],v['height'])==(1920,1080) and duration(meta)>10:
-                return path,duration(meta),path,[(0.,duration(meta))]
+                return path,duration(meta),path,[(0.,duration(meta))] if any(x['codec_type']=='audio' for x in meta['streams']) else []
         except (ValueError,KeyError,StopIteration,sp.CalledProcessError):pass
         return None
     candidates=sorted((root/slug).glob('*/*-demo-hybrid.mp4'),key=lambda p:p.stat().st_mtime,reverse=True)
@@ -157,9 +157,9 @@ def montage(source,dest,cues,root,report):
                 cw,ch=(960,540) if app=='txalaparta' else (1280,720) if app=='clinamen' else (1440,810)
                 filt=f'crop={cw}:{ch}:(iw-ow)/2:(ih-oh)/2,scale=1920:1080:flags=lanczos,'+filt
             if app and app.startswith('classic-'):
-                names={'funboxes':'FunBoxes','micworld':'micWorld','stocksynth':'StockSynth','spindrum':'SpinDrum'}
+                names={'funboxes':'FunBoxes','micworld':'micWorld','stocksynth':'StockSynth','spindrum':'SpinDrum','grainbox':'grainBox','ixiquarks':'ixiQuarks'}
                 slug=app[8:]
-                label=names.get(slug,slug.capitalize())+' - classic version'
+                label=names.get(slug,slug.capitalize())+(' - archive screenshot' if slug=='ixiquarks' else ' - classic version')
                 filt+=f",drawtext=text='{label}':fontcolor=white:fontsize=28:box=1:boxcolor=black@0.60:boxborderw=9:x=32:y=32"
             ff('-ss',f'{offset:.6f}','-i',path,'-map','0:v:0','-an','-vf',filt,
                '-frames:v',count,'-c:v','libx264','-preset','veryfast','-crf','18','-threads','3',
