@@ -257,7 +257,7 @@ source .venv/bin/activate
 ./record-demo.sh ixi-history --soundtrack /path/to/your-music.wav
 ```
 
-The history now intercuts real footage from the latest completed narrated horizontal app demos (full views and interface details), if available. To edit an existing narrated documentary without another capture:
+The history opens on the site for the first spoken sentence, then cuts rapidly through the available instrument details until around 30 seconds. It gives precedence to footage of active applications over long static website views, especially in the pauses between phrases. Real footage comes from the latest completed narrated horizontal app demos (full views and interface details), if available. To edit an existing narrated documentary without another capture:
 
 ```sh
 ./record-demo.sh ixi-history --montage

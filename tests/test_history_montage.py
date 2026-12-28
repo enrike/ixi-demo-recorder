@@ -8,11 +8,16 @@ from engine import history_montage as hm
 class HistoryMontageTests(unittest.TestCase):
     def test_plan(self):
         cues=[[i*15,i*15+5,str(i)] for i in range(21)]
-        available={slug:(Path(slug+'.mp4'),85) for shots in hm.PLAN.values() for slug,_,_ in shots}
+        available={slug:(Path(slug+'.mp4'),85) for shots in [hm.OPENING,*hm.PLAN.values(),*hm.GAP_PLAN.values()] for slug,_,_ in shots}
         cuts=hm.plan_cuts(cues,315,available)
-        self.assertGreaterEqual(len(cuts),16)
+        self.assertGreaterEqual(len(cuts),36)
+        opening=[c for c in cuts if c['scene']==1]
+        self.assertEqual(len(opening),len(hm.OPENING))
+        self.assertGreaterEqual(opening[0]['start_frame'],round(cues[0][1]*30))
+        self.assertLessEqual(opening[-1]['end_frame'],900)
+        self.assertTrue(all(c['start_frame']>=round(cues[c['scene']-1][1]*30) for c in cuts if c['scene'] in hm.GAP_PLAN))
         self.assertTrue(any(c['view']=='detail' for c in cuts))
-        self.assertTrue(all(c['start_frame']>=round(cues[c['scene']-1][0]*30)+60 for c in cuts))
+        self.assertTrue(all(c['start_frame']>=round(cues[c['scene']-1][0]*30)+45 for c in cuts))
         self.assertTrue(all(a['end_frame']<=b['start_frame'] for a,b in zip(cuts,cuts[1:])))
         self.assertTrue(all(c['end_frame']<309*30 for c in cuts))
         self.assertEqual(hm.plan_cuts(cues,315,{}),[])
@@ -35,7 +40,7 @@ class HistoryMontageTests(unittest.TestCase):
                 if args[0]=='-ss' and args[3]==src and float(args[1])>0:
                     args=list(args);args[1]=f'{float(args[1])+1/hm.FPS:.6f}';shifted.append(True)
                 real_ff(*args)
-            with patch.dict(hm.PLAN,{4:[('lauki',.4,'detail')]},clear=True),patch.object(hm,'ff',side_effect=seek_one_frame_late):
+            with patch.dict(hm.PLAN,{4:[('lauki',.4,'detail')]},clear=True),patch.object(hm,'OPENING',[]),patch.dict(hm.GAP_PLAN,{},clear=True),patch.object(hm,'ff',side_effect=seek_one_frame_late):
                 cuts=hm.montage(src,dst,cues,root,report)
             self.assertTrue(shifted)
             self.assertEqual(next(x for x in hm.probe(dst)['streams'] if x['codec_type']=='video')['nb_frames'],'420')
