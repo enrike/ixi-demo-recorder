@@ -23,10 +23,11 @@ class ClassicHistoryTests(unittest.TestCase):
             root=Path(t)
             cache=root/hm.CLASSIC_CACHE
             cache.mkdir()
-            for filename in ('crystals.mp4','crystals-populated-v2.mp4','lauki.mp4'):
+            for filename in ('crystals.mp4','crystals-populated-v2.mp4','lauki.mp4','ixi-home.mp4'):
                 (cache/filename).touch()
             self.assertIsNone(hm.latest_demo(root,'classic-crystals'))
             self.assertIsNone(hm.latest_demo(root,'classic-lauki'))
+            self.assertIsNone(hm.latest_demo(root,'site-ixi-home'))
             self.assertEqual(hm.classic_clip_name('viruses'),'viruses-populated-v2.mp4')
             self.assertIn(('classic-crystals',.6,'full'),hm.PLAN[6])
 

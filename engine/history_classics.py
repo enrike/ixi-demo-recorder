@@ -6,6 +6,7 @@ import sys
 import tempfile
 from .web import WebRecorder
 from .history_assets import ARCHIVES, prepare_archives
+from .history_site import site_content
 from .util import sleep, write_sample
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -81,10 +82,7 @@ class ClassicsRecorder(WebRecorder):
         page=self.page
         response=page.goto(SITES['ixi-home'],wait_until='load',timeout=90000)
         if response is not None and not response.ok:raise RuntimeError('HTTP '+str(response.status))
-        page.locator('frame[name="body"]').wait_for(state='attached',timeout=20000)
-        frame=page.frame(name='body')
-        if frame is None:raise RuntimeError('Original ixi homepage body frame missing')
-        frame.locator('body').wait_for(state='attached')
+        site_content(page)
         page.wait_for_timeout(1200)
         self.check_windowed_capture()
         still=self.folder/'ixi-home.png'

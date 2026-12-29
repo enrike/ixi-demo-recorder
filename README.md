@@ -246,9 +246,15 @@ The launcher starts Xvfb first and then an isolated D-Bus session so the file ch
 ## ixi audio historical documentary
 
 The separate `ixi-history` profile records the actual ixi website, its
-historical news frames, the original instrument pages, the two founders'
+historical news archives, the original instrument pages, the two founders'
 artistic and research trajectories, and the 2026 revival. English narration and optional EN/ES/IS/EU SRTs are exported. This is not included in
 either `all` or `all-web`.
+
+The history recorder supports the modern frameless ixi site and its older
+frameset layout. It detects the content container, navigates directly to the
+modern archive and instrument pages, and scrolls the actual content area.
+The intro homepage cache is refreshed as `ixi-home-site-v2.mp4` after the
+site migration; other valid cached app clips are reused.
 
 ```sh
 source .venv/bin/activate

@@ -6,6 +6,7 @@ from urllib.parse import urljoin
 from engine.captions import INTRO, media_duration
 from engine.util import run, output
 from engine.web import WebRecorder
+from engine.history_site import site_content, goto, navigate_body, scroll_content, highlight_content
 
 C02="ixi audio began in London in 2000, founded by Enrike Hurtado and Thor Magnusson."
 C03="The early laptop music scene inspired a search for new ways to play computers."
@@ -67,42 +68,30 @@ class IxiHistoryRecorder(WebRecorder):
         self.soundtrack=Path(soundtrack).resolve()
 
     def prepare_page(self):
-        self.body_frame()
-
-    def body_frame(self):
-        self.page.locator('frame[name="body"]').wait_for(state='attached',timeout=20000)
-        frame=self.page.frame(name='body')
-        if frame is None:raise RuntimeError('The original ixi website body frame was not found.')
-        frame.locator('body').wait_for(state='attached')
-        return frame
+        self.site_layout,_=site_content(self.page)
 
     def navigate(self,path,body=None):
-        target=urljoin(self.url,path)
-        response=self.page.goto(target,wait_until='domcontentloaded',timeout=45000)
-        if response is not None and not response.ok:raise RuntimeError('Cannot load '+target)
         if body:
-            target=urljoin(self.url,body)
-            response=self.body_frame().goto(target,wait_until='domcontentloaded',timeout=45000)
-            if response is not None and not response.ok:raise RuntimeError('Cannot load '+target)
+            self.site_layout=navigate_body(self.page,self.url,path,body,self.site_layout)
+        else:
+            goto(self.page,urljoin(self.url,path))
+            if not path or path.startswith('content/'):
+                self.site_layout,_=site_content(self.page)
         self.check_windowed_capture()
         self.hold(1.3)
 
     def archive(self,period):
-        self.navigate('',f'content/archive/{period}.html')
+        self.navigate('content/news.html',f'content/archive/{period}.html')
 
     def body(self,path):
         self.navigate('content/software.html',path)
 
-    def scroll(self,amount,framed=True):
-        target=self.body_frame() if framed else self.page
-        target.evaluate("(n)=>window.scrollBy({top:n,behavior:'smooth'})",amount)
+    def scroll(self,amount,ixi_content=True):
+        scroll_content(self.page,amount,ixi_content)
         self.hold(1.2)
 
-    def highlight(self,phrase,framed=True):
-        target=self.body_frame() if framed else self.page
-        locator=target.get_by_text(phrase,exact=False).first
-        if locator.count():
-            locator.scroll_into_view_if_needed(timeout=5000)
+    def highlight(self,phrase,ixi_content=True):
+        highlight_content(self.page,phrase,ixi_content)
         self.hold(1)
 
     def perform(self):
@@ -115,8 +104,8 @@ class IxiHistoryRecorder(WebRecorder):
         self.begin('08-live-coding',C08);self.body('content/body_software_ixilang.html');self.hold(8);self.archive('2009_2012');self.highlight('ixi lang workshop');self.hold(6);self.end_scene()
         self.begin('09-backyard-label',C09);self.navigate('content/backyard.html');self.hold(7);self.navigate('content/label.html');self.hold(7);self.end_scene()
         self.begin('10-enrike-txalaparta',C10);self.navigate('txalaparta/digital/index_es.html');self.hold(10);self.scroll(350,False);self.hold(6);self.end_scene()
-        self.begin('11-enrike-practice',C11);self.navigate('');self.highlight('Ibon RG & Enrike Hurtado');self.hold(6);self.navigate('https://enrike.ixi-audio.net/');self.hold(7);self.end_scene()
-        self.begin('12-thor-live-coding',C12);self.archive('2013_2016');self.highlight('Threnoscope & voice');self.hold(7);self.navigate('');self.highlight('The Book is Out!');self.hold(7);self.end_scene()
+        self.begin('11-enrike-practice',C11);self.navigate('content/news.html','content/body_news.html');self.highlight('Ibon RG & Enrike Hurtado');self.hold(6);self.navigate('https://enrike.ixi-audio.net/');self.hold(7);self.end_scene()
+        self.begin('12-thor-live-coding',C12);self.archive('2013_2016');self.highlight('Threnoscope & voice');self.hold(7);self.navigate('content/news.html','content/body_news.html');self.highlight('The Book is Out!');self.hold(7);self.end_scene()
         self.begin('13-thor-research',C13);self.navigate('https://iil.is/about');self.hold(12);self.end_scene()
         self.begin('14-return',C14);self.navigate('');self.hold(13);self.end_scene()
         self.begin('15-five-instruments',C16);self.navigate('content/software.html');self.hold(22);self.end_scene()

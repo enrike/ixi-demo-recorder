@@ -128,7 +128,7 @@ class HistoryMontageTests(unittest.TestCase):
         import subprocess
         with tempfile.TemporaryDirectory() as t:
             p=Path(t);root=p/'outputs';cache=root/hm.CLASSIC_CACHE;cache.mkdir(parents=True)
-            site=cache/'ixi-home.mp4';src=p/'history.mp4';dst=p/'edited.mp4'
+            site=cache/hm.classic_clip_name('ixi-home');src=p/'history.mp4';dst=p/'edited.mp4'
             hm.ff('-f','lavfi','-i','color=blue:s=1920x1080:r=30','-t','12','-an',
                   '-c:v','libx264','-preset','ultrafast','-threads','3',site)
             hm.ff('-f','lavfi','-i','color=red:s=1920x1080:r=30',
