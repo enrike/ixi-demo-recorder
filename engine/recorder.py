@@ -275,7 +275,8 @@ class Recorder:
                             url=getattr(self,'social_url','www.ixi-audio.net'),demo_cues=baked if vertical_captions else None)
         else:
             clean=self.diagnostic/'unvalidated-picture.mp4'
-            encode_narrated_picture(self.raw,clean,audio_options=getattr(self,'audio_options',None))
+            encode_narrated_picture(self.raw,clean,audio_options=getattr(self,'audio_options',None),
+                                    url_margin=getattr(self,'closing_url_margin',None))
             if candidate.exists():candidate.unlink()  # stale unvalidated output from a failed render
             if hasattr(self,'speech'):
                 synth=self.speech

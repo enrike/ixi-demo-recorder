@@ -8,7 +8,7 @@ from pathlib import Path
 import struct
 import wave
 from engine.narration import make_narration, narrate, video_hash, probe, speech_text, PreparedSpeech
-from engine.captions import encode_narrated_picture, write_fixed_english, closing_url_cues, END_URL
+from engine.captions import encode_narrated_picture, write_fixed_english, closing_url_cues, END_URL, HISTORY_URL_MARGIN, SEPARATED_MARGIN
 
 def dummy(text,path):
     with wave.open(str(path),'wb') as out:
@@ -41,11 +41,14 @@ class NarrationTests(unittest.TestCase):
             subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=c=gray:s=1280x980:r=12',
                 '-f','lavfi','-i','sine=frequency=240:sample_rate=48000','-t','8','-ac','2',
                 '-c:v','libx264','-preset','ultrafast','-c:a','pcm_s16le',str(raw)],check=True)
-            encode_narrated_picture(raw,clean)
+            encode_narrated_picture(raw,clean,url_margin=HISTORY_URL_MARGIN)
             write_fixed_english(closing_url_cues(8),p)
             ass=(p/'fixed-en.ass').read_text()
             self.assertIn(END_URL,ass)
             self.assertEqual(sum(l.startswith('Dialogue:') for l in ass.splitlines()),1)
+            self.assertIn(f',{SEPARATED_MARGIN},1',ass)
+            write_fixed_english(closing_url_cues(8),p,margin=HISTORY_URL_MARGIN)
+            self.assertIn(f',{HISTORY_URL_MARGIN},1',(p/'fixed-en.ass').read_text())
             # Before the closing URL the gray picture has no white subtitle pixels.
             frame=subprocess.check_output(['ffmpeg','-v','error','-ss','1','-i',str(clean),
                 '-frames:v','1','-vf','format=gray','-f','rawvideo','-'])

@@ -65,13 +65,14 @@ def ass_stamp(sec):
 
 LANDSCAPE_LAYOUT = 'full-height-separated-v1'
 SEPARATED_MARGIN = 204
+HISTORY_URL_MARGIN = 150  # lower than other demos; reserve ~14% height for CC
 LANDSCAPE_FILTER = ('scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2,'
                     'pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x1b2026,setsar=1')
 SEPARATED_STYLE = ('Style: Default,DejaVu Sans,34,&H00FFFFFF,&H00FFFFFF,&H00000000,'
                    '&H64000000,0,0,0,0,100,100,0,0,1,3,1,2,80,80,'+str(SEPARATED_MARGIN)+',1')
 
 
-def write_fixed_english(cues, folder, legacy_band=False):
+def write_fixed_english(cues, folder, legacy_band=False, margin=None):
     """Permanent primary language, raised above the usual player subtitles.
 
     legacy_band is only for tests or historical layout verification.
@@ -88,7 +89,8 @@ Style: Default,DejaVu Sans,34,&H00FFFFFF,&H00FFFFFF,&H001B2026,&H001B2026,0,0,0,
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 '''
     if not legacy_band:
-        header=re.sub(r'^Style: Default,.*$',SEPARATED_STYLE,header,flags=re.M)
+        style=SEPARATED_STYLE if margin is None else SEPARATED_STYLE.rsplit(',',2)[0]+f',{margin},1'
+        header=re.sub(r'^Style: Default,.*$',style,header,flags=re.M)
     events=[]
     for a,b,txt in cues:
         text=txt.replace('\n',r'\N')
@@ -100,7 +102,7 @@ def media_duration(path):
     return float(output('ffprobe','-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',path).strip())
 
 
-def verify_fixed_captions(path, cues, language='en', legacy_band=False):
+def verify_fixed_captions(path, cues, language='en', legacy_band=False, margin=None):
     """Match actual decoded white glyphs and dark outlines to the ASS mask.
 
     A bright GUI alone cannot pass: test both the letter interiors and the
@@ -110,7 +112,7 @@ def verify_fixed_captions(path, cues, language='en', legacy_band=False):
     duration=media_duration(path)
     indexes=sorted(set((0,len(cues)//2,len(cues)-1)))
     with tempfile.TemporaryDirectory(prefix='ixi-caption-check-') as tmp:
-        folder=Path(tmp);write_fixed_english(cues,folder,legacy_band=legacy_band)
+        folder=Path(tmp);write_fixed_english(cues,folder,legacy_band=legacy_band,margin=margin)
         for i in indexes:
             a,b,_=cues[i]
             t=(a+min(b,duration))/2
@@ -125,7 +127,7 @@ def verify_fixed_captions(path, cues, language='en', legacy_band=False):
             dark=[j for j,v in enumerate(ref) if v<=55]
             if len(white)<20 or len(dark)<20:
                 raise RuntimeError(f'Cannot verify reference caption {i+1} at {t:.2f}s.')
-            if not legacy_band and max(white)//1920>=1080-SEPARATED_MARGIN+4:
+            if not legacy_band and max(white)//1920>=1080-(SEPARATED_MARGIN if margin is None else margin)+4:
                 raise RuntimeError('Permanent caption extends below its reserved overlay position.')
             # The H.264 render and conversions can soften antialiased edges.
             # Solid glyph cores and outlines remain readily distinguishable.
@@ -174,13 +176,13 @@ END_URL = 'www.ixi-audio.net'
 def closing_url_cues(duration):
     return [[max(0,duration-5),duration,END_URL]]
 
-def encode_narrated_picture(src,final,audio_options=None):
+def encode_narrated_picture(src,final,audio_options=None,url_margin=None):
     """Render a full-height app with only the final URL, not explanations."""
     src=Path(src).resolve();final=Path(final).resolve()
     duration=media_duration(src);url=closing_url_cues(duration)
     if src==final:raise ValueError('Refusing to overwrite the input.')
     with tempfile.TemporaryDirectory(prefix='ixi-url-') as tmp:
-        folder=Path(tmp);write_fixed_english(url,folder)
+        folder=Path(tmp);write_fixed_english(url,folder,margin=url_margin)
         fade=f'afade=t=out:st={max(0,duration-1.5):.3f}:d=1.5'
         audio_filter,report=normalization_plan(src,fade,**(audio_options or {}))
         report_path=final.parent/'loudness.json';write_report(report_path,report)
@@ -188,7 +190,7 @@ def encode_narrated_picture(src,final,audio_options=None):
             '-vf','setpts=PTS-STARTPTS,'+LANDSCAPE_FILTER+',ass=fixed-en.ass',
             '-c:v','libx264','-preset','medium','-crf','19','-pix_fmt','yuv420p',
             '-af',audio_filter,'-c:a','aac','-b:a','256k','-movflags','+faststart',final,cwd=folder)
-    verify_fixed_captions(final,url,'closing URL')
+    verify_fixed_captions(final,url,'closing URL',margin=url_margin)
     verify_normalization(final,report,report_path)
 
 

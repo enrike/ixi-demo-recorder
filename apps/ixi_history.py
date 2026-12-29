@@ -3,7 +3,7 @@ from __future__ import annotations
 import json, math
 from pathlib import Path
 from urllib.parse import urljoin
-from engine.captions import INTRO, media_duration
+from engine.captions import INTRO, media_duration, HISTORY_URL_MARGIN
 from engine.util import run, output
 from engine.web import WebRecorder
 from engine.history_site import site_content, goto, navigate_body, scroll_content, highlight_content
@@ -57,6 +57,7 @@ class IxiHistoryRecorder(WebRecorder):
     app_name='ixi-history';version='2000–2026';url='https://www.ixi-audio.net/'
     size=(1024,600);baked_language='en'
     windowed_capture=True
+    closing_url_margin=HISTORY_URL_MARGIN
     audio_options={'target_lufs':-23.0,'maximum_true_peak':-6.0}
     title='ixi audio — 25 years of experimental musical instruments (2001–2026)'
     description=('A short history of ixi audio, founded in London in 2000 by Enrike Hurtado and Thor Magnusson. From early graphic instruments and the international workshops to ixiQuarks, ixi lang, independent artistic research and the 2026 software revival. Recorded from the actual website and its archives. Historical reconstructions and current applications remain experimental. Plug-in formats vary by platform (AU is macOS-only).\n\n'

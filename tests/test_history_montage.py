@@ -142,6 +142,16 @@ class HistoryMontageTests(unittest.TestCase):
                 '-frames:v','1','-vf','scale=1:1','-pix_fmt','rgb24','-f','rawvideo','-'])
             self.assertGreater(rgb[2],rgb[0])
             self.assertEqual(hm.audio_hash(src),hm.audio_hash(dst))
+            report=json.loads((p/'report.json').read_text())
+            self.assertTrue(report['closing_url_repositioned'])
+            frame=subprocess.check_output(['ffmpeg','-v','error','-ss','10','-i',str(dst),
+                '-frames:v','1','-vf','format=gray','-pix_fmt','gray','-f','rawvideo','-threads','1','-'])
+            # Bright URL glyphs are below the old 204px margin, but clear
+            # of the reserved bottom 150px where CC may appear.
+            rows=[j//1920 for j,v in enumerate(frame) if v>=235]
+            self.assertGreater(len(rows),100)
+            self.assertGreater(min(rows),1080-204)
+            self.assertLessEqual(max(rows),1080-hm.HISTORY_URL_MARGIN+2)
 
     def test_empty_classic_caches_are_not_reused(self):
         with tempfile.TemporaryDirectory() as t:
@@ -181,10 +191,70 @@ class HistoryMontageTests(unittest.TestCase):
             (run/'Slicer-demo-en.srt').write_text('1\n00:00:00,000 --> 00:00:01,000\nvoice\n')
             meta={'streams':[{'codec_type':'video','width':1920,'height':1080},
                              {'codec_type':'audio','channels':2}],'format':{'duration':'40'}}
-            with patch.object(hm,'probe',return_value=meta):
+            with patch.object(hm,'probe',return_value=meta),patch.object(hm,'audio_activity',return_value=[(0.,40.)]):
                 self.assertEqual(hm.latest_demo(root,'slicer'),(vid,40.,None,[]))
                 stem=diag/'app-audio.m4a';stem.touch()
                 self.assertEqual(hm.latest_demo(root,'slicer'),(vid,40.,stem,[(0.,40.)]))
+
+    def test_older_same_run_clean_picture_pair_preferred_to_latest_silent_picture(self):
+        import os
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t)
+            old=root/'lauki'/'old';new=root/'lauki'/'new'
+            for i,run in enumerate((old,new)):
+                diag=run/'diagnostics';diag.mkdir(parents=True)
+                (diag/'landscape-layout.json').write_text(json.dumps({'layout':hm.NARRATED_LAYOUT}))
+                vid=run/'Lauki-demo-hybrid.mp4';vid.touch()
+                os.utime(vid,(i+1,i+1))
+            old_video=old/'Lauki-demo-hybrid.mp4';new_video=new/'Lauki-demo-hybrid.mp4'
+            stem=old/'diagnostics/app-audio.m4a';stem.touch()
+            meta={'streams':[{'codec_type':'video','width':1920,'height':1080},
+                             {'codec_type':'audio','channels':2}],'format':{'duration':'40'}}
+            with patch.object(hm,'probe',return_value=meta),patch.object(hm,'audio_activity',return_value=[(1.,39.)]):
+                self.assertEqual(hm.latest_demo(root,'lauki'),(old_video,40.,stem,[(0.,40.)]))
+                raw=new/'capture.mkv';raw.touch()
+                self.assertEqual(hm.latest_demo(root,'lauki'),(new_video,40.,raw,[(0.,40.)]))
+            with patch.object(hm,'probe',return_value=meta),patch.object(hm,'audio_activity',return_value=[]):
+                self.assertEqual(hm.latest_demo(root,'lauki'),(new_video,40.,None,[]))
+
+    def test_audio_activity_and_presence_under_speech(self):
+        import math
+        import wave
+        from array import array
+        from engine.history_audio import audio_activity,closest_offset,write_bed
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t);clip=p/'app.wav';bed=p/'bed.wav'
+            hm.ff('-f','lavfi','-i','sine=frequency=700:sample_rate=48000',
+                '-af',"volume='if(between(t,3,7),1,0)':eval=frame",'-t','9','-ac','2',clip)
+            active=audio_activity(clip)
+            offset=closest_offset(0.,9.,3.,active,0.,6.)
+            self.assertGreaterEqual(offset,2.5)
+            self.assertLessEqual(offset,4.0)
+            cut=dict(start_frame=0,end_frame=120,source_start=3.,audio_source=str(clip),audio_intervals=[(0.,9.)])
+            write_bed(bed,[cut],[[.4,1.8,'voice']],5,30)
+            self.assertEqual(cut['app_audio_status'],'mixed')
+            self.assertAlmostEqual(cut['app_audio_seconds'],4.,places=2)
+            with wave.open(str(bed)) as f:pcm=array('h',f.readframes(f.getnframes()))
+            def db(a,b):
+                values=pcm[int(a*96000):int(b*96000)]
+                return 20*math.log10(math.sqrt(sum(x*x for x in values)/len(values))/32768)
+            spoken=db(.9,1.5);gap=db(2.5,3.3)
+            self.assertAlmostEqual(gap-spoken,6.,delta=.35)
+            self.assertGreater(spoken,-28.)
+            silent=dict(start_frame=0,end_frame=120,source_start=0.,audio_source=None,audio_intervals=[])
+            write_bed(bed,[silent],[],5,30)
+            self.assertEqual(silent['app_audio_status'],'no-clean-source')
+
+    def test_audio_status_reports_only_missing_modern_apps(self):
+        import io
+        from contextlib import redirect_stdout
+        with tempfile.TemporaryDirectory() as t, patch.dict(hm.PLAN,{14:[('lauki',.3,'full'),('slicer',.5,'full'),('classic-tree',.5,'full')]},clear=True):
+            def demo(root,app):
+                return (Path('lauki.mp4'),40.,Path('app-audio.m4a'),[(0.,40.)]) if app=='lauki' else None
+            with patch.object(hm,'latest_demo',side_effect=demo),redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(hm.history_audio_status(Path(t)),['slicer'])
+            self.assertIn('./record-demo.sh slicer',out.getvalue())
+            self.assertNotIn('./record-demo.sh lauki',out.getvalue())
 
     def test_slicer_prefers_real_grey_gesture(self):
         with tempfile.TemporaryDirectory() as t:
@@ -240,6 +310,8 @@ class HistoryMontageTests(unittest.TestCase):
             self.assertNotEqual(hm.audio_hash(src),hm.audio_hash(dst))
             report=json.loads((p/'report.json').read_text())
             self.assertGreater(report['seconds_of_app_audio'],5)
+            self.assertEqual(report['apps_without_audible_audio'],[])
+            self.assertEqual(report['cuts'][0]['app_audio_status'],'mixed')
             self.assertGreater(sum(b-a for a,b in report['removed_pauses']),30)
             self.assertLess(hm.duration(hm.probe(dst)),19)
             self.assertAlmostEqual(hm.duration(hm.probe(dst)),report['output_duration'],delta=.12)
