@@ -360,7 +360,7 @@ class HistoryMontageTests(unittest.TestCase):
             write_bed(bed,[silent],[],5,30)
             self.assertEqual(silent['app_audio_status'],'no-clean-source')
 
-    def test_short_clean_history_clip_and_portrait_fallback(self):
+    def test_short_clean_history_clip_and_exclusion_of_social_videos(self):
         with tempfile.TemporaryDirectory() as t:
             root=Path(t);app='txalaparta'
             diag=root/'history-clips'/app/'run'/'diagnostics';diag.mkdir(parents=True)
@@ -385,9 +385,27 @@ class HistoryMontageTests(unittest.TestCase):
             (d/'browser-viewport.json').write_text(viewport.read_text())
             meta['streams'][0].update(width=1080,height=1920)
             with patch.object(hm,'probe',return_value=meta),patch.object(hm,'audio_activity',return_value=[(8.,30.)]):
-                self.assertEqual(hm.latest_demo(root,app),(portrait,40.,portrait,[(0.,40.)]))
-                (d/'narration.json').touch()
                 self.assertIsNone(hm.latest_demo(root,app))
+                # Instagram is never used, even with no narration and valid mobile diagnostics.
+                for name in ('lauki','slicer','grainbox','spindrum','stocksynth','clinamen','fishtank','ixilang'):
+                    folder=root/'vertical'/name/'run'
+                    folder.mkdir(parents=True)
+                    (folder/(name+'-vertical.mp4')).touch()
+                    self.assertIsNone(hm.latest_demo(root,name))
+
+    def test_dedicated_non_mobile_takes_must_be_landscape_full_window(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t)
+            for slug in ('lauki','ixilang'):
+                diag=root/'history-clips'/slug/'run'/'diagnostics';diag.mkdir(parents=True)
+                vid=diag/'history-source.mkv';vid.touch()
+                (diag/'history-source.json').write_text(json.dumps({'source':'real-short-performance','narration':False,'duration':40.}))
+                meta={'streams':[{'codec_type':'video','width':390,'height':650},
+                                 {'codec_type':'audio','channels':2}],'format':{'duration':'40'}}
+                with patch.object(hm,'probe',return_value=meta),patch.object(hm,'audio_activity',return_value=[(8.,30.)]):
+                    self.assertIsNone(hm.latest_demo(root,slug))
+                    meta['streams'][0].update(width=1280,height=720)
+                    self.assertEqual(hm.latest_demo(root,slug),(vid,40.,vid,[(0.,40.)]))
 
     def test_txalaparta_only_uses_verified_mobile_recordings(self):
         import os

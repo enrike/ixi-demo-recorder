@@ -12,13 +12,24 @@ OLD_WORDS = {
 }
 
 
+PRONUNCIATION_FILE='history-pronunciation.json'
+PRONUNCIATION={'txalaparta':'chalaparta'}
+
+def mark_history_pronunciation(diagnostic):
+    (Path(diagnostic)/PRONUNCIATION_FILE).write_text(json.dumps(PRONUNCIATION)+'\n')
+
+def current_history_pronunciation(diagnostic):
+    try:return json.loads((Path(diagnostic)/PRONUNCIATION_FILE).read_text())==PRONUNCIATION
+    except (OSError,ValueError):return False
+
+
 def revise_history_master(source, tracks, diagnostic, synth=None):
     """Reuse the actual website pictures and all unchanged speech. Never edit input files.
 
     Caller must verify that the original soundtrack is narration-only.
     The separate replacements are bounded by the next original spoken cue.
     """
-    from apps.ixi_history import C06, C09, TRANSLATIONS
+    from apps.ixi_history import C06, C09, C10, TRANSLATIONS
     diagnostic = Path(diagnostic)
     tracks = list(map(Path, tracks))
     cues = [read_srt(path) for path in tracks]
@@ -26,9 +37,15 @@ def revise_history_master(source, tracks, diagnostic, synth=None):
         raise ValueError('Expected four matching 21-scene history tracks.')
     if any([x[:2] for x in c] != [x[:2] for x in cues[0]] for c in cues[1:]):
         raise ValueError('History language track timings disagree.')
-    new_words = {5:C06, 8:C09}
+    new_words = {5:C06, 8:C09, 9:C10}
     changed = [i for i, old in OLD_WORDS.items() if cues[0][i][2] == old]
+    source_diag=Path(source).parent
+    if source_diag.name!='diagnostics':source_diag=source_diag/'diagnostics'
+    pronounced=current_history_pronunciation(source_diag)
+    if cues[0][9][2]==C10 and not pronounced:changed.append(9)
+    diagnostic.mkdir(parents=True, exist_ok=True)
     if not changed:
+        if pronounced:mark_history_pronunciation(diagnostic)
         return Path(source), tracks
     if synth is None:
         synth, _ = standard_synth('en')
@@ -62,7 +79,8 @@ def revise_history_master(source, tracks, diagnostic, synth=None):
         if next(x for x in probe(candidate)['streams'] if x['codec_type']=='audio')['channels']!=2:
             raise RuntimeError('Revised narration is not stereo.')
         for i,event in zip(changed,events):
-            translations=[new_words[i],*TRANSLATIONS[new_words[i]]]
+            # Pronunciation-only change must retain the original written text.
+            translations=[cue[i][2] for cue in cues] if i==9 else [new_words[i],*TRANSLATIONS[new_words[i]]]
             for cue,text in zip(cues,translations):
                 cue[i]=[event['start'],event['end'],text]
         # All language tracks share the same new exact audio timings.
@@ -76,5 +94,6 @@ def revise_history_master(source, tracks, diagnostic, synth=None):
     (diagnostic/'history-narration-revision.json').write_text(json.dumps({
         'source':str(source),'revised_scenes':[i+1 for i in changed],
         'events':events},indent=2)+'\n')
-    print('Updated only the workshop and OSC/Backyard narration; original pictures retained.',flush=True)
+    if pronounced or 9 in changed:mark_history_pronunciation(diagnostic)
+    print('Updated only revised narration scenes '+', '.join(str(i+1) for i in changed)+'; original pictures retained.',flush=True)
     return final,revised
