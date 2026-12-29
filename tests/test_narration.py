@@ -26,6 +26,8 @@ class NarrationTests(unittest.TestCase):
             self.assertAlmostEqual(events[1]['start'],2.32,places=3)
             with wave.open(str(p)) as w:self.assertEqual(w.getnframes(),5*48000)
             self.assertEqual(speech_text('macOS and VST3'), 'Mac O S and V S T three')
+            self.assertEqual(speech_text('Enrike Hurtado'), 'En-dee-keh Hurtado')
+            self.assertEqual(speech_text('Enrike Hurtado','eu'), 'Enrike Hurtado')
             with self.assertRaisesRegex(ValueError,'cannot fit'):
                 make_narration([[0,.55,'Long.']],5,dummy,p)
 

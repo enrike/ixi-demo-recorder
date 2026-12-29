@@ -4,8 +4,8 @@ import os
 import subprocess as sp
 import sys
 import tempfile
-from urllib.parse import urljoin
 from .web import WebRecorder
+from .history_assets import ARCHIVES, prepare_archives
 from .util import sleep, write_sample
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -16,7 +16,6 @@ CLASSICS={
     'funboxes':'#audio','worms':'#audio','crystals':'#play','viruses':'#play',
     'tree':'#play','micworld':'#play','stocksynth':'#play',
 }
-ARCHIVES=('ixiquarks',)
 # Distinct, dark/saturated colours against SoundCrystals' pale green field.
 # These are selected with the original colour control, not drawn over the video.
 CRYSTAL_COLORS=('#b52d36','#204eb0','#9b399a','#cb861d','#198367','#4b3b76')
@@ -70,35 +69,11 @@ def classic_url(slug):
         return (p/(slug+'.html')).as_uri()
     return base.rstrip('/')+'/'+slug+'.html'
 
-def archive_url(slug):
-    if slug!='ixiquarks':raise ValueError('Unknown archive: '+slug)
-    return urljoin(classic_url('lauki'),'../content/scrshots/ixiQuarks.jpg')
-
 class ClassicsRecorder(WebRecorder):
     app_name='HistoryClassics'
     size=(1280,720)
     windowed_capture=True
     def prepare_page(self):pass
-
-    def record_archive(self,slug,dest):
-        # Original photograph/screenshot from the ixi archive, not a reconstruction.
-        page=self.page
-        response=page.goto(archive_url(slug),wait_until='load',timeout=90000)
-        if response is not None and not response.ok:raise RuntimeError('HTTP '+str(response.status))
-        img=page.locator('img').first
-        img.wait_for(state='visible')
-        page.wait_for_function("document.images[0]?.complete && document.images[0].naturalWidth > 100")
-        still=self.folder/(slug+'.png');img.screenshot(path=str(still))
-        part=dest.with_suffix('.part.mp4')
-        try:
-            sp.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-loop','1','-framerate','30',
-                '-i',str(still),'-t','20','-vf',
-                'scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x202020,setsar=1',
-                '-an','-c:v','libx264','-preset','veryfast','-crf','18','-threads','3',
-                '-pix_fmt','yuv420p','-movflags','+faststart',str(part)],check=True)
-            part.replace(dest)
-        finally:part.unlink(missing_ok=True)
-        print('Archive screenshot:',dest,flush=True)
 
     def record_home(self,dest):
         # The real homepage rendered by Chromium, not an X11 screenshot.
@@ -222,6 +197,8 @@ class ClassicsRecorder(WebRecorder):
         elif slug=='picker':
             # Enable its built-in demo sonification (the original is an OSC controller).
             page.locator('#random').check()
+        elif slug=='slicer':
+            page.wait_for_function('() => running && controls.length === 2 && grains.length === 8')
         elif slug=='grainbox':
             page.wait_for_function("document.querySelector('#start')?.textContent === 'stop audio'")
 
@@ -270,6 +247,25 @@ class ClassicsRecorder(WebRecorder):
                 page.wait_for_timeout(7000)
             page.wait_for_timeout(5000)
             page.wait_for_function('() => running && objects.length === 6')
+        elif slug=='slicer':
+            box=canvas.bounding_box()
+            if not box:raise RuntimeError('Slicer stage not visible')
+            # The real classic Slicer has two control nodes and eight slices.
+            # Drag their actual coordinates, never generic empty-space points.
+            for kind,i,dx,dy in (('control',0,65,-48),('grain',7,36,-50),
+                                ('control',1,77,65),('grain',2,45,38),
+                                ('control',0,-32,45)):
+                x,y,w,h=page.evaluate("([kind,i])=>{const p=(kind==='control'?controls:grains)[i];return [p.x,p.y,W,H]}",[kind,i])
+                if not page.evaluate("([kind,i,x,y])=>{let h=hit({x,y});return h?.kind===kind&&h.index===i}",[kind,i,x,y]):
+                    raise RuntimeError('Slicer node is not the topmost draggable object')
+                screen=lambda px,py:(box['x']+box['width']*px/w,box['y']+box['height']*py/h)
+                a=screen(x,y);b=screen(x+dx,y+dy)
+                if not page.evaluate("([x,y])=>document.elementFromPoint(x,y)===document.querySelector('#stage')",list(a)):
+                    raise RuntimeError('Slicer node obscured by a palette')
+                drag(a,b)
+                page.wait_for_function("([kind,i,x,y])=>{const p=(kind==='control'?controls:grains)[i];return Math.hypot(p.x-x,p.y-y)>15}",arg=[kind,i,x,y])
+                page.wait_for_timeout(3400)
+            page.wait_for_timeout(3000)
         elif slug=='grainbox':
             # Move actual coloured parameter nodes in both granular fields.
             for which,index,dx,dy in ((0,0,.24,-.12),(1,4,-.17,.23),(0,5,-.2,.18),(1,2,.19,-.17)):
@@ -318,7 +314,7 @@ class ClassicsRecorder(WebRecorder):
         finally:self.close_capture()
         if slug=='crystals':
             verify_crystal_capture(raw,canvas.bounding_box(),self.size)
-        if slug in ('crystals','viruses','lauki'):
+        if slug in ('crystals','viruses','lauki','slicer'):
             import re
             audio=sp.run(['ffmpeg','-hide_banner','-i',str(raw),'-vn','-af','volumedetect','-f','null','-'],
                          check=True,capture_output=True,text=True).stderr
@@ -340,6 +336,8 @@ def capture(root,slugs):
     root=root.resolve();root.mkdir(parents=True,exist_ok=True)
     from .history_montage import classic_clip_name
     slugs=[s for s in slugs if s in (*CLASSICS,*ARCHIVES,*SITES) and not (root/classic_clip_name(s)).is_file()]
+    prepare_archives(root,slugs)
+    slugs=[s for s in slugs if s not in ARCHIVES]
     if not slugs:return
     with tempfile.TemporaryDirectory(prefix='ixi-classics-') as tmp:
         rec=ClassicsRecorder('about:blank',Path(tmp))
@@ -347,8 +345,7 @@ def capture(root,slugs):
             rec.setup()
             for slug in slugs:
                 try:
-                    if slug in ARCHIVES:rec.record_archive(slug,root/classic_clip_name(slug))
-                    elif slug in SITES:rec.record_site(slug,root/classic_clip_name(slug))
+                    if slug in SITES:rec.record_site(slug,root/classic_clip_name(slug))
                     else:rec.record_clip(slug,root/classic_clip_name(slug))
                 except Exception as err:print(f'Classic {slug} skipped: {err}',flush=True)
         finally:rec.cleanup()
@@ -359,6 +356,9 @@ def ensure_classics(root):
     needed={s.split('-',1)[1] for shots in [INTRO_SITE,OPENING,*PLAN.values(),*GAP_PLAN.values()] for s,_,_ in shots if s.startswith(('classic-','site-'))}
     missing=[s for s in (*CLASSICS,*ARCHIVES,*SITES) if s in needed and not (root/classic_clip_name(s)).is_file()]
     if not missing or os.environ.get('IXI_CAPTURE_CLASSICS')=='0':return
+    prepare_archives(root,missing)
+    missing=[s for s in missing if s not in ARCHIVES]
+    if not missing:return
     print('Capturing missing or updated history footage (cached locally): '+', '.join(missing),flush=True)
     w,h=ClassicsRecorder.screen_size()
     cmd=['xvfb-run','-a','-s',f'-screen 0 {w}x{h}x24 -nolisten tcp',

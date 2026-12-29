@@ -61,6 +61,13 @@ def attach_history_soundtrack(raw,soundtrack,destination,diagnostic):
     raw=Path(raw).resolve();soundtrack=Path(soundtrack).resolve()
     destination=Path(destination).resolve();diagnostic=Path(diagnostic)
     if destination==raw or destination.exists():raise ValueError('Refusing to overwrite soundtrack input or capture.')
+    # A previous narrated demo used as the soundtrack would replay its
+    # voice in the middle of the documentary. Only use its clean audio stem.
+    if soundtrack.stem.endswith('-demo-hybrid'):
+        clean=soundtrack.parent/'diagnostics/app-audio.m4a'
+        if not clean.is_file():
+            raise ValueError('A narrated demo cannot be a history soundtrack without its clean diagnostics/app-audio.m4a. Choose the FishTank ambient WAV instead.')
+        soundtrack=clean.resolve()
     length=media_duration(raw);source_length=media_duration(soundtrack)
     if source_length<10:raise RuntimeError('Choose a soundtrack of at least 10 seconds.')
     trim=15 if soundtrack.stem.endswith('-demo-hybrid') and source_length>40 else 0

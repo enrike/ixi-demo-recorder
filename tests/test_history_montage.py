@@ -63,13 +63,16 @@ class HistoryMontageTests(unittest.TestCase):
         self.assertEqual(len(opening),len(hm.OPENING))
         self.assertGreaterEqual(opening[0]['start_frame'],round(cues[0][1]*30))
         self.assertLessEqual(opening[-1]['end_frame'],900)
-        self.assertTrue(all(c['end_frame']-c['start_frame']>=5*30 for c in cuts if c['app']!='site-ixi-home'))
+        self.assertTrue(all(c['end_frame']-c['start_frame']>=5*30 for c in cuts if not c['app'].startswith('site-')))
         self.assertEqual(len({c['source'] for c in cuts}),len(cuts))
-        self.assertTrue(all(c['app'].startswith('classic-') for c in cuts if c['scene']<14 and not c['app'].startswith('site-')))
+        self.assertTrue(all(c['app'].startswith('classic-') or c['app']=='ixilang' for c in cuts if c['scene']<14 and not c['app'].startswith('site-')))
         self.assertFalse(any('fishtank' in c['app'] for c in cuts))
         principal={'classic-'+s for s in ('spindrum','lauki','grainbox','slicer','picker','connector','ixiquarks')}
         self.assertTrue(principal <= {c['app'] for c in cuts})
         self.assertTrue(any(c['app']=='site-thor' and c['scene']==12 for c in cuts))
+        self.assertTrue(any(c['app']=='site-sonic-writing' and c['scene']==12 for c in cuts))
+        self.assertEqual([x['app'] for x in cuts if x['scene']==8],['ixilang'])
+        self.assertFalse(any(x['scene']>=19 for x in cuts))
         self.assertTrue(all(a['end_frame']<=b['start_frame'] for a,b in zip(cuts,cuts[1:])))
         self.assertTrue(all(c['end_frame']<309*30 for c in cuts))
         self.assertGreater(sum(max(0,min(c['end_frame'],120*30)-max(c['start_frame'],40*30)) for c in cuts),40*30)
@@ -154,18 +157,55 @@ class HistoryMontageTests(unittest.TestCase):
                 self.assertEqual(source[0],new)
 
     def test_archive_has_no_invented_audio(self):
-        from engine.history_classics import archive_url
         with tempfile.TemporaryDirectory() as t:
             root=Path(t);folder=root/hm.CLASSIC_CACHE;folder.mkdir()
-            (folder/'ixiquarks.mp4').touch()
-            meta={'streams':[{'codec_type':'video','width':1920,'height':1080}],'format':{'duration':'20'}}
+            (folder/'ixiquarks.mp4').touch()  # obsolete static screenshot
+            self.assertIsNone(hm.latest_demo(root,'classic-ixiquarks'))
+            new=folder/hm.classic_clip_name('ixiquarks');new.touch()
+            cover=folder/hm.classic_clip_name('sonic-writing');cover.touch()
+            meta={'streams':[{'codec_type':'video','width':1920,'height':1080},
+                             {'codec_type':'audio','channels':2}],'format':{'duration':'20'}}
             with patch.object(hm,'probe',return_value=meta):
                 source=hm.latest_demo(root,'classic-ixiquarks')
+                book=hm.latest_demo(root,'site-sonic-writing')
+            self.assertEqual(source[0],new)
             self.assertEqual(source[3],[])
-            with patch.dict('os.environ',{'IXI_CLASSIC_WEB_ROOT':str(root)}):
-                self.assertEqual(archive_url('ixiquarks'),(root.parent/'content/scrshots/ixiQuarks.jpg').as_uri())
-            with patch.dict('os.environ',{'IXI_CLASSIC_WEB_ROOT':'https://www.ixi-audio.net/classic-web-port/'}):
-                self.assertEqual(archive_url('ixiquarks'),'https://www.ixi-audio.net/content/scrshots/ixiQuarks.jpg')
+            self.assertEqual(book[3],[])
+
+    def test_narrated_demo_never_mixed_without_clean_stem(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t);run=root/'slicer'/'run';diag=run/'diagnostics';diag.mkdir(parents=True)
+            vid=run/'Slicer-demo-hybrid.mp4';vid.touch()
+            (diag/'landscape-layout.json').write_text(json.dumps({'layout':hm.NARRATED_LAYOUT}))
+            (run/'Slicer-demo-en.srt').write_text('1\n00:00:00,000 --> 00:00:01,000\nvoice\n')
+            meta={'streams':[{'codec_type':'video','width':1920,'height':1080},
+                             {'codec_type':'audio','channels':2}],'format':{'duration':'40'}}
+            with patch.object(hm,'probe',return_value=meta):
+                self.assertEqual(hm.latest_demo(root,'slicer'),(vid,40.,None,[]))
+                stem=diag/'app-audio.m4a';stem.touch()
+                self.assertEqual(hm.latest_demo(root,'slicer'),(vid,40.,stem,[(0.,40.)]))
+
+    def test_slicer_prefers_real_grey_gesture(self):
+        with tempfile.TemporaryDirectory() as t:
+            path=Path(t)/'Slicer-demo-hybrid.mp4'
+            path.with_name('Slicer-demo-en.srt').write_text(
+                '1\n00:00:20,000 --> 00:00:22,000\nThe white control node changes the slices.\n\n'
+                '2\n00:00:40,000 --> 00:00:44,000\nThe grey node controls pitch.\n')
+            cues=[[i*15,i*15+5,str(i)] for i in range(21)]
+            available={'slicer':(path,100.,None,[])}
+            cuts=hm.plan_cuts(cues,315,available)
+            self.assertEqual(len(cuts),1)
+            self.assertAlmostEqual(cuts[0]['source_start'],39.78)
+            self.assertEqual(cuts[0]['scene'],15)
+
+    def test_old_master_uses_legacy_chapter_order(self):
+        cues=[[i*15,i*15+5,str(i)] for i in range(21)]
+        cues[14][2]='Rebuilt in C++/JUCE for Windows, macOS and Linux'
+        available={slug:(Path(slug+'.mp4'),85) for slug in ('slicer','ixilang','classic-tree','txalaparta')}
+        cuts=hm.plan_cuts(cues,315,available)
+        self.assertEqual({x['app']:x['scene'] for x in cuts},
+                         {'ixilang':8,'slicer':16,'classic-tree':17,'txalaparta':18})
+
     def test_audio_bed(self):
         import wave
         from array import array

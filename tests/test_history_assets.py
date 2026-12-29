@@ -1,0 +1,53 @@
+"""Offline checks for motion footage and chronology; no external media fetched."""
+from pathlib import Path
+import ast
+import json
+import os
+import tempfile
+import unittest
+from unittest.mock import patch
+from engine import history_assets as ha
+from engine.history_soundtrack import attach_history_soundtrack
+
+
+class HistoricalAssetTests(unittest.TestCase):
+    def test_motion_scan_rejects_a_still(self):
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t);still=p/'still.mp4';moving=p/'moving.mp4'
+            for path,pattern in ((still,'color=blue:s=320x240:r=8'),(moving,'testsrc2=s=320x240:r=8')):
+                ha.ff('-f','lavfi','-i',pattern,'-t','14','-an','-c:v','libx264','-threads','2',path)
+            with self.assertRaisesRegex(ValueError,'No sustained'):
+                ha.active_window(still)
+            start,seconds=ha.active_window(moving)
+            self.assertGreater(seconds,10)
+            self.assertGreaterEqual(start,0)
+
+    def test_download_demands_video_only_format(self):
+        with tempfile.TemporaryDirectory() as t:
+            folder=Path(t)
+            def download(args,check):
+                self.assertIn('--ignore-config',args)
+                fmt=args[args.index('--format')+1]
+                self.assertTrue(all('acodec=none' in variant for variant in fmt.split('/')))
+                (folder/'source.webm').touch()
+            with patch.object(ha.shutil,'which',return_value='/usr/bin/yt-dlp'),patch.object(ha.sp,'run',side_effect=download),patch.object(ha,'probe',return_value={'streams':[{'codec_type':'video'}]}):
+                self.assertEqual(ha.video_only_download(ha.IXIQUARKS_URLS[0],folder),folder/'source.webm')
+            with patch.object(ha.shutil,'which',return_value='/usr/bin/yt-dlp'),patch.object(ha.sp,'run',side_effect=download),patch.object(ha,'probe',return_value={'streams':[{'codec_type':'video'},{'codec_type':'audio'}]}):
+                with self.assertRaisesRegex(ValueError,'video-only'):
+                    ha.video_only_download(ha.IXIQUARKS_URLS[0],folder)
+
+    def test_no_narrated_soundtrack_without_clean_stem(self):
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t);sound=p/'FishTank-demo-hybrid.mp4';sound.touch()
+            with self.assertRaisesRegex(ValueError,'clean diagnostics'):
+                attach_history_soundtrack(p/'raw.mkv',sound,p/'new.mkv',p)
+
+    def test_platforms_spoken_only_at_end(self):
+        source=Path(__file__).resolve().parents[1]/'apps/ixi_history.py'
+        tree=ast.parse(source.read_text())
+        method=next(n for n in ast.walk(tree) if isinstance(n,ast.FunctionDef) and n.name=='perform')
+        calls=[n.args[1].id for n in ast.walk(method) if isinstance(n,ast.Call)
+               and isinstance(n.func,ast.Attribute) and n.func.attr=='begin']
+        self.assertEqual(len(calls),20)
+        self.assertEqual(calls[-3:],['C20','C15','C21'])
+        self.assertEqual(len(set(calls)),len(calls))

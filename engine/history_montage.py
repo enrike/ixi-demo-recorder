@@ -8,7 +8,7 @@ import subprocess as sp
 import tempfile
 from datetime import datetime
 from .captions import NARRATED_LAYOUT, read_srt, stamp
-from .history_audio import gaps, closest_offset, write_bed
+from .history_audio import closest_offset, write_bed
 
 FPS=30
 # Old fullscreen caches can contain Chromium's ESC prompt; keep them intact
@@ -21,7 +21,8 @@ INTRO_SITE=[('site-ixi-home',0.,'full')]
 def classic_clip_name(slug):
     # Invalidate the affected shots only; never use the old blank Crystals or default-grid Lauki.
     return {'crystals':'crystals-visible-v3.mp4','lauki':'lauki-mixed-v2.mp4',
-            'viruses':'viruses-populated-v2.mp4'}.get(slug,slug+'.mp4')
+            'viruses':'viruses-populated-v2.mp4','slicer':'slicer-gestures-v2.mp4',
+            'ixiquarks':'ixiquarks-motion-v2.mp4','sonic-writing':'sonic-writing-cover.mp4'}.get(slug,slug+'.mp4')
 # Begin with the historical ports; the contemporary instruments arrive in scene 14.
 OPENING=[
     ('classic-spindrum',.32,'full'),('classic-picker',.46,'full'),('classic-funboxes',.45,'detail'),
@@ -29,19 +30,17 @@ OPENING=[
 # An instrument appears once, with time to see its action. The early
 # historical chapters are deliberately dominated by actual instruments.
 PLAN={
-    4:[('classic-connector',.38,'full')],
+    4:[('classic-connector',.38,'full'),('classic-grainbox',.40,'full')],
     5:[('classic-lauki',.58,'full'),('classic-slicer',.31,'full')],
     6:[('classic-crystals',.6,'full'),('classic-viruses',.66,'full')],
     7:[('classic-ixiquarks',.20,'full')],
-    8:[('classic-grainbox',.40,'full'),('classic-stocksynth',.42,'full')],
+    8:[('ixilang',.35,'full')],
     9:[('classic-worms',.67,'detail'),('classic-micworld',.6,'full')],
-    12:[('site-thor',.35,'full')],
-    14:[('clinamen',.42,'full')],
-    15:[('stocksynth',.42,'full'),('lauki',.32,'full')],
-    16:[('slicer',.58,'full'),('spindrum',.57,'full')],
-    17:[('classic-tree',.37,'full')],
-    18:[('ixilang',.35,'full'),('txalaparta',.48,'full')],
-    20:[('grainbox',.62,'full')],
+    12:[('site-thor',.35,'full'),('site-sonic-writing',0.,'full')],
+    14:[('clinamen',.42,'full'),('grainbox',.62,'full')],
+    15:[('slicer',.36,'full'),('lauki',.32,'full'),('spindrum',.57,'full'),('stocksynth',.42,'full')],
+    16:[('classic-stocksynth',.42,'full'),('classic-tree',.37,'full')],
+    17:[('txalaparta',.48,'full')],
 }
 GAP_PLAN={}
 
@@ -65,7 +64,9 @@ def latest_demo(root,slug):
         try:
             meta=probe(path);v=next(s for s in meta['streams'] if s['codec_type']=='video')
             if (v['width'],v['height'])==(1920,1080) and duration(meta)>10:
-                return path,duration(meta),path,[(0.,duration(meta))] if any(x['codec_type']=='audio' for x in meta['streams']) else []
+                # Historical film and book/website images contribute picture only.
+                audio=not slug.startswith('site-') and slug!='classic-ixiquarks' and any(x['codec_type']=='audio' for x in meta['streams'])
+                return path,duration(meta),path,[(0.,duration(meta))] if audio else []
         except (ValueError,KeyError,StopIteration,sp.CalledProcessError):pass
         return None
     candidates=sorted((root/slug).glob('*/*-demo-hybrid.mp4'),key=lambda p:p.stat().st_mtime,reverse=True)
@@ -76,17 +77,29 @@ def latest_demo(root,slug):
             seconds=duration(meta)
             if (v['width'],v['height'])!=(1920,1080) or seconds<=24:continue
             stem=path.parent/'diagnostics/app-audio.m4a'
-            if stem.is_file() and abs(duration(probe(stem))-seconds)<.2:
-                return path,seconds,stem,[(0.,seconds)]
-            # Existing demos: never sample a second narrator. SRTs contain exact speech timings.
-            lang=json.loads((path.parent/'diagnostics/landscape-layout.json').read_text()).get('primary_language','en')
-            captions=path.with_name(path.name.removesuffix('-hybrid.mp4')+'-'+lang+'.srt')
-            safe=[]
-            if captions.is_file():
-                try:safe=gaps(read_srt(captions),seconds)
-                except (OSError,ValueError):pass
-            return path,seconds,path,safe
+            if stem.is_file():
+                try:
+                    clean=probe(stem)
+                    a=next(x for x in clean['streams'] if x['codec_type']=='audio')
+                    if a.get('channels')==2 and abs(duration(clean)-seconds)<.2:
+                        return path,seconds,stem,[(0.,seconds)]
+                except (ValueError,KeyError,StopIteration,OSError,sp.CalledProcessError):pass
+            # A caption gap is NOT proof that the encoded mixed audio is free
+            # of narration (older versions, timing differences, outro speech).
+            # Use these older demos as picture only. Never mix their voices.
+            return path,seconds,None,[]
         except (ValueError,KeyError,StopIteration,sp.CalledProcessError):continue
+    return None
+
+def slicer_motion_start(path):
+    """Prefer the genuine grey/white-node gesture in the modern Slicer demo."""
+    path=Path(path)
+    captions=path.with_name(path.name.removesuffix('-hybrid.mp4')+'-en.srt')
+    try:cues=read_srt(captions)
+    except (OSError,ValueError):return None
+    for phrase in ('grey node','gray node','white control node'):
+        for a,b,text in cues:
+            if phrase in text.lower():return max(0.,a-.22)
     return None
 
 def plan_cuts(cues,length,available):
@@ -112,8 +125,11 @@ def plan_cuts(cues,length,available):
             offset=left+(seconds-left-right-clip)*fraction
             audio_source,intervals=audio if audio else (path,[])
             offset=closest_offset(offset,seconds,clip,intervals,left,seconds-right-clip)
+            if slug=='slicer':
+                gesture=slicer_motion_start(path)
+                if gesture is not None:offset=max(left,min(seconds-right-clip,gesture))
             cuts.append(dict(scene=number,app=slug,start_frame=lo,end_frame=hi,source=str(path),
-                             source_start=round(offset,3),view=mode,audio_source=str(audio_source),audio_intervals=intervals))
+                             source_start=round(offset,3),view=mode,audio_source=str(audio_source) if audio_source is not None else None,audio_intervals=intervals))
             used.add(str(path))
     opening_start=cues[0][1]+.15
     if 'site-ixi-home' in available:
@@ -122,19 +138,39 @@ def plan_cuts(cues,length,available):
         add(1,INTRO_SITE,0.,opening_start,1.,20.)
     opening_end=min(30.,cues[3][0]-.5,length-6)
     add(1,OPENING,opening_start,opening_end,5.,8.)
-    for number,shots in PLAN.items():
+    # Old website masters still contain the original chapter ordering.
+    # Their pictures may be refreshed but their speech cannot be moved or
+    # re-pronounced without regenerating the narrated master.
+    plan=PLAN
+    if cues[14][2].startswith('Rebuilt in C++/JUCE'):
+        plan={k:v for k,v in PLAN.items() if k<15}
+        plan.update({15:[('stocksynth',.42,'full'),('lauki',.32,'full')],
+                     16:[('slicer',.36,'full'),('spindrum',.57,'full')],
+                     17:PLAN[16],18:PLAN[17]})
+    for number,shots in plan.items():
         a,b,_=cues[number-1];next_start=cues[number][0]
         end=min(next_start-.30,length-6)
         start=a+.15
-        # The Thor personal page is shown once, for a readable but brief interval.
+        # Match the book cover to the latter half of the spoken sentence,
+        # when the actual title is mentioned, not to the subsequent chapter.
         if number==12:
-            end=min(end,start+7.)
-        if number==18:end=min(next_start,length-6)
+            split=a+.48*(b-a)
+            add(number,[shots[0]],start,split,2.,7.)
+            add(number,[shots[1]],max(start,split),end,3.,9.)
+            continue
+        if shots and shots[0][0]=='txalaparta':
+            # First clause is ixi lang, already shown in chapter 8. Leave
+            # the real website visible there; other experiments follow.
+            start=max(start,a+.5*(b-a))
+            end=min(next_start-.30,length-6)
         add(number,shots,start,end,5.,11.)
     for number,shots in GAP_PLAN.items():
         a,b,_=cues[number-1];next_start=cues[number][0]
         add(number,shots,b+.15,min(next_start-.35,length-6),5.,11.)
-    return sorted(cuts,key=lambda c:c['start_frame'])
+    # The original documentary's closing question and website URL are never
+    # replaced by an application outro or secondary narrator.
+    closing=round(cues[19][0]*FPS)
+    return sorted((c for c in cuts if c['end_frame']<=closing),key=lambda c:c['start_frame'])
 
 def website_pauses(cues,cuts,frames):
     """Remove only unoccupied, non-spoken web pauses. Features and outro stay."""
@@ -235,7 +271,7 @@ def montage(source,dest,cues,root,report):
             if app and app.startswith('classic-'):
                 names={'crystals':'SoundCrystals','funboxes':'FunBoxes','micworld':'micWorld','stocksynth':'StockSynth','spindrum':'SpinDrum','grainbox':'grainBox','ixiquarks':'ixiQuarks'}
                 slug=app[8:]
-                label=names.get(slug,slug.capitalize())+(' - archive screenshot' if slug=='ixiquarks' else ' - classic version')
+                label=names.get(slug,slug.capitalize())+(' - archival video' if slug=='ixiquarks' else ' - classic version')
                 filt+=f",drawtext=text='{label}':fontcolor=white:fontsize=28:box=1:boxcolor=black@0.60:boxborderw=9:x=32:y=32"
             ff('-ss',f'{offset:.6f}','-i',path,'-map','0:v:0','-an','-vf',filt,
                '-frames:v',count,'-c:v','libx264','-preset','veryfast','-crf','18','-threads','3',
@@ -390,6 +426,8 @@ def edit_existing(requested='latest'):
     srt=original_tracks(old)
     if not all(p.is_file() for p in srt) or not (old/'YouTube.txt').is_file():raise ValueError('Original metadata or subtitles are missing.')
     cues=read_srt(srt[0])
+    if len(cues)==21 and cues[14][2].startswith('Rebuilt in C++/JUCE'):
+        print('This older master still has the old pronunciation and spoken order. Run ./record-demo.sh ixi-history once for the revised narration and closing sequence.',flush=True)
     dest=base/(datetime.now().strftime('%Y%m%d-%H%M%S')+'-montage')
     dest.mkdir(parents=True,exist_ok=False)
     diag=dest/'diagnostics';diag.mkdir()

@@ -20,7 +20,7 @@ C11="His work includes experimental music, sound art, teaching and collaboration
 C12="Thor developed live coding systems such as the Threnoscope and published Sonic Writing in 2019."
 C13="His research at Sussex and the University of Iceland also explores creative AI and intelligent instruments."
 C14="In 2026, the oldest applications began to return in new and expanded versions."
-C15="Rebuilt in C++/JUCE for Windows, macOS and Linux: standalone and VST3, LV2 or AU plug-ins."
+C15="The renewed instruments are available on Windows, macOS and Linux, as standalone apps and VST3, LV2 or AU plug-ins."
 C16="Slicer, Lauki, SpinDrum, StockSynth and GrainBox are available in experimental new builds."
 C17="Classic web ports preserve earlier interfaces and ideas for research and experimentation."
 C18="ixi lang and other musical experiments can now be explored directly in a modern browser."
@@ -43,7 +43,7 @@ TRANSLATIONS={
     C12:["Thor desarrolló sistemas de live coding como Threnoscope y publicó Sonic Writing en 2019.","Thor þróaði lifandi kóðunarkerfi á borð við Threnoscope og gaf út Sonic Writing árið 2019.","Thor-ek Threnoscope bezalako live coding sistemak garatu eta Sonic Writing argitaratu zuen 2019an."],
     C13:["Su investigación en Sussex y la Universidad de Islandia explora también la IA creativa y los instrumentos inteligentes.","Rannsóknir hans við Sussex og Háskóla Íslands kanna einnig skapandi gervigreind og greind hljóðfæri.","Sussexeko eta Islandiako unibertsitateetan egiten duen ikerketak IA sortzailea eta musika-tresna adimendunak ere aztertzen ditu."],
     C14:["En 2026 comenzaron a regresar las aplicaciones más antiguas en versiones nuevas y ampliadas.","Árið 2026 fóru elstu forritin að snúa aftur í nýjum og endurbættum útgáfum.","2026an aplikazio zaharrenak bertsio berri eta zabalduetan itzultzen hasi ziren."],
-    C15:["Reconstruidos en C++/JUCE para Windows, macOS y Linux: autónomos y plugins VST3, LV2 o AU.","Endurbyggð í C++/JUCE fyrir Windows, macOS og Linux: sjálfstæð forrit og VST3, LV2 eða AU viðbætur.","C++/JUCE bidez berreraikiak Windows, macOS eta Linuxerako: autonomoak eta VST3, LV2 edo AU pluginak."],
+    C15:["Los instrumentos renovados están disponibles para Windows, macOS y Linux como aplicaciones autónomas y plugins VST3, LV2 o AU.","Endurnýjuðu hljóðfærin eru fáanleg fyrir Windows, macOS og Linux sem sjálfstæð forrit og VST3, LV2 eða AU viðbætur.","Tresna berrituak Windows, macOS eta Linuxerako daude eskuragarri, aplikazio autonomo eta VST3, LV2 edo AU plugin gisa."],
     C16:["Slicer, Lauki, SpinDrum, StockSynth y GrainBox cuentan con nuevas versiones experimentales.","Slicer, Lauki, SpinDrum, StockSynth og GrainBox eru fáanleg í nýjum tilraunaútgáfum.","Slicer, Lauki, SpinDrum, StockSynth eta GrainBox-en bertsio esperimental berriak eskuragarri daude."],
     C17:["Las versiones web clásicas preservan interfaces e ideas anteriores para la investigación y la experimentación.","Klassísku vefútgáfurnar varðveita fyrri viðmót og hugmyndir til rannsókna og tilrauna.","Web bertsio klasikoek lehengo interfazeak eta ideiak gordetzen dituzte ikerketarako eta esperimentaziorako."],
     C18:["ixi lang y otros experimentos musicales se pueden explorar ahora directamente en un navegador moderno.","Nú má kanna ixi lang og aðrar tónlistartilraunir beint í nútímavafra.","ixi lang eta beste musika-esperimentu batzuk zuzenean esplora daitezke orain arakatzaile moderno batean."],
@@ -59,7 +59,7 @@ class IxiHistoryRecorder(WebRecorder):
     audio_options={'target_lufs':-23.0,'maximum_true_peak':-6.0}
     title='ixi audio — 25 years of experimental musical instruments (2001–2026)'
     description=('A short history of ixi audio, founded in London in 2000 by Enrike Hurtado and Thor Magnusson. From early graphic instruments and the international workshops to ixiQuarks, ixi lang, independent artistic research and the 2026 software revival. Recorded from the actual website and its archives. Historical reconstructions and current applications remain experimental. Plug-in formats vary by platform (AU is macOS-only).\n\n'
-                 'https://www.ixi-audio.net/\nhttps://nime.org/proc/nime2005_magnusson/\nhttps://www.buchsenhausen.at/en/fellow/ixi-software-enrike-hurtado-und-thor-magnusson/\nhttps://www.ixi-audio.net/txalaparta/digital/index_es.html\nhttps://thormagnusson.github.io/threnoscope/\nhttps://users.sussex.ac.uk/~thm21/\nhttps://iil.is/\nhttps://enrike.ixi-audio.net/\n')
+                 'https://www.ixi-audio.net/\nhttps://nime.org/proc/nime2005_magnusson/\nhttps://www.buchsenhausen.at/en/fellow/ixi-software-enrike-hurtado-und-thor-magnusson/\nhttps://www.ixi-audio.net/txalaparta/digital/index_es.html\nhttps://thormagnusson.github.io/threnoscope/\nhttps://users.sussex.ac.uk/~thm21/\nhttps://www.sonicwriting.org/blog/sonicwriting\nhttps://www.bloomsbury.com/uk/sonic-writing-9781501313868/\nhttps://www.ixi-audio.net/content/download/ixiquarks/videos.html\nhttps://iil.is/\nhttps://enrike.ixi-audio.net/\n')
     translations=TRANSLATIONS;thumbnail_caption=C16
 
     def __init__(self,url,folder,soundtrack):
@@ -112,19 +112,19 @@ class IxiHistoryRecorder(WebRecorder):
         self.begin('05-first-instruments',C05);self.body('content/body_software_lauki.html');self.highlight('Earlier version');self.hold(5);self.body('content/body_software_spindrum.html');self.highlight('Earlier version');self.hold(5);self.body('content/body_software_slicer.html');self.highlight('Earlier version');self.hold(5);self.end_scene()
         self.begin('06-workshops',C06);self.archive('2001_2004');self.hold(5);self.scroll(350);self.hold(6);self.end_scene()
         self.begin('07-quarks',C07);self.body('content/body_software_ixiquarks.html');self.hold(8);self.scroll(240);self.hold(5);self.end_scene()
-        self.begin('08-live-coding',C08);self.archive('2009_2012');self.highlight('ixi lang workshop');self.hold(6);self.body('content/body_software_ixilang.html');self.hold(8);self.end_scene()
+        self.begin('08-live-coding',C08);self.body('content/body_software_ixilang.html');self.hold(8);self.archive('2009_2012');self.highlight('ixi lang workshop');self.hold(6);self.end_scene()
         self.begin('09-backyard-label',C09);self.navigate('content/backyard.html');self.hold(7);self.navigate('content/label.html');self.hold(7);self.end_scene()
         self.begin('10-enrike-txalaparta',C10);self.navigate('txalaparta/digital/index_es.html');self.hold(10);self.scroll(350,False);self.hold(6);self.end_scene()
         self.begin('11-enrike-practice',C11);self.navigate('');self.highlight('Ibon RG & Enrike Hurtado');self.hold(6);self.navigate('https://enrike.ixi-audio.net/');self.hold(7);self.end_scene()
         self.begin('12-thor-live-coding',C12);self.archive('2013_2016');self.highlight('Threnoscope & voice');self.hold(7);self.navigate('');self.highlight('The Book is Out!');self.hold(7);self.end_scene()
         self.begin('13-thor-research',C13);self.navigate('https://iil.is/about');self.hold(12);self.end_scene()
-        self.begin('14-return',C14);self.navigate('');self.hold(10);self.end_scene()
-        self.begin('15-platforms',C15);self.body('content/body_software.html');self.hold(11);self.end_scene()
-        self.begin('16-five-instruments',C16);self.navigate('content/software.html');self.hold(12);self.end_scene()
-        self.begin('17-classic-archive',C17);self.navigate('classic-web-port/');self.hold(6);self.scroll(400,False);self.hold(7);self.end_scene()
-        self.begin('18-web-ports',C18);self.body('content/body_software_ixilang.html');self.hold(6);self.navigate('https://enrike.ixi-audio.net/Txalaparta/');self.hold(7);self.end_scene()
-        self.begin('19-preservation',C19);self.archive('2005_2008');self.hold(7);self.scroll(300);self.hold(6);self.end_scene()
-        self.begin('20-continuity',C20);self.navigate('content/about.html');self.hold(12);self.end_scene()
+        self.begin('14-return',C14);self.navigate('');self.hold(13);self.end_scene()
+        self.begin('15-five-instruments',C16);self.navigate('content/software.html');self.hold(22);self.end_scene()
+        self.begin('16-classic-archive',C17);self.navigate('classic-web-port/');self.hold(6);self.scroll(400,False);self.hold(7);self.end_scene()
+        self.begin('17-web-ports',C18);self.body('content/body_software_ixilang.html');self.hold(6);self.navigate('https://enrike.ixi-audio.net/Txalaparta/');self.hold(7);self.end_scene()
+        self.begin('18-preservation',C19);self.archive('2005_2008');self.hold(7);self.scroll(300);self.hold(6);self.end_scene()
+        self.begin('19-continuity',C20);self.navigate('content/about.html');self.hold(8);self.end_scene()
+        self.begin('20-platforms',C15);self.body('content/body_software.html');self.hold(7);self.end_scene()
         self.begin('21-link',C21);self.navigate('');self.hold(8);self.end_scene();self.cues[-1][1]=self.elapsed()
 
     def attach_soundtrack(self):
