@@ -14,6 +14,10 @@ from .history_policy import POLICY_FILE, is_mobile_txalaparta, require_music_fre
 
 FPS=30
 MIN_WEBSITE_FRAMES=round(2.5*FPS)
+# Make the next instrument visible just before its spoken chapter. This
+# avoids a fraction of a sentence landing on an otherwise silent website.
+CHAPTER_LEAD=.35
+SPEECH_TAIL=.45
 # Old fullscreen caches can contain Chromium's ESC prompt; keep them intact
 # but never select them for a new clean montage.
 CLASSIC_CACHE='history-classics-windowed-v1'
@@ -26,7 +30,7 @@ def classic_clip_name(slug):
     return {'crystals':'crystals-visible-v3.mp4','lauki':'lauki-mixed-v2.mp4',
             'viruses':'viruses-populated-v2.mp4','slicer':'slicer-gestures-v2.mp4',
             'ixiquarks':'ixiquarks-motion-inset-v3.mp4','sonic-writing':'sonic-writing-cover.mp4',
-            'ixi-home':'ixi-home-site-v2.mp4'}.get(slug,slug+'.mp4')
+            'ixi-home':'ixi-home-site-v2.mp4','threnoscope':'threnoscope-owner-still-v1.mp4'}.get(slug,slug+'.mp4')
 # Begin with the historical ports; the contemporary instruments arrive in scene 14.
 OPENING=[
     ('classic-spindrum',.32,'full'),('classic-picker',.46,'full'),('classic-funboxes',.45,'detail'),
@@ -40,7 +44,8 @@ PLAN={
     7:[('classic-ixiquarks',.20,'full')],
     8:[('ixilang',.35,'full')],
     9:[('classic-worms',.67,'detail'),('classic-micworld',.6,'full')],
-    12:[('site-thor',.35,'full'),('site-sonic-writing',0.,'full')],
+    12:[('site-threnoscope',0.,'full'),('site-sonic-writing',0.,'full')],
+    13:[('site-thor',.35,'full')],
     14:[('clinamen',.42,'full'),('grainbox',.62,'full')],
     15:[('slicer',.36,'full'),('lauki',.32,'full'),('spindrum',.57,'full'),('stocksynth',.42,'full')],
     16:[('classic-stocksynth',.42,'full'),('classic-tree',.37,'full')],
@@ -164,20 +169,25 @@ def plan_cuts(cues,length,available):
                      17:PLAN[16],18:PLAN[17]})
     for number,shots in plan.items():
         a,b,_=cues[number-1];next_start=cues[number][0]
-        end=min(next_start-.30,length-6)
-        start=a+.15
+        end=min(round((next_start-CHAPTER_LEAD)*FPS)/FPS,length-6)
+        start=max(0.,round((a-CHAPTER_LEAD)*FPS)/FPS)
         # Match the book cover to the latter half of the spoken sentence,
         # when the actual title is mentioned, not to the subsequent chapter.
         if number==12:
-            split=a+.48*(b-a)
+            split=a+.56*(b-a)
             add(number,[shots[0]],start,split,2.,7.)
-            add(number,[shots[1]],max(start,split),end,3.,9.)
+            add(number,[shots[1]],max(start,split),min(end,b+.85),2.5,9.)
+            continue
+        if number==13:
+            # Keep Thor's research homepage alongside the research chapter,
+            # rather than displacing the supplied Threnoscope illustration.
+            add(number,shots,start,min(end,b+.65),3.,8.)
             continue
         if shots and shots[0][0]=='txalaparta':
             # First clause is ixi lang, already shown in chapter 8. Leave
             # the real website visible there; other experiments follow.
             start=max(start,a+.5*(b-a))
-            end=min(next_start-.30,length-6)
+            end=min(round((next_start-CHAPTER_LEAD)*FPS)/FPS,length-6)
         add(number,shots,start,end,5.,11.)
     for number,shots in GAP_PLAN.items():
         a,b,_=cues[number-1];next_start=cues[number][0]
@@ -254,40 +264,43 @@ def stabilize_website_gaps(cuts,available):
 
 
 def protect_website_holds(removed,cuts,frames):
-    """Retain at least 2.5s of contiguous source footage around pause edits.
+    """Keep meaningful web shots, not silence at their boundaries.
 
-    Shrinking a proposed silence removal cannot remove extra speech. This
-    also avoids eight-frame fragments left between the shortened pauses.
+    Entirely voice-free gaps between app shots can disappear. If silence is
+    at the edge of a narrated website shot, trim from that edge. Only an
+    internal edit needs readable source footage on *both* sides. All proposed
+    deletions must already be safely outside the narrated intervals.
     """
     result=[]
     for lo,hi in web_gaps(cuts,frames):
         cursor=lo
         for a,b in removed:
             if a>=hi or b<=lo:continue
-            a=max(a,lo,cursor+MIN_WEBSITE_FRAMES)
-            b=min(b,hi-MIN_WEBSITE_FRAMES)
+            a=max(a,lo);b=min(b,hi)
+            if a==lo and b==hi:
+                # No voice on this website at all: cut directly from one
+                # instrument to the next, rather than save two silent scraps.
+                result.append((lo,hi));break
+            if a!=lo:a=max(a,cursor+MIN_WEBSITE_FRAMES)
+            if b!=hi:b=min(b,hi-MIN_WEBSITE_FRAMES)
             if b-a<round(.5*FPS):continue
             result.append((a,b));cursor=b
     return result
 
 
 def website_pauses(cues,cuts,frames):
-    """Remove only unoccupied, non-spoken web pauses. Features and outro stay."""
-    removed=[]
-    for i,((_,end,_),(start,_,_)) in enumerate(zip(cues,cues[1:])):
-        lo=math.ceil((end+.45)*FPS);hi=math.floor((start-.35)*FPS)
-        # Preserve a brief readable view of Enrike's website near the end of chapter 11.
-        if i==10:hi=min(hi,math.floor((start-3.5)*FPS))
-        hi=min(hi,frames-6*FPS)
-        if hi<=lo:continue
-        pos=lo
-        for c in cuts:
-            a=max(lo,c['start_frame']);b=min(hi,c['end_frame'])
-            if b<=a:continue
-            if a-pos>1.5*FPS:removed.append((pos+8,a-8))
-            pos=max(pos,b)
-        if hi-pos>1.5*FPS:removed.append((pos+8,hi-8))
-    return protect_website_holds(removed,cuts,frames)
+    """Compact the silent website, protecting speech and the final URL.
+
+    Use the original voice-aligned SRT, not the scene durations. There is
+    no soundtrack to justify lingering on a website once a sentence ends.
+    """
+    safe=[]
+    for (_,end,_),(start,_,_) in zip(cues,cues[1:]):
+        lo=math.ceil((end+SPEECH_TAIL)*FPS)
+        hi=min(round((start-CHAPTER_LEAD)*FPS),frames-6*FPS)
+        if hi>lo:safe.append((lo,hi))
+    return protect_website_holds(safe,cuts,frames)
+
 
 def keep_ranges(frames,removed):
     cursor=0;out=[]
@@ -361,13 +374,19 @@ def montage(source,dest,cues,root,report):
     retime_cues(cues,removed)  # verify no narration is removed before rendering
     with tempfile.TemporaryDirectory(prefix='ixi-history-montage-',dir=dest.parent) as tmp:
         tmp=Path(tmp);segments=[];cursor=0
-        def segment(path,offset,count,view,scene=0,app=None,closing_url=False):
+        def segment(path,offset,count,view,scene=0,app=None,closing_url=False,website_hold=False):
             if count<=0:return
             f=tmp/f'{len(segments):03}.mp4'
             # After seeking, timestamp rounding can leave the tail one frame
             # short. Extend by at most two frames, capped by -frames:v below.
             # A genuinely truncated/short source still fails the count check.
             filt='fps=30,setsar=1,tpad=stop_mode=clone:stop=2'
+            if website_hold:
+                # A short readable view of a genuine captured page should not
+                # contain an internal navigation/scroll flash. Hold a real
+                # frame from the middle, never freeze an actual instrument.
+                offset+=(count//2)/FPS
+                filt=f'trim=end_frame=1,setsar=1,tpad=stop_mode=clone:stop={count},fps=30'
             if view=='detail':
                 # A closer center crop of the phone recording and stronger
                 # detail zoom for the unusually wide moving fields.
@@ -395,7 +414,7 @@ def montage(source,dest,cues,root,report):
                     if start<closing_start:segment(source,start/FPS,closing_start-start,'full')
                     tail=max(start,closing_start)
                     segment(closing_home[0],(tail-closing_start)/FPS,end-tail,'full',closing_url=True)
-                else:segment(source,start/FPS,end-start,'full')
+                else:segment(source,start/FPS,end-start,'full',website_hold=(end-start<=5*FPS and start>0))
         for cut in cuts:
             lo,hi=cut['start_frame'],cut['end_frame']
             if lo<cursor or hi>frames:raise ValueError('Overlapping or out-of-range history shots.')
@@ -431,9 +450,17 @@ def montage(source,dest,cues,root,report):
             or result_audio.get('channels')!=2 or (not audio_seconds and not removed and audio_hash(result)!=audio_hash(source))):
             raise RuntimeError('Montage altered documentary duration or stereo. Original retained.')
         result.replace(dest)
-    web_shots=[{'start_frame':round(timeline_time(max(a,lo)/FPS,removed)*FPS),
-                'end_frame':round(timeline_time(min(b,hi)/FPS,removed)*FPS)}
-               for lo,hi in web_gaps(cuts,frames) for a,b in keep if max(a,lo)<min(b,hi)]
+    web_shots=[]
+    for lo,hi in web_gaps(cuts,frames):
+        for a,b in keep:
+            x,y=max(a,lo),min(b,hi)
+            if y<=x:continue
+            speech=sum(max(0.,min(y/FPS,end)-max(x/FPS,start)) for start,end,_ in cues)
+            web_shots.append({'start_frame':round(timeline_time(x/FPS,removed)*FPS),
+                              'end_frame':round(timeline_time(y/FPS,removed)*FPS),
+                              'original_start_frame':x,'original_end_frame':y,
+                              'spoken_seconds':round(speech,3),
+                              'unspoken_seconds':round(max(0.,(y-x)/FPS-speech),3)})
     cuts=[output_cut(c,removed) for c in cuts]
     Path(report).write_text(json.dumps({'source':str(source),'cuts':cuts,
         'removed_pauses':removed,'website_shots':web_shots,'minimum_website_hold_seconds':MIN_WEBSITE_FRAMES/FPS,'original_duration':length,'output_duration':expected_frames/FPS,

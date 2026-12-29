@@ -221,6 +221,31 @@ def prepare_local_ixiquarks(cache):
     return dest
 
 
+# The exact image provided by the project owner. No web request, redraw or
+# generated visuals: preserve the entire original aspect ratio on white.
+THRENOSCOPE_IMAGE=Path(__file__).resolve().parents[1]/'assets/history/threnoscope.webp'
+
+
+def prepare_threnoscope(cache):
+    from .history_montage import classic_clip_name
+    cache.mkdir(parents=True,exist_ok=True)
+    dest=cache/classic_clip_name('threnoscope')
+    if dest.is_file():return dest
+    part=dest.with_suffix('.part.mp4')
+    try:
+        ff('-i',THRENOSCOPE_IMAGE,'-t','14','-map','0:v:0','-an',
+           '-vf','scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=white,setsar=1,tpad=stop_mode=clone:stop_duration=14,fps=30',
+           '-c:v','libx264','-preset','veryfast','-crf','18','-threads','3','-pix_fmt','yuv420p','-movflags','+faststart',part)
+        streams=probe(part)['streams']
+        if [(s['codec_type'],s.get('width'),s.get('height')) for s in streams]!=[('video',1920,1080)]:
+            raise ValueError('Threnoscope image did not yield a silent 1080p shot.')
+        if int(streams[0]['nb_frames'])!=420:raise ValueError('Incorrect Threnoscope still duration.')
+        part.replace(dest)
+    finally:part.unlink(missing_ok=True)
+    print('Owner-provided Threnoscope image:',dest,flush=True)
+    return dest
+
+
 def record_sonic_cover(dest):
     local=os.environ.get('IXI_HISTORY_SONIC_COVER')
     with tempfile.TemporaryDirectory(prefix='ixi-book-cover-') as tmp:

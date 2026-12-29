@@ -11,6 +11,23 @@ from engine.history_soundtrack import attach_history_soundtrack
 
 
 class HistoricalAssetTests(unittest.TestCase):
+    def test_provided_threnoscope_still_uncropped_and_silent(self):
+        from engine import history_montage as hm
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t);cache=root/hm.CLASSIC_CACHE
+            dest=ha.prepare_threnoscope(cache)
+            self.assertEqual(ha.prepare_threnoscope(cache),dest)
+            video,seconds,audio,intervals=hm.latest_demo(root,'site-threnoscope')
+            self.assertEqual(video,dest)
+            self.assertAlmostEqual(seconds,14.,places=2)
+            self.assertEqual(intervals,[])
+            streams=ha.probe(dest)['streams']
+            self.assertEqual([(v['codec_type'],v['width'],v['height']) for v in streams],[('video',1920,1080)])
+            rgb=ha.sp.check_output(['ffmpeg','-v','error','-ss','5','-i',str(dest),'-frames:v','1',
+                                    '-vf','scale=192:108,format=rgb24','-f','rawvideo','-threads','1','-'])
+            self.assertTrue(all(x>245 for x in rgb[:30]))  # white, not stretched or cropped
+            self.assertTrue(any(max(rgb[i:i+3])-min(rgb[i:i+3])>30 for i in range(0,len(rgb),3)))
+
     def test_motion_scan_rejects_a_still(self):
         with tempfile.TemporaryDirectory() as t:
             p=Path(t);still=p/'still.mp4';moving=p/'moving.mp4'

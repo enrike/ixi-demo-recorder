@@ -1,4 +1,5 @@
 import json
+import math
 from pathlib import Path
 import tempfile
 import unittest
@@ -69,7 +70,9 @@ class HistoryMontageTests(unittest.TestCase):
         self.assertFalse(any('fishtank' in c['app'] for c in cuts))
         principal={'classic-'+s for s in ('spindrum','lauki','grainbox','slicer','picker','connector','ixiquarks')}
         self.assertTrue(principal <= {c['app'] for c in cuts})
-        self.assertTrue(any(c['app']=='site-thor' and c['scene']==12 for c in cuts))
+        self.assertTrue(any(c['app']=='site-thor' and c['scene']==13 for c in cuts))
+        self.assertEqual([x['app'] for x in cuts if x['scene']==12],['site-threnoscope','site-sonic-writing'])
+        self.assertLess(next(x['start_frame'] for x in cuts if x['app']=='site-threnoscope'),round(cues[11][0]*30))
         self.assertTrue(any(c['app']=='site-sonic-writing' and c['scene']==12 for c in cuts))
         self.assertEqual([x['app'] for x in cuts if x['scene']==8],['ixilang'])
         self.assertFalse(any(x['scene']>=19 for x in cuts))
@@ -118,6 +121,29 @@ class HistoryMontageTests(unittest.TestCase):
                    for a,b in keep if max(a,lo)<min(b,hi)]
         self.assertTrue(all(n>=hm.MIN_WEBSITE_FRAMES for n in fragments))
         self.assertLessEqual(sum(b-a for a,b in removed),892-608)
+
+    def test_entire_silent_web_hold_between_instruments_is_removed(self):
+        # A four-second web-only return after an instrument used to survive
+        # untouched as the editor tried to reserve 2.5s on both sides.
+        cuts=[dict(start_frame=450,end_frame=2700),dict(start_frame=2820,end_frame=3000)]
+        cues=[[80.,85.,'previous sentence'],[94.35,98.,'next sentence']]
+        removed=hm.website_pauses(cues,cuts,3300)
+        self.assertIn((2700,2820),removed)
+        self.assertEqual(hm.timeline_time(90.,removed),hm.timeline_time(94.,removed))
+        hm.retime_cues(cues,removed)
+
+    def test_narrated_website_keeps_voice_not_silent_padding(self):
+        cuts=[dict(start_frame=0,end_frame=300),dict(start_frame=900,end_frame=1200)]
+        cues=[[0.,5.,'first'],[16.,20.,'website explanation'],[30.35,33.,'next']]
+        removed=hm.website_pauses(cues,cuts,1245)
+        self.assertIn((300,round((16.-hm.CHAPTER_LEAD)*30)),removed)
+        self.assertIn((math.ceil((20.+hm.SPEECH_TAIL)*30),900),removed)
+        keep=hm.keep_ranges(1245,removed)
+        web=[(max(a,300),min(b,900)) for a,b in keep if max(a,300)<min(b,900)]
+        self.assertEqual(len(web),1)
+        self.assertGreaterEqual(web[0][1]-web[0][0],hm.MIN_WEBSITE_FRAMES)
+        retimed=hm.retime_cues(cues,removed)
+        self.assertAlmostEqual(retimed[1][1]-retimed[1][0],4.)
 
     def test_exhausted_source_keeps_readable_web_instead_of_freeze(self):
         cuts=[dict(app='classic-a',start_frame=0,end_frame=150,source_start=.7),
