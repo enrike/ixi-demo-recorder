@@ -84,27 +84,15 @@ def short_history_demo(root,slug):
             v=next(x for x in meta['streams'] if x['codec_type']=='video')
             a=next(x for x in meta['streams'] if x['codec_type']=='audio')
             if v.get('width',0)<300 or v.get('height',0)<300 or seconds<25 or a.get('channels')!=2:continue
+            # Dedicated takes are raw, never the social edit. Reject any
+            # portrait source except the actual mobile Txalaparta viewport.
+            if slug=='txalaparta':
+                if v['height']<=v['width']:continue
+            elif v['width']<=v['height']:continue
+            if slug in ('fishtank','ixilang') and (v['width'],v['height'])!=(1280,720):continue
             if abs(float(marker['duration'])-seconds)>.2 or not audible_interior(path,seconds):continue
             return path,seconds,path,[(0.,seconds)]
         except (ValueError,TypeError,KeyError,StopIteration,OSError,sp.CalledProcessError):continue
-    return None
-
-
-def portrait_history_demo(root,slug):
-    """Existing completed social performances contain app audio only, never TTS."""
-    paths=sorted((root/'vertical'/slug).glob('*/*-vertical.mp4'),key=lambda p:p.stat().st_mtime,reverse=True)
-    for path in paths:
-        diag=path.parent/'diagnostics'
-        if ((diag/'narration.json').exists() or not (diag/'ffprobe.json').is_file()
-            or not (diag/(path.stem+'-en.srt')).is_file()):continue
-        if slug=='txalaparta' and not is_mobile_txalaparta(diag):continue
-        try:
-            meta=probe(path);seconds=duration(meta)
-            v=next(x for x in meta['streams'] if x['codec_type']=='video')
-            a=next(x for x in meta['streams'] if x['codec_type']=='audio')
-            if (v['width'],v['height'])!=(1080,1920) or seconds<25 or a.get('channels')!=2:continue
-            if audible_interior(path,seconds):return path,seconds,path,[(0.,seconds)]
-        except (ValueError,KeyError,StopIteration,OSError,sp.CalledProcessError):continue
     return None
 
 
@@ -149,7 +137,7 @@ def latest_demo(root,slug):
             # pair first; only keep the newest visual as an explicit fallback.
             if picture_only is None:picture_only=(path,seconds,None,[])
         except (ValueError,KeyError,StopIteration,sp.CalledProcessError):continue
-    return portrait_history_demo(root,slug) or picture_only
+    return picture_only
 
 
 def slicer_motion_start(path):
@@ -470,17 +458,12 @@ def montage(source,dest,cues,root,report,strict_audio=False):
                 # frame from the middle, never freeze an actual instrument.
                 offset+=(count//2)/FPS
                 filt=f'trim=end_frame=1,setsar=1,tpad=stop_mode=clone:stop={count},fps=30'
-            # Short dedicated captures have the real full window or mobile viewport.
-            # Older clean social clips are a last resort: preserve their aspect ratio.
-            if Path(path).name=='history-source.mkv' or Path(path).name.endswith('-vertical.mp4'):
-                prefix=''
-                if app=='txalaparta' and Path(path).name.endswith('-vertical.mp4'):
-                    try:
-                        vp=json.loads((Path(path).parent/'diagnostics/browser-viewport.json').read_text())
-                        if vp['width']*5==vp['height']*3:
-                            prefix='crop=1080:1800:0:0,'
-                    except (OSError,ValueError,KeyError):pass
-                filt=prefix+'scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x1b2026,'+filt
+            # Never render an Instagram/Shorts deliverable in the documentary.
+            if Path(path).name.endswith('-vertical.mp4'):
+                raise ValueError('Social videos are not history sources. Capture APP --history-clip instead.')
+            # Dedicated original full window or verified mobile viewport.
+            if Path(path).name=='history-source.mkv':
+                filt='scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x1b2026,'+filt
                 view='full'
             if view=='detail':
                 # A closer center crop of the phone recording and stronger

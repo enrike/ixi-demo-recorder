@@ -417,6 +417,10 @@ def main():
         sys.exit(record_all(a.output,BATCH_PROFILES[a.app],a.vertical))
     if not a.app:p.error('Choose an application: '+', '.join(PROFILES)+', all, all-web')
     mod,cls=profile(a.app,a.vertical);web=a.app in WEB_PROFILES
+    if a.history_clip and web and a.app!='txalaparta':
+        # Reuse short gestures in the ordinary full desktop viewport, not
+        # the smaller social framing. No portrait renderer is ever invoked.
+        cls=type(cls.__name__+'History',(cls,),{'size':profile(a.app)[1].size})
     try:bin=web_url_for(a.app,a.binary) if web else binary_for(a.app,a.binary)
     except (ValueError,TypeError) as err:p.error(str(err))
     if a.app=='clinamen' and bin.suffix.lower() in ('.html','.htm'):

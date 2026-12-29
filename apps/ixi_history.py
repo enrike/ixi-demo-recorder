@@ -140,6 +140,9 @@ class IxiHistoryRecorder(WebRecorder):
         self.description+='\nSoundtrack: '+self.soundtrack.name+' (local audio supplied for this documentary; not the audio of the website).\n'
 
     def edit_picture(self,candidate,events):
+        # The fresh master has already been synthesized using speech_text.
+        from engine.history_revision import mark_history_pronunciation
+        mark_history_pronunciation(self.diagnostic)
         from engine.history_montage import (montage,demos_root,save_website_base,
             preserve_tracks,write_montage_tracks,retime_cues,LANGS)
         import subprocess
