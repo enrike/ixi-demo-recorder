@@ -7,6 +7,7 @@ from engine.captions import INTRO, media_duration, HISTORY_URL_MARGIN
 from engine.util import run, output
 from engine.web import WebRecorder
 from engine.history_site import site_content, goto, navigate_body, scroll_content, highlight_content
+from engine.history_policy import write_history_policy
 
 C02="ixi audio began in London in 2000, founded by Enrike Hurtado and Thor Magnusson."
 C03="The early laptop music scene inspired a search for new ways to play computers."
@@ -64,12 +65,17 @@ class IxiHistoryRecorder(WebRecorder):
                  'https://www.ixi-audio.net/\nhttps://nime.org/proc/nime2005_magnusson/\nhttps://www.buchsenhausen.at/en/fellow/ixi-software-enrike-hurtado-und-thor-magnusson/\nhttps://www.ixi-audio.net/txalaparta/digital/index_es.html\nhttps://thormagnusson.github.io/threnoscope/\nhttps://users.sussex.ac.uk/~thm21/\nhttps://www.sonicwriting.org/blog/sonicwriting\nhttps://www.bloomsbury.com/uk/sonic-writing-9781501313868/\nhttps://www.ixi-audio.net/content/download/ixiquarks/videos.html\nhttps://iil.is/\nhttps://enrike.ixi-audio.net/\n')
     translations=TRANSLATIONS;thumbnail_caption=C16
 
-    def __init__(self,url,folder,soundtrack):
+    def __init__(self,url,folder,soundtrack=None):
         super().__init__(url,folder)
-        self.soundtrack=Path(soundtrack).resolve()
+        self.soundtrack=Path(soundtrack).resolve() if soundtrack is not None else None
+
+    @property
+    def silence_website_audio(self):
+        return self.soundtrack is None
 
     def prepare_page(self):
         self.site_layout,_=site_content(self.page)
+        write_history_policy(self.diagnostic,self.soundtrack)
 
     def navigate(self,path,body=None):
         if body:
@@ -111,7 +117,7 @@ class IxiHistoryRecorder(WebRecorder):
         self.begin('14-return',C14);self.navigate('');self.hold(13);self.end_scene()
         self.begin('15-five-instruments',C16);self.navigate('content/software.html');self.hold(22);self.end_scene()
         self.begin('16-classic-archive',C17);self.navigate('classic-web-port/');self.hold(6);self.scroll(400,False);self.hold(7);self.end_scene()
-        self.begin('17-web-ports',C18);self.body('content/body_software_ixilang.html');self.hold(6);self.navigate('https://enrike.ixi-audio.net/Txalaparta/');self.hold(7);self.end_scene()
+        self.begin('17-web-ports',C18);self.body('content/body_software_ixilang.html');self.hold(7);self.scroll(250);self.hold(6);self.end_scene()
         self.begin('18-preservation',C19);self.archive('2005_2008');self.hold(7);self.scroll(300);self.hold(6);self.end_scene()
         self.begin('19-continuity',C20);self.navigate('content/about.html');self.hold(8);self.end_scene()
         self.begin('20-platforms',C15);self.body('content/body_software.html');self.hold(7);self.end_scene()
@@ -152,7 +158,8 @@ class IxiHistoryRecorder(WebRecorder):
 
     def finish(self):
         self.close_capture()
-        self.attach_soundtrack()
+        if self.soundtrack is not None:self.attach_soundtrack()
+        else:self.description+='\nAudio: English narration and the original sounds of the featured instruments; no background soundtrack.\n'
         super().finish()
 
 def self_test(folder):

@@ -198,21 +198,12 @@ def record_all(output_root=None, names=NATIVE_PROFILES, vertical=False):
 
 
 def history_soundtrack(user_path):
-    value=user_path or os.environ.get('IXI_HISTORY_SOUNDTRACK')
-    if value:
-        path=Path(value).expanduser().resolve()
-        if path.is_file():return path
-        raise ValueError(f'Soundtrack not found: {path}')
-    base=ROOT/'outputs'/'fishtank-ambient'
-    candidates=list(base.glob('*/FishTank-ambient.wav'))
-    if candidates:return max(candidates,key=lambda p:p.stat().st_mtime).resolve()
-    folder=base/datetime.now().strftime('%Y%m%d-%H%M%S')
-    print('Creating a separate sparse FishTank soundtrack for the documentary...',flush=True)
-    subprocess.run([sys.executable,str(Path(__file__).resolve()),'fishtank-ambient',
-                    '--output',str(folder)],check=True)
-    path=folder/'FishTank-ambient.wav'
-    if not path.is_file():raise ValueError('The sparse soundtrack was not produced successfully.')
-    return path.resolve()
+    # No automatic FishTank bed or inherited environment soundtrack. Only an
+    # explicitly requested local file opts back into background music.
+    if user_path is None:return None
+    path=Path(user_path).expanduser().resolve()
+    if path.is_file():return path
+    raise ValueError(f'Soundtrack not found: {path}')
 
 
 def recover_recording(name, requested, vertical=False, soundtrack=None):
@@ -250,18 +241,21 @@ def recover_recording(name, requested, vertical=False, soundtrack=None):
     rec.prefix=prefix;rec.cues=cues;rec.cap=None
     print('Recovering completed capture:',raw,flush=True)
     if name=='ixi-history':
-        from engine.history_soundtrack import attach_history_soundtrack
-        # Rebuild the soundtrack, never re-record the website or replace the
-        # saved raw recording. Prefer the actual prior local soundtrack.
-        previous=diag/'soundtrack.json'
-        if soundtrack is None and previous.is_file():
-            value=json.loads(previous.read_text()).get('file')
-            if value and Path(value).is_file():soundtrack=Path(value)
+        from engine.history_policy import read_history_policy, write_history_policy
+        if not read_history_policy(diag):
+            raise ValueError('This older capture may show the desktop Txalaparta app. Record one new history master.')
         sound=history_soundtrack(soundtrack)
-        with tempfile.TemporaryDirectory(prefix='ixi-history-recover-',dir=diag) as tmp:
-            rec.raw=Path(tmp)/'capture-with-soundtrack.mkv'
-            attach_history_soundtrack(raw,sound,rec.raw,diag)
-            rec.description+='\nSoundtrack: '+sound.name+' (local audio supplied for this documentary; not the audio of the website).\n'
+        rec.soundtrack=sound
+        write_history_policy(diag,sound)
+        if sound is not None:
+            from engine.history_soundtrack import attach_history_soundtrack
+            with tempfile.TemporaryDirectory(prefix='ixi-history-recover-',dir=diag) as tmp:
+                rec.raw=Path(tmp)/'capture-with-soundtrack.mkv'
+                attach_history_soundtrack(raw,sound,rec.raw,diag)
+                rec.description+='\nSoundtrack: '+sound.name+' (explicit local audio).\n'
+                Recorder.finish(rec,keep_raw=True)
+        else:
+            rec.description+='\nAudio: English narration and real instrument sounds; no background soundtrack.\n'
             Recorder.finish(rec,keep_raw=True)
     else:Recorder.finish(rec,keep_raw=True)
     print('Original recording retained:',raw,flush=True)
@@ -323,7 +317,7 @@ def main():
     overlays.add_argument('--overlay-preview',nargs='?',const='latest',help='Test a full-height landscape picture with subtitles over it, from an existing finished hybrid MP4')
     p.add_argument('--stills-from',nargs='?',const='latest',help='Extract Instagram photos from a finished full-screen portrait MP4; defaults to latest run')
     p.add_argument('--vertical',action='store_true',help='Short portrait performance (1080x1920), for Reels and Shorts')
-    p.add_argument('--soundtrack',type=Path,help='Local audio/video music file for ixi-history only; defaults to the separate sparse FishTank soundtrack')
+    p.add_argument('--soundtrack',type=Path,help='Explicit opt-in local soundtrack for ixi-history (default: no background music)')
     p.add_argument('--self-test',action='store_true')
     p.add_argument('--hybrid-from',type=Path,help='Convert an earlier clean demo; original audio and SRTs are preserved')
     p.add_argument('--normalize-video',type=Path,help='Normalize an existing finished MP4 without re-encoding its video')

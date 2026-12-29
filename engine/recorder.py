@@ -3,7 +3,7 @@ from __future__ import annotations
 import json, os, re, shutil, signal, subprocess as sp, tempfile, time, traceback
 from pathlib import Path
 from .util import run, output, sleep, wait_for
-from .captions import INTRO, write_captions, encode_narrated_picture, localized_cues, media_duration, NARRATED_LAYOUT
+from .captions import INTRO, write_captions, encode_narrated_picture, localized_cues, media_duration, NARRATED_LAYOUT, read_srt
 from .narration import standard_synth, PreparedSpeech, narrate
 
 def finalize_cues(cues, duration):
@@ -265,7 +265,9 @@ class Recorder:
         final=self.folder/(self.prefix+('.mp4' if vertical else '-hybrid.mp4'))
         # Keep the encoded candidate out of the delivery folder until ALL checks pass.
         candidate=self.diagnostic/'unvalidated-hybrid.mp4'
-        self.check_raw_audio()
+        silent_website=bool(getattr(self,'silence_website_audio',False))
+        if not silent_website:self.check_raw_audio()
+        else:(self.diagnostic/'raw-volume.txt').write_text('Website audio intentionally discarded; narration and genuine app cutaways only.\n')
         language=getattr(self,'baked_language','en')
         baked=localized_cues(self.cues,self.translations,language)
         if vertical:
@@ -276,7 +278,7 @@ class Recorder:
         else:
             clean=self.diagnostic/'unvalidated-picture.mp4'
             encode_narrated_picture(self.raw,clean,audio_options=getattr(self,'audio_options',None),
-                                    url_margin=getattr(self,'closing_url_margin',None))
+                                    url_margin=getattr(self,'closing_url_margin',None),silent_audio=silent_website)
             if candidate.exists():candidate.unlink()  # stale unvalidated output from a failed render
             if hasattr(self,'speech'):
                 synth=self.speech
@@ -307,7 +309,17 @@ class Recorder:
                      '-t','6','-vn','-af','volumedetect','-f','null','-'],capture_output=True,text=True,check=True).stderr
         (self.diagnostic/'outro-volume.txt').write_text(tail)
         tail_mean=re.search(r'mean_volume:\s*(-?[\d.]+) dB',tail)
-        if not tail_mean or float(tail_mean[1])< -57:raise RuntimeError('Audio is silent during the outro: inspect diagnostics before delivery.')
+        if silent_website:
+            # The quiet homepage tail is intentional; the final spoken URL
+            # must nevertheless be audible at its actual subtitle timing.
+            start,end,_=read_srt(self.folder/(self.prefix+'-'+language+'.srt'))[-1]
+            last=sp.run(['ffmpeg','-hide_banner','-ss',str(start),'-i',str(candidate),
+                         '-t',str(end-start),'-vn','-af','volumedetect','-f','null','-'],
+                        capture_output=True,text=True,check=True).stderr
+            (self.diagnostic/'outro-narration-volume.txt').write_text(last)
+            level=re.search(r'mean_volume:\s*(-?[\d.]+) dB',last)
+            if not level or float(level[1])< -57:raise RuntimeError('Final documentary narration is silent.')
+        elif not tail_mean or float(tail_mean[1])< -57:raise RuntimeError('Audio is silent during the outro: inspect diagnostics before delivery.')
         if vertical:
             from .stills import export_stills
             export_stills(self.raw,self.folder,self.diagnostic,self.cues,self.still_plan,self.app_name)

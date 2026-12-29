@@ -74,6 +74,32 @@ class HistoricalAssetTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'clean diagnostics'):
                 attach_history_soundtrack(p/'raw.mkv',sound,p/'new.mkv',p)
 
+    def test_history_has_no_automatic_music_and_rejects_legacy_master(self):
+        from engine.history_policy import write_history_policy,require_music_free_master
+        from record_demo import history_soundtrack
+        with tempfile.TemporaryDirectory() as t:
+            folder=Path(t);music=folder/'old.wav';music.touch()
+            with patch.dict(os.environ,{'IXI_HISTORY_SOUNDTRACK':str(music)}):
+                self.assertIsNone(history_soundtrack(None))
+                self.assertEqual(history_soundtrack(music),music)
+            with self.assertRaisesRegex(ValueError,'new music-free master'):
+                require_music_free_master(folder)
+            write_history_policy(folder,music)
+            with self.assertRaisesRegex(ValueError,'new music-free master'):
+                require_music_free_master(folder)
+            write_history_policy(folder)
+            require_music_free_master(folder)
+
+    def test_history_never_navigates_to_the_live_desktop_txalaparta(self):
+        source=Path(__file__).resolve().parents[1]/'apps/ixi_history.py'
+        tree=ast.parse(source.read_text())
+        method=next(n for n in ast.walk(tree) if isinstance(n,ast.FunctionDef) and n.name=='perform')
+        urls=[n.args[0].value for n in ast.walk(method) if isinstance(n,ast.Call)
+              and isinstance(n.func,ast.Attribute) and n.func.attr=='navigate'
+              and n.args and isinstance(n.args[0],ast.Constant)]
+        self.assertNotIn('https://enrike.ixi-audio.net/Txalaparta/',urls)
+        self.assertIn('txalaparta/digital/index_es.html',urls) # historical research, not live desktop app
+
     def test_platforms_spoken_only_at_end(self):
         source=Path(__file__).resolve().parents[1]/'apps/ixi_history.py'
         tree=ast.parse(source.read_text())

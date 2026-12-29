@@ -245,6 +245,24 @@ class HistoryMontageTests(unittest.TestCase):
             write_bed(bed,[silent],[],5,30)
             self.assertEqual(silent['app_audio_status'],'no-clean-source')
 
+    def test_txalaparta_only_uses_verified_mobile_recordings(self):
+        import os
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t);base=root/'txalaparta'
+            for i,layout in enumerate(('phone','desktop')):
+                run=base/layout;diag=run/'diagnostics';diag.mkdir(parents=True)
+                (diag/'landscape-layout.json').write_text(json.dumps({'layout':hm.NARRATED_LAYOUT}))
+                vid=run/'Txalaparta-demo-hybrid.mp4';vid.touch();os.utime(vid,(i+1,i+1))
+                viewport={'width':390,'height':844,'touch':1} if layout=='phone' else {'width':1024,'height':600,'touch':0}
+                (diag/'browser-viewport.json').write_text(json.dumps(viewport))
+                (diag/'app-audio.m4a').touch()
+            meta={'streams':[{'codec_type':'video','width':1920,'height':1080},
+                             {'codec_type':'audio','channels':2}],'format':{'duration':'40'}}
+            with patch.object(hm,'probe',return_value=meta),patch.object(hm,'audio_activity',return_value=[(0.,40.)]):
+                self.assertEqual(hm.latest_demo(root,'txalaparta')[0],base/'phone/Txalaparta-demo-hybrid.mp4')
+                (base/'phone/diagnostics/browser-viewport.json').unlink()
+                self.assertIsNone(hm.latest_demo(root,'txalaparta'))
+
     def test_audio_status_reports_only_missing_modern_apps(self):
         import io
         from contextlib import redirect_stdout

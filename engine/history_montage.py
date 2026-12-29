@@ -9,6 +9,7 @@ import tempfile
 from datetime import datetime
 from .captions import NARRATED_LAYOUT, read_srt, stamp, END_URL, HISTORY_URL_MARGIN
 from .history_audio import audio_activity, closest_offset, write_bed
+from .history_policy import POLICY_FILE, is_mobile_txalaparta, require_music_free_master
 
 FPS=30
 # Old fullscreen caches can contain Chromium's ESC prompt; keep them intact
@@ -74,6 +75,7 @@ def latest_demo(root,slug):
     picture_only=None
     for path in candidates:
         if not narrated(path):continue
+        if slug=='txalaparta' and not is_mobile_txalaparta(path.parent/'diagnostics'):continue
         try:
             meta=probe(path);v=next(s for s in meta['streams'] if s['codec_type']=='video')
             seconds=duration(meta)
@@ -476,6 +478,9 @@ def edit_existing(requested='latest'):
         try:source,old=find_website_source(demos_root()/'ixi-history')
         except ValueError:source,old=find_website_source(base)
     else:source,old=find_website_source(base,requested)
+    # A previous master has the ambient music inseparably mixed with the
+    # voice and may contain a desktop browser shot. Never reuse that audio.
+    require_music_free_master(old/'diagnostics')
     srt=original_tracks(old)
     if not all(p.is_file() for p in srt) or not (old/'YouTube.txt').is_file():raise ValueError('Original metadata or subtitles are missing.')
     cues=read_srt(srt[0])
@@ -497,7 +502,7 @@ def edit_existing(requested='latest'):
         cuts=montage(master,video,cues,demos_root(),diag/'history-montage.json')
         removed=json.loads((diag/'history-montage.json').read_text())['removed_pauses']
         write_montage_tracks(saved,dest,removed)
-        for p in [old/'YouTube.txt',old/'diagnostics/landscape-layout.json']:
+        for p in [old/'YouTube.txt',old/'diagnostics/landscape-layout.json',old/'diagnostics'/POLICY_FILE]:
             shutil.copyfile(p,(diag if p.suffix=='.json' else dest)/p.name)
         ff('-ss',f'{cuts[len(cuts)//2]["start_frame"]/FPS+0.5:.3f}','-i',video,'-frames:v','1',dest/'thumbnail-preview.jpg')
     except Exception:

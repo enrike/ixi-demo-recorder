@@ -176,22 +176,31 @@ END_URL = 'www.ixi-audio.net'
 def closing_url_cues(duration):
     return [[max(0,duration-5),duration,END_URL]]
 
-def encode_narrated_picture(src,final,audio_options=None,url_margin=None):
+def encode_narrated_picture(src,final,audio_options=None,url_margin=None,silent_audio=False):
     """Render a full-height app with only the final URL, not explanations."""
     src=Path(src).resolve();final=Path(final).resolve()
     duration=media_duration(src);url=closing_url_cues(duration)
     if src==final:raise ValueError('Refusing to overwrite the input.')
     with tempfile.TemporaryDirectory(prefix='ixi-url-') as tmp:
         folder=Path(tmp);write_fixed_english(url,folder,margin=url_margin)
-        fade=f'afade=t=out:st={max(0,duration-1.5):.3f}:d=1.5'
-        audio_filter,report=normalization_plan(src,fade,**(audio_options or {}))
-        report_path=final.parent/'loudness.json';write_report(report_path,report)
-        run('ffmpeg','-hide_banner','-y','-loglevel','warning','-i',src,
-            '-vf','setpts=PTS-STARTPTS,'+LANDSCAPE_FILTER+',ass=fixed-en.ass',
-            '-c:v','libx264','-preset','medium','-crf','19','-pix_fmt','yuv420p',
-            '-af',audio_filter,'-c:a','aac','-b:a','256k','-movflags','+faststart',final,cwd=folder)
+        picture=['-vf','setpts=PTS-STARTPTS,'+LANDSCAPE_FILTER+',ass=fixed-en.ass',
+                 '-c:v','libx264','-preset','medium','-crf','19','-pix_fmt','yuv420p']
+        report_path=final.parent/'loudness.json'
+        if silent_audio:
+            # Intentional digital silence for the website-only history master.
+            # Do not amplify silence, keep browser sounds, or add music.
+            run('ffmpeg','-hide_banner','-y','-loglevel','warning','-i',src,
+                '-f','lavfi','-i','anullsrc=r=48000:cl=stereo','-map','0:v:0','-map','1:a:0',
+                *picture,'-t',f'{duration:.6f}','-c:a','aac','-b:a','256k','-movflags','+faststart',final,cwd=folder)
+            report_path.write_text(json.dumps({'audio':'intentionally silent website base; narration added separately'},indent=2)+'\n')
+        else:
+            fade=f'afade=t=out:st={max(0,duration-1.5):.3f}:d=1.5'
+            audio_filter,report=normalization_plan(src,fade,**(audio_options or {}))
+            write_report(report_path,report)
+            run('ffmpeg','-hide_banner','-y','-loglevel','warning','-i',src,*picture,
+                '-af',audio_filter,'-c:a','aac','-b:a','256k','-movflags','+faststart',final,cwd=folder)
     verify_fixed_captions(final,url,'closing URL',margin=url_margin)
-    verify_normalization(final,report,report_path)
+    if not silent_audio:verify_normalization(final,report,report_path)
 
 
 def hybrid_from_clean(source):

@@ -59,6 +59,25 @@ class NarrationTests(unittest.TestCase):
             self.assertEqual(len(events),2)
             self.assertEqual(video_hash(clean),video_hash(dst))
 
+    def test_music_free_history_base_discards_all_original_audio(self):
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t);raw=p/'website.mkv';clean=p/'silent.mp4';srt=p/'history-en.srt';dst=p/'voice.mp4'
+            subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=c=gray:s=1024x600:r=12',
+                '-f','lavfi','-i','sine=frequency=240:sample_rate=48000','-t','8','-ac','2',
+                '-c:v','libx264','-preset','ultrafast','-c:a','pcm_s16le',str(raw)],check=True)
+            encode_narrated_picture(raw,clean,url_margin=HISTORY_URL_MARGIN,silent_audio=True)
+            def audio(path,offset,duration):
+                return subprocess.check_output(['ffmpeg','-v','error','-ss',str(offset),'-i',str(path),
+                    '-t',str(duration),'-map','0:a:0','-f','s16le','-'])
+            self.assertTrue(audio(clean,0,8))
+            self.assertFalse(any(audio(clean,0,8)))
+            self.assertEqual(next(x for x in probe(clean)['streams'] if x['codec_type']=='audio')['channels'],2)
+            srt.write_text('1\n00:00:00,000 --> 00:00:03,000\nFirst.\n\n2\n00:00:03,000 --> 00:00:08,000\nSecond.\n')
+            narrate(clean,srt,dst,dummy,preview=False)
+            self.assertTrue(any(audio(dst,.3,.2)))
+            self.assertFalse(any(audio(dst,5,1)))
+            self.assertEqual(video_hash(clean),video_hash(dst))
+
     def test_preview_copies_image(self):
         with tempfile.TemporaryDirectory() as t:
             p=Path(t);src=p/'Clinamen-demo-hybrid.mp4';srt=p/'Clinamen-demo-en.srt';dst=p/'voice.mp4'
