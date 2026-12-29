@@ -6,7 +6,7 @@ from urllib.parse import urljoin
 from engine.captions import INTRO, media_duration, HISTORY_URL_MARGIN
 from engine.util import run, output
 from engine.web import WebRecorder
-from engine.history_site import site_content, goto, navigate_body, scroll_content, highlight_content
+from engine.history_site import site_content, goto, navigate_body, scroll_content, highlight_content, remember_view, show_remembered_view
 from engine.history_policy import write_history_policy
 
 C02="ixi audio began in London in 2000, founded by Enrike Hurtado and Thor Magnusson."
@@ -101,6 +101,15 @@ class IxiHistoryRecorder(WebRecorder):
         highlight_content(self.page,phrase,ixi_content)
         self.hold(1)
 
+    def remember_closing_view(self,name):
+        self.check_windowed_capture()
+        remember_view(self.page,self.diagnostic/f'history-close-{name}.png')
+
+    def show_closing_view(self,name):
+        show_remembered_view(self.page,self.diagnostic/f'history-close-{name}.png')
+        self.check_windowed_capture()
+        self.hold(1.3)
+
     def perform(self):
         self.begin('02-origins',C02);self.navigate('content/about.html');self.hold(9);self.end_scene()
         self.begin('03-laptop',C03);self.scroll(220);self.hold(9);self.end_scene()
@@ -114,14 +123,14 @@ class IxiHistoryRecorder(WebRecorder):
         self.begin('11-enrike-practice',C11);self.navigate('content/news.html','content/body_news.html');self.highlight('Ibon RG & Enrike Hurtado');self.hold(6);self.navigate('https://enrike.ixi-audio.net/');self.hold(7);self.end_scene()
         self.begin('12-thor-live-coding',C12);self.archive('2013_2016');self.highlight('Threnoscope & voice');self.hold(7);self.navigate('content/news.html','content/body_news.html');self.highlight('The Book is Out!');self.hold(7);self.end_scene()
         self.begin('13-thor-research',C13);self.navigate('https://iil.is/about');self.hold(12);self.end_scene()
-        self.begin('14-return',C14);self.navigate('');self.hold(13);self.end_scene()
-        self.begin('15-five-instruments',C16);self.navigate('content/software.html');self.hold(22);self.end_scene()
+        self.begin('14-return',C14);self.navigate('');self.hold(13);self.remember_closing_view('home');self.end_scene()
+        self.begin('15-five-instruments',C16);self.navigate('content/software.html');self.hold(22);self.remember_closing_view('software');self.end_scene()
         self.begin('16-classic-archive',C17);self.navigate('classic-web-port/');self.hold(6);self.scroll(400,False);self.hold(7);self.end_scene()
         self.begin('17-web-ports',C18);self.body('content/body_software_ixilang.html');self.hold(7);self.scroll(250);self.hold(6);self.end_scene()
         self.begin('18-preservation',C19);self.archive('2005_2008');self.hold(7);self.scroll(300);self.hold(6);self.end_scene()
         self.begin('19-continuity',C20);self.navigate('content/about.html');self.hold(8);self.end_scene()
-        self.begin('20-platforms',C15);self.body('content/body_software.html');self.hold(7);self.end_scene()
-        self.begin('21-link',C21);self.navigate('');self.hold(8);self.end_scene();self.cues[-1][1]=self.elapsed()
+        self.begin('20-platforms',C15);self.show_closing_view('software');self.hold(7);self.end_scene()
+        self.begin('21-link',C21);self.show_closing_view('home');self.hold(8);self.end_scene();self.cues[-1][1]=self.elapsed()
 
     def attach_soundtrack(self):
         from engine.history_soundtrack import attach_history_soundtrack

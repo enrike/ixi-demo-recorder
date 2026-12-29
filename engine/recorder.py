@@ -367,6 +367,9 @@ class Recorder:
                         duration=float(output('ffprobe','-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',partial).strip())
                         if self.cues[-1][1]<=self.cues[-1][0]:
                             self.cues[-1][1]=min(self.elapsed(),duration)
+                        # Keep exact timestamps even when the interrupted last cue
+                        # has zero duration and cannot be written as SRT.
+                        (self.diagnostic/'partial-cues.json').write_text(json.dumps(self.cues,indent=2)+'\n')
                         self.audio_by_scene(partial,duration,'scene-audio-partial.json')
                         write_captions(self.cues,self.diagnostic,self.prefix,self.translations)
                     except Exception:

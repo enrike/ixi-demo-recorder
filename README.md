@@ -254,7 +254,10 @@ The history recorder supports the modern frameless ixi site and its older
 frameset layout. It detects the content container, navigates directly to the
 modern archive and instrument pages, and scrolls the actual content area.
 The intro homepage cache is refreshed as `ixi-home-site-v2.mp4` after the
-site migration; other valid cached app clips are reused.
+site migration; other valid cached app clips are reused. Temporary network
+errors retry twice with bounded waits. The final two scenes reuse actual
+browser screenshots saved during the earlier homepage and software visits,
+so the closing does not depend on fresh network requests.
 
 ```sh
 source .venv/bin/activate
@@ -760,14 +763,22 @@ Select a specific hybrid or permanent-caption overlay-preview file, another voic
 
 ### Recover a completed music-free ixi-history capture
 
-If a complete new history capture reached the rendering phase but failed, run:
+If a complete new history capture reached the rendering phase but failed,
+or the internet disconnected during scene 20 or 21 after the first 19 were
+completed, run:
 
 ```sh
 ./record-demo.sh ixi-history --recover
 ```
 
 This reuses the saved picture and timing without re-recording; browser or
-previous soundtrack audio is discarded by default. A silent website tail
+previous soundtrack audio is discarded by default. For a late network
+failure it preserves the first 19 recorded chapters and reconstructs only
+the closing two from stills of the real software page and homepage in
+chapters 15 and 14. It requires the exact recorded timing diagnostics
+(partial SRT, partial-cues JSON or scene-audio-partial JSON) and the music-free
+capture policy. The original partial MKV is never overwritten; the recovered
+raw video and provenance report are saved under diagnostics. A silent website tail
 after the last spoken URL is intentional, but the final spoken words must
 be audible. Pre-policy captures must be recorded once again because they
 may include the desktop Txalaparta app. The original raw capture stays intact.

@@ -1,5 +1,8 @@
 """Navigation for the real ixi website, before and after the frames migration."""
 from urllib.parse import urljoin
+from base64 import b64encode
+from pathlib import Path
+from time import sleep
 
 MAIN='main.ixi-main'
 FRAME='frame[name="body"]'
@@ -22,10 +25,43 @@ def site_content(page):
     return 'frameset',frame
 
 
+TRANSIENT_NETWORK_ERRORS=('ERR_INTERNET_DISCONNECTED','ERR_NETWORK_CHANGED',
+                          'ERR_CONNECTION_RESET','ERR_CONNECTION_CLOSED',
+                          'ERR_CONNECTION_TIMED_OUT','ERR_TIMED_OUT',
+                          'ERR_NAME_NOT_RESOLVED','ERR_CONNECTION_REFUSED')
+
+
 def goto(target,url):
-    response=target.goto(url,wait_until='domcontentloaded',timeout=45000)
-    if response is not None and not response.ok:
-        raise RuntimeError(f'Cannot load {url}: HTTP {response.status}')
+    """Retry temporary network failures, never hide missing pages or other errors."""
+    for attempt in range(3):
+        try:
+            response=target.goto(url,wait_until='domcontentloaded',timeout=45000)
+            if response is not None and not response.ok:
+                raise RuntimeError(f'Cannot load {url}: HTTP {response.status}')
+            return
+        except Exception as exc:
+            message=str(exc)
+            temporary=any(code in message for code in TRANSIENT_NETWORK_ERRORS)
+            temporary=temporary or any(f'HTTP {code}' in message for code in (502,503,504))
+            temporary=temporary or ('Timeout' in type(exc).__name__ and 'goto' in message.lower())
+            if not temporary or attempt==2:raise
+            print(f'History navigation temporarily unavailable; retry {attempt+1}/2: {url}',flush=True)
+            sleep(2*(attempt+1))
+
+
+def remember_view(page,path):
+    """Store real pixels from an already loaded website viewport."""
+    page.screenshot(path=str(path),animations='disabled')
+
+
+def show_remembered_view(page,path):
+    """Display actual captured pixels offline, without any further network request."""
+    data=b64encode(Path(path).read_bytes()).decode('ascii')
+    page.set_content(
+        '<!doctype html><meta charset="utf-8"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:white}img{display:block;width:100%;height:100%;object-fit:contain}</style>'
+        f'<img alt="" src="data:image/png;base64,{data}">',
+        wait_until='domcontentloaded',timeout=15000)
+    page.evaluate("() => document.images[0].decode()")
 
 
 def navigate_body(page,root,wrapper,body,layout):

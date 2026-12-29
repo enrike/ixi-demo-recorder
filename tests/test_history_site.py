@@ -1,9 +1,9 @@
 """Navigation regression tests for the two real ixi website layouts."""
 import unittest
-from unittest.mock import Mock, call
+from unittest.mock import Mock, call, patch
 
 from engine.history_site import (MAIN, FRAME, site_content, navigate_body,
-                                 scroll_content, highlight_content, goto)
+                                 scroll_content, highlight_content, goto, show_remembered_view)
 
 ROOT='https://www.ixi-audio.net/'
 WRAPPER='content/software.html'
@@ -84,12 +84,39 @@ class HistorySiteTests(unittest.TestCase):
         page.get_by_text.assert_called_once_with('External',exact=False)
         page.locator.assert_not_called()
 
+    def test_transient_disconnect_retries_and_recovers(self):
+        page,_,_,_=fixture(True)
+        page.goto.side_effect=[RuntimeError('net::ERR_INTERNET_DISCONNECTED'),RuntimeError('net::ERR_NETWORK_CHANGED'),page.goto.return_value]
+        with patch('engine.history_site.sleep') as wait:
+            goto(page,ROOT+BODY)
+        self.assertEqual(page.goto.call_count,3)
+        self.assertEqual(wait.call_args_list,[call(2),call(4)])
+
+    def test_permanent_disconnect_is_bounded(self):
+        page,_,_,_=fixture(True)
+        page.goto.side_effect=RuntimeError('net::ERR_INTERNET_DISCONNECTED')
+        with patch('engine.history_site.sleep'),self.assertRaisesRegex(RuntimeError,'ERR_INTERNET_DISCONNECTED'):
+            goto(page,ROOT+BODY)
+        self.assertEqual(page.goto.call_count,3)
+
+    def test_cached_closing_view_needs_no_live_navigation(self):
+        from pathlib import Path
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            image=Path(t)/'view.png';image.write_bytes(b'actual image bytes')
+            page=Mock()
+            show_remembered_view(page,image)
+            self.assertIn('data:image/png;base64,',page.set_content.call_args.args[0])
+            page.evaluate.assert_called_once()
+            page.goto.assert_not_called()
+
     def test_http_failure_is_explicit(self):
         page,_,_,_=fixture(True)
         page.goto.return_value.ok=False
         page.goto.return_value.status=404
         with self.assertRaisesRegex(RuntimeError,'HTTP 404'):
             goto(page,ROOT+BODY)
+        page.goto.assert_called_once()
 
 
 if __name__=='__main__':

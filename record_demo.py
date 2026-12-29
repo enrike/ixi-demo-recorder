@@ -225,14 +225,20 @@ def recover_recording(name, requested, vertical=False, soundtrack=None):
     if (folder/(prefix+('.mp4' if vertical else '-hybrid.mp4'))).exists():
         raise ValueError('A finished video already exists; refusing to overwrite it.')
     error=diag/'error.txt'
-    if not error.is_file() or 'in finish' not in error.read_text(errors='replace'):
-        raise ValueError('Capture did not reach the final rendering phase; refusing to treat it as complete.')
-    captions=diag/(prefix+'-en.srt')
-    if not captions.is_file():captions=folder/(prefix+'-en.srt')
-    if not captions.is_file():
-        raise ValueError('The recorded subtitle timings are missing. Keep the partial capture and its diagnostics.')
-    cues=read_srt(captions)
-    if [c[2] for c in cues]!=scene_messages(mod,cls):
+    error_text=error.read_text(errors='replace') if error.is_file() else ''
+    messages=scene_messages(mod,cls)
+    if 'in finish' not in error_text:
+        if name!='ixi-history' or vertical:
+            raise ValueError('Capture did not reach the final rendering phase; refusing to treat it as complete.')
+        from engine.history_recovery import recover_late_history
+        raw,cues=recover_late_history(raw,diag,prefix,messages,error_text)
+    else:
+        captions=diag/(prefix+'-en.srt')
+        if not captions.is_file():captions=folder/(prefix+'-en.srt')
+        if not captions.is_file():
+            raise ValueError('The recorded subtitle timings are missing. Keep the partial capture and its diagnostics.')
+        cues=read_srt(captions)
+    if [c[2] for c in cues]!=messages:
         raise ValueError('Saved captions do not match all current demo scenes; no incomplete video will be marked finished.')
     # Bypass the GUI/audio setup entirely; reuse just the common rendering
     # path and its original stereo/loudness/subtitle/outro validation.
@@ -258,7 +264,7 @@ def recover_recording(name, requested, vertical=False, soundtrack=None):
             rec.description+='\nAudio: English narration and real instrument sounds; no background soundtrack.\n'
             Recorder.finish(rec,keep_raw=True)
     else:Recorder.finish(rec,keep_raw=True)
-    print('Original recording retained:',raw,flush=True)
+    print('Original recording retained:',diag/'partial-capture.mkv',flush=True)
 
 
 def stills_from_finished(name,requested):
