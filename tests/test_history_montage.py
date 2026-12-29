@@ -66,8 +66,8 @@ class HistoryMontageTests(unittest.TestCase):
         self.assertLessEqual(opening[-1]['end_frame'],900)
         self.assertTrue(all(c['end_frame']-c['start_frame']>=5*30 for c in cuts if not c['app'].startswith('site-')))
         self.assertEqual(len({c['source'] for c in cuts}),len(cuts))
-        self.assertTrue(all(c['app'].startswith('classic-') or c['app']=='ixilang' for c in cuts if c['scene']<14 and not c['app'].startswith('site-')))
-        self.assertFalse(any('fishtank' in c['app'] for c in cuts))
+        self.assertTrue(all(c['app'].startswith('classic-') or c['app'] in ('ixilang','fishtank') for c in cuts if c['scene']<14 and not c['app'].startswith('site-')))
+        self.assertEqual([c['scene'] for c in cuts if c['app']=='fishtank'],[9])
         principal={'classic-'+s for s in ('spindrum','lauki','grainbox','slicer','picker','connector','ixiquarks')}
         self.assertTrue(principal <= {c['app'] for c in cuts})
         self.assertTrue(any(c['app']=='site-thor' and c['scene']==13 for c in cuts))
@@ -95,6 +95,27 @@ class HistoryMontageTests(unittest.TestCase):
                             for lo,hi in hm.web_gaps(stable,315*30) for a,b in keep if max(a,lo)<min(b,hi)))
         hm.retime_cues(cues,removed)
 
+
+    def test_fishtank_prioritized_in_backyard_with_clean_listening_excerpt(self):
+        with tempfile.TemporaryDirectory() as t:
+            path=Path(t)/'FishTank-demo-hybrid.mp4'
+            path.with_name('FishTank-demo-en.srt').write_text(
+                '1\n00:00:30,000 --> 00:00:34,000\nTrails leave traces on screen.\n\n'
+                '2\n00:00:45,000 --> 00:00:49,000\nObjects also excite resonances when they pass close to one another.\n\n'
+                '3\n00:00:58,000 --> 00:01:01,000\nShare generates a link.\n')
+            cues=[[i*15,i*15+5,str(i)] for i in range(21)]
+            # Short chapter: only the requested FishTank insert fits.
+            cues[9][0]=cues[8][0]+8
+            available={'fishtank':(path,100.,None,[]),
+                       'classic-worms':(Path('worms.mp4'),85.),
+                       'classic-micworld':(Path('micworld.mp4'),85.)}
+            cuts=hm.plan_cuts(cues,315,available)
+            self.assertEqual([(c['app'],c['scene']) for c in cuts],[('fishtank',9)])
+            self.assertGreaterEqual(cuts[0]['source_start'],45.)
+            self.assertLessEqual(cuts[0]['source_start']+(cuts[0]['end_frame']-cuts[0]['start_frame'])/hm.FPS,57.65)
+            # If no actual FishTank demo is available, retain the classic fallback.
+            del available['fishtank']
+            self.assertEqual([c['app'] for c in hm.plan_cuts(cues,315,available)],['classic-worms'])
 
     def test_short_web_flashes_are_bridged_with_synced_source(self):
         def clip(app,start,end,offset):

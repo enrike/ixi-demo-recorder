@@ -43,7 +43,7 @@ PLAN={
     6:[('classic-crystals',.6,'full'),('classic-viruses',.66,'full')],
     7:[('classic-ixiquarks',.20,'full')],
     8:[('ixilang',.35,'full')],
-    9:[('classic-worms',.67,'detail'),('classic-micworld',.6,'full')],
+    9:[('fishtank',.30,'full'),('classic-worms',.67,'detail'),('classic-micworld',.6,'full')],
     12:[('site-threnoscope',0.,'full'),('site-sonic-writing',0.,'full')],
     13:[('site-thor',.35,'full')],
     14:[('clinamen',.42,'full'),('grainbox',.62,'full')],
@@ -118,6 +118,17 @@ def slicer_motion_start(path):
             if phrase in text.lower():return max(0.,a-.22)
     return None
 
+def fishtank_listening_window(path):
+    """Prefer the uninterrupted proximity-resonance scene, before Share."""
+    path=Path(path)
+    captions=path.with_name(path.name.removesuffix('-hybrid.mp4')+'-en.srt')
+    try:cues=read_srt(captions)
+    except (OSError,ValueError):return None
+    for i,(a,b,text) in enumerate(cues[:-1]):
+        if 'resonances when they pass close' in text.lower():
+            return a,cues[i+1][0]-.35
+    return None
+
 def plan_cuts(cues,length,available):
     """Use long, unique real shots, keeping the first line and final URL."""
     if len(cues)!=21:raise ValueError('History montage expects the current 21-scene documentary.')
@@ -148,6 +159,13 @@ def plan_cuts(cues,length,available):
             if slug=='slicer':
                 gesture=slicer_motion_start(path)
                 if gesture is not None:offset=max(left,min(seconds-right-clip,gesture))
+            if slug=='fishtank':
+                window=fishtank_listening_window(path)
+                if window:
+                    lo_source=max(left,window[0])
+                    hi_source=min(seconds-right,window[1])-clip
+                    if hi_source>=lo_source:
+                        offset=closest_offset(lo_source,seconds,clip,active,lo_source,hi_source)
             cuts.append(dict(scene=number,app=slug,start_frame=lo,end_frame=hi,source=str(path),
                              source_start=round(offset,3),view=mode,audio_source=str(audio_source) if audio_source is not None else None,audio_intervals=intervals))
             used.add(str(path))
