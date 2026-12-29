@@ -33,7 +33,7 @@ def probe(path):
 def speech_text(text, language='en'):
     text=' '.join(text.split())
     if language=='en':
-        for old,new in (('Enrike','En-dee-keh'),('VST3','V S T three'),('LV2','L V two'),('AU','A U'),
+        for old,new in (('Enrike','En-dee-keh'),('OSC','O S C'),('VST3','V S T three'),('LV2','L V two'),('AU','A U'),
                         ('macOS','Mac O S'),('www.ixi-audio.net','ixi audio dot net')):
             text=re.sub(r'(?<!\w)'+re.escape(old)+r'(?!\w)',new,text)
     return text
