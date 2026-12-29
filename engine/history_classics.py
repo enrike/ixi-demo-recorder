@@ -17,6 +17,49 @@ CLASSICS={
     'tree':'#play','micworld':'#play','stocksynth':'#play',
 }
 ARCHIVES=('ixiquarks',)
+# Distinct, dark/saturated colours against SoundCrystals' pale green field.
+# These are selected with the original colour control, not drawn over the video.
+CRYSTAL_COLORS=('#b52d36','#204eb0','#9b399a','#cb861d','#198367','#4b3b76')
+CRYSTAL_ANCHORS=((.20,.28),(.48,.22),(.76,.31),(.32,.59),(.60,.54),(.73,.76))
+PIXEL_WIDTH,PIXEL_HEIGHT=256,224
+
+def crystal_color_count(frame):
+    """Count independently visible crystal colours in a decoded stage frame."""
+    palette=[tuple(bytes.fromhex(c[1:])) for c in CRYSTAL_COLORS]
+    counts=[0]*len(palette)
+    for r,g,b in zip(frame[0::3],frame[1::3],frame[2::3]):
+        if max(r,g,b)-min(r,g,b)<35:continue
+        distances=[abs(r-x)+abs(g-y)+abs(b-z) for x,y,z in palette]
+        i=min(range(len(palette)),key=distances.__getitem__)
+        if distances[i]<=85:counts[i]+=1
+    return sum(n>=4 for n in counts)
+
+def verify_crystal_capture(raw,stage,viewport):
+    """Reject blank/obscured stage pixels, not merely an empty audio track.
+
+    Sample the actual X11 footage twice per second across the whole clip.
+    Crop to the real canvas first: coloured selector buttons cannot pass this
+    check, and browser calibration errors fail instead of entering the cache.
+    """
+    if not stage:raise RuntimeError('SoundCrystals stage not visible')
+    x,y,w,h=(round(stage[k]) for k in ('x','y','width','height'))
+    if min(x,y)<0 or min(w,h)<50 or x+w>viewport[0] or y+h>viewport[1]:
+        raise RuntimeError('SoundCrystals stage outside the capture viewport')
+    data=sp.check_output(['ffmpeg','-v','error','-i',str(raw),'-an',
+        '-vf',f'crop={w}:{h}:{x}:{y}:exact=1,fps=2,scale={PIXEL_WIDTH}:{PIXEL_HEIGHT}:flags=area,format=rgb24',
+        '-f','rawvideo','-pix_fmt','rgb24','-threads','1','-'])
+    stride=PIXEL_WIDTH*PIXEL_HEIGHT*3
+    if len(data)%stride or len(data)<12*stride:
+        raise RuntimeError('SoundCrystals capture too short for visual validation')
+    for i in range(0,len(data),stride):
+        if crystal_color_count(data[i:i+stride])<3:
+            raise RuntimeError(f'SoundCrystals stage appears empty/obscured at {i/stride/2:.1f}s; not caching clip.')
+
+def lauki_layout_counts(points):
+    """The recovered original has a 28px grid starting at (34,34)."""
+    aligned=sum((x-34)%28==0 and (y-34)%28==0 for x,y in points)
+    return aligned,len(points)-aligned
+
 SITES={'ixi-home':'https://www.ixi-audio.net/','thor':'https://users.sussex.ac.uk/~thm21/'}
 
 def classic_url(slug):
@@ -113,41 +156,54 @@ class ClassicsRecorder(WebRecorder):
         page=self.page
         page.locator(CLASSICS[slug]).click()
         if slug=='lauki':
-            # The recovered port ships with empty pads. Load the recorder's
-            # existing original demo sample through its real file import.
+            # Use an original recovered display, with a large regular grid,
+            # a scattered cluster and ordered small blocks. Never randomise all.
+            page.locator('#patterns').select_option('display1')
+            page.locator('#loadPattern').click()
+            points=page.evaluate("() => visibleBoxes().map(b=>[b.x,b.y])")
+            aligned,displaced=lauki_layout_counts(points)
+            if min(aligned,displaced)<20:
+                raise RuntimeError('Lauki original mixed pattern did not load')
             sample=self.folder/'Mist.wav'
             write_sample(sample,'Mist',4.)
             page.locator('#file').set_input_files(str(sample))
             page.wait_for_function("document.querySelector('#sound')?.value === 'Mist'")
+            # Uncover the patterned field while leaving the Object palette.
+            page.locator('#pattern .close').click()
+            page.locator('#general .close').click()
+            # Begin the shot with actual sounding pads in both regions.
+            self.lauki_points=self.lauki_candidates()
+            for group in self.lauki_points:
+                for x,y in group[:2]:
+                    page.mouse.click(x,y)
+                    page.wait_for_timeout(350)
+            page.wait_for_function('() => activeVoices.size >= 4')
         elif slug=='crystals':
             page.wait_for_function('() => running')
-            # Start playback alone creates no crystals. Populate via the actual
-            # UI using six visually separated anchors and varying samples.
             page.locator('#rl').uncheck()
-            page.locator('#rc').check()
+            page.locator('#rc').uncheck()
             canvas=page.locator('#stage');box=canvas.bounding_box()
             if not box:raise RuntimeError('SoundCrystals stage not visible')
-            points=[(.22,.24),(.48,.25),(.68,.35),(.30,.58),(.52,.67),(.74,.72),
-                    (.14,.45),(.45,.44),(.60,.54),(.37,.78),(.80,.48)]
-            count=0
-            for x,y in points:
+            for i,(x,y) in enumerate(CRYSTAL_ANCHORS):
                 px,py=box['x']+box['width']*x,box['y']+box['height']*y
-                if not page.evaluate('([x,y])=>document.elementFromPoint(x,y)===document.querySelector("#stage")',[px,py]):continue
+                if not page.evaluate('([x,y])=>document.elementFromPoint(x,y)===document.querySelector("#stage")',[px,py]):
+                    raise RuntimeError('SoundCrystals anchor obscured by controls')
                 page.mouse.click(px,py)
                 page.locator('#new').click()
-                page.wait_for_function('(n) => objects.length >= n',arg=count+1)
+                page.wait_for_function('(n) => objects.length === n',arg=i+1)
+                page.locator('#color').fill(CRYSTAL_COLORS[i])
                 page.locator('#rot').check()
-                # Selected crystal has its own sound, level and orbital radii.
                 sound=page.locator('#sound')
                 n=sound.locator('option').count()
-                if n:sound.select_option(index=count%n)
-                for selector,fraction in (('#vol',.40),('#rh',.22+.04*(count%3)),('#rv',.18+.04*(count%2))):
-                    b=page.locator(selector).bounding_box()
-                    if b:page.mouse.click(b['x']+b['width']*fraction,b['y']+b['height']/2)
-                count+=1
-                if count==6:break
-            if count<4:raise RuntimeError('Could not populate the visible SoundCrystals stage')
-            page.wait_for_function('() => running && objects.length >= 4 && voiceSet.size > 0')
+                if n:sound.select_option(index=i%n)
+                for selector,value in (('#vol',100),('#speed',24+5*i),('#rh',9+3*(i%3)),('#rv',8+3*(i%2))):
+                    page.locator(selector).fill(str(value))
+                # Read real application state; never inject or draw any crystals.
+                page.wait_for_function('([i,c]) => selected === objects[i] && selected.color === c && selected.rot',
+                                       arg=[i,CRYSTAL_COLORS[i]])
+            page.locator('#deselect').click()
+            page.wait_for_function('() => running && objects.length === 6 && voiceSet.size > 0')
+            page.wait_for_timeout(800)
         elif slug=='viruses':
             page.wait_for_function('() => running')
             # The original stage has five cells, but no moving viruses.
@@ -169,6 +225,23 @@ class ClassicsRecorder(WebRecorder):
         elif slug=='grainbox':
             page.wait_for_function("document.querySelector('#start')?.textContent === 'stop audio'")
 
+    def lauki_candidates(self):
+        page=self.page
+        box=page.locator('#stage').bounding_box()
+        if not box:raise RuntimeError('Lauki stage not visible')
+        # In display1, the scattered cluster and regular grid are both genuine.
+        points=page.evaluate("""() => visibleBoxes().filter(b=>hit(b)===b)
+            .map(b=>[b.x/W,b.y/H,(b.x-34)%28===0&&(b.y-34)%28===0])""")
+        groups=([],[])
+        for x,y,aligned in points:
+            if not .08<x<.88 or not .10<y<.88:continue
+            px,py=box['x']+box['width']*x,box['y']+box['height']*y
+            if page.evaluate('([x,y]) => document.elementFromPoint(x,y) === document.querySelector("#stage")',[px,py]):
+                groups[0 if aligned else 1].append((px,py))
+        if min(map(len,groups))<4:raise RuntimeError('Both Lauki layout regions must be visible')
+        # Spread the triggers across each group instead of clicking a row.
+        return tuple([group[round(i*(len(group)-1)/5)] for i in range(6)] if len(group)>=6 else group for group in groups)
+
     def perform_instrument(self,slug,canvas):
         page=self.page
         def drag(a,b):
@@ -177,19 +250,26 @@ class ClassicsRecorder(WebRecorder):
             try:page.mouse.move(*b,steps=25)
             finally:page.mouse.up()
         if slug=='lauki':
-            # Inspect the actual recovered pad positions; trigger them via clicks.
-            points=page.evaluate("() => visibleBoxes().map(b=>[b.x/W,b.y/H])")
+            # Leave the grid and the displaced cluster visible throughout,
+            # and activate only a few of the voices with deliberate gestures.
+            for i in (2,3,4):
+                for group in self.lauki_points:
+                    if i>=len(group):continue
+                    page.mouse.click(*group[i])
+                    page.wait_for_timeout(1900)
+            page.wait_for_timeout(6000)
+        elif slug=='crystals':
             box=canvas.bounding_box()
-            candidates=[(box['x']+box['width']*x,box['y']+box['height']*y) for x,y in points
-                        if .08<x<.80 and .12<y<.85]
-            candidates=[(x,y) for x,y in candidates if page.evaluate(
-                '([x,y]) => document.elementFromPoint(x,y) === document.querySelector("#stage")',[x,y])]
-            if not candidates:raise RuntimeError('No accessible Lauki pads')
-            for x,y in candidates[:6]:
-                page.mouse.click(x,y)
-                page.wait_for_timeout(1900)
-            # Even a pattern with very few accessible pads yields a complete shot.
-            page.wait_for_timeout(6000+max(0,6-len(candidates))*1900)
+            if not box:raise RuntimeError('SoundCrystals stage not visible')
+            def screen(x,y):return box['x']+box['width']*x,box['y']+box['height']*y
+            # Move two of the real visible rotating crystals; the remaining
+            # four stay in their own orbits. No generic drags into empty space.
+            for i,target in ((0,(.25,.42)),(4,(.56,.69))):
+                x,y=page.evaluate('(i) => [objects[i].x,objects[i].y]',i)
+                drag(screen(x,y),screen(*target))
+                page.wait_for_timeout(7000)
+            page.wait_for_timeout(5000)
+            page.wait_for_function('() => running && objects.length === 6')
         elif slug=='grainbox':
             # Move actual coloured parameter nodes in both granular fields.
             for which,index,dx,dy in ((0,0,.24,-.12),(1,4,-.17,.23),(0,5,-.2,.18),(1,2,.19,-.17)):
@@ -236,7 +316,9 @@ class ClassicsRecorder(WebRecorder):
             if self.cap.poll() is not None:raise RuntimeError('Capture did not start')
             self.perform_instrument(slug,canvas)
         finally:self.close_capture()
-        if slug in ('crystals','viruses'):
+        if slug=='crystals':
+            verify_crystal_capture(raw,canvas.bounding_box(),self.size)
+        if slug in ('crystals','viruses','lauki'):
             import re
             audio=sp.run(['ffmpeg','-hide_banner','-i',str(raw),'-vn','-af','volumedetect','-f','null','-'],
                          check=True,capture_output=True,text=True).stderr

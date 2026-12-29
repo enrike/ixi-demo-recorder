@@ -19,8 +19,9 @@ ROOT=Path(__file__).resolve().parents[1]
 INTRO_SITE=[('site-ixi-home',0.,'full')]
 
 def classic_clip_name(slug):
-    # Invalidate only the known empty captures; keep all other cached footage.
-    return {'crystals':'crystals-populated-v2.mp4','viruses':'viruses-populated-v2.mp4'}.get(slug,slug+'.mp4')
+    # Invalidate the affected shots only; never use the old blank Crystals or default-grid Lauki.
+    return {'crystals':'crystals-visible-v3.mp4','lauki':'lauki-mixed-v2.mp4',
+            'viruses':'viruses-populated-v2.mp4'}.get(slug,slug+'.mp4')
 # Begin with the historical ports; the contemporary instruments arrive in scene 14.
 OPENING=[
     ('classic-spindrum',.32,'full'),('classic-picker',.46,'full'),('classic-funboxes',.45,'detail'),
@@ -30,13 +31,13 @@ OPENING=[
 PLAN={
     4:[('classic-connector',.38,'full')],
     5:[('classic-lauki',.58,'full'),('classic-slicer',.31,'full')],
-    6:[('classic-crystals',.6,'detail'),('classic-viruses',.66,'full')],
+    6:[('classic-crystals',.6,'full'),('classic-viruses',.66,'full')],
     7:[('classic-ixiquarks',.20,'full')],
     8:[('classic-grainbox',.40,'full'),('classic-stocksynth',.42,'full')],
     9:[('classic-worms',.67,'detail'),('classic-micworld',.6,'full')],
     12:[('site-thor',.35,'full')],
     14:[('clinamen',.42,'full')],
-    15:[('stocksynth',.42,'full'),('lauki',.7,'full')],
+    15:[('stocksynth',.42,'full'),('lauki',.32,'full')],
     16:[('slicer',.58,'full'),('spindrum',.57,'full')],
     17:[('classic-tree',.37,'full')],
     18:[('ixilang',.35,'full'),('txalaparta',.48,'full')],
@@ -232,7 +233,7 @@ def montage(source,dest,cues,root,report):
                 cw,ch=(960,540) if app=='txalaparta' else (1280,720) if app=='clinamen' else (1440,810)
                 filt=f'crop={cw}:{ch}:(iw-ow)/2:(ih-oh)/2,scale=1920:1080:flags=lanczos,'+filt
             if app and app.startswith('classic-'):
-                names={'funboxes':'FunBoxes','micworld':'micWorld','stocksynth':'StockSynth','spindrum':'SpinDrum','grainbox':'grainBox','ixiquarks':'ixiQuarks'}
+                names={'crystals':'SoundCrystals','funboxes':'FunBoxes','micworld':'micWorld','stocksynth':'StockSynth','spindrum':'SpinDrum','grainbox':'grainBox','ixiquarks':'ixiQuarks'}
                 slug=app[8:]
                 label=names.get(slug,slug.capitalize())+(' - archive screenshot' if slug=='ixiquarks' else ' - classic version')
                 filt+=f",drawtext=text='{label}':fontcolor=white:fontsize=28:box=1:boxcolor=black@0.60:boxborderw=9:x=32:y=32"
