@@ -53,9 +53,9 @@ def audio_activity(path):
 
 
 # Keep the instrument present during speech rather than nearly muting it.
-APP_TARGET_DBFS=-19.
-APP_PEAK_DBFS=-7.
-APP_DUCK_DB=6.
+APP_TARGET_DBFS=-17.
+APP_PEAK_DBFS=-5.
+APP_DUCK_DB=5.
 
 
 def write_bed(path,cuts,cues,length,fps):
@@ -87,8 +87,8 @@ def write_bed(path,cuts,cues,length,fps):
                 rms=math.sqrt(sum(x*x for x in pcm)/(len(pcm) or 1))
                 peak=max(abs(x) for x in pcm)
                 if rms<12 or peak<80:continue
-                # Audible in pauses and only 6 dB lower under speech; preserve stereo.
-                gain=min(8.,(32768*10**(APP_TARGET_DBFS/20))/rms,(32768*10**(APP_PEAK_DBFS/20))/peak)
+                # Audible in pauses and only 5 dB lower under speech; preserve stereo.
+                gain=min(16.,(32768*10**(APP_TARGET_DBFS/20))/rms,(32768*10**(APP_PEAK_DBFS/20))/peak)
                 target=round(t*RATE)
                 if target<pos:
                     skip=pos-target

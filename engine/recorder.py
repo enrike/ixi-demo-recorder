@@ -253,9 +253,29 @@ class Recorder:
             if float(peak[1]) > -.1:
                 raise RuntimeError(f'Possible clipping in native audio: inspect {name}.txt before normalizing.')
 
+    def finish_history_clip(self):
+        """Keep the original complete short performance: full GUI and clean stereo."""
+        self.check_raw_audio()
+        from .history_audio import audio_activity
+        length=media_duration(self.raw)
+        if length<25 or sum(max(0,min(b,length-7)-max(a,8)) for a,b in audio_activity(self.raw))<2:
+            raise RuntimeError('No sufficiently audible interior of the short history performance.')
+        write_captions(self.cues,self.diagnostic,self.prefix,self.translations)
+        self.audio_by_scene(self.raw,length)
+        target=self.diagnostic/'history-source.mkv'
+        if target.exists():raise ValueError('Refusing to overwrite an existing history source.')
+        self.raw.replace(target)
+        (self.diagnostic/'history-source.json').write_text(json.dumps({
+            'app':self.app_name,'source':'real-short-performance','narration':False,
+            'duration':length},indent=2)+'\n')
+        print('Clean history performance:',target,flush=True)
+
     def finish(self, keep_raw=False):
         self.close_capture()
         finalize_cues(self.cues,media_duration(self.raw))
+        if getattr(self,'history_clip',False):
+            self.finish_history_clip()
+            return
         vertical=getattr(self,'vertical',False)
         # Keep cue timings for diagnostics/recovery, not selectable subtitles
         # alongside the short social video.
