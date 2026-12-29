@@ -272,7 +272,7 @@ The history opens on the site for the first spoken sentence, then cuts rapidly t
 ./record-demo.sh ixi-history --montage
 ```
 
-This produces a new upload-ready run in `outputs/ixi-history/` with the original narration, four synchronized optional SRTs, title and description intact. The running time is shortened by removing long website-only pauses, with the original narration, app footage and closing URL preserved. After the opening sentence, individual instrument shots run roughly five to eleven seconds, with no repeated source footage and a much denser early instrument sequence. The historical focus is on classic SpinDrum, Lauki, grainBox, Slicer, Picker and Connector, with a moving excerpt from the original ixiQuarks video archive (not a simulation). Experimental diversions such as FunBoxes, Worms, Crystals, Viruses and micWorld are interspersed in shorter shots; then the modern 2026 instruments appear. Picker uses the port's own optional sonification; the ixiQuarks archival video contributes picture only. Thor's actual personal homepage at Sussex is captured separately for the biography, and the real published Sonic Writing book cover is shown when its title is mentioned. Both websites are shown briefly. The first run captures missing classic footage locally using the same Xvfb/Chromium/Pulse stereo recorder, caching clips under `outputs/history-classics-windowed-v1/`. No FishTank cutaways; modern Lauki appears once, with its classic version in the early sections. Modern clips prefer the newest recording with an audible clean `diagnostics/app-audio.m4a` (saved automatically with new landscape demos), or its own retained, duration-matched raw `capture.mkv`. If the newest picture has no usable clean sound, an older complete picture/audio pair is preferred; if none exists, the instrument is explicitly reported as picture-only. Never mix audio from a narrated demo, even in a nominal SRT gap. Shots prefer actual audible passages; genuine stereo sound is mixed at an RMS target of -19 dBFS (peak capped at -7 dBFS), ducked by only 6 dB during the documentary's voice, with short fades. The website-only master contains no background soundtrack; actual instrument audio is the only sound besides narration. Missing clips are skipped and silent source audio is not replaced with fake sound. `IXI_HISTORY_DEMOS_ROOT` can point to another directory of existing demo runs. To use a local clone of the classic web ports rather than the online pages, set `IXI_CLASSIC_WEB_ROOT=/path/to/ixiaudio.github.io` (or its `classic-web-port` directory). Set `IXI_CAPTURE_CLASSICS=0` to reuse existing clips without fetching the classic pages. New history recordings also automatically use the montage when matching demos are available. History and classic web capture now use calibrated real browser viewports in normal windows rather than Chromium fullscreen, so browser ESC notifications are outside the recording. The older `outputs/history-classics/` cache is left untouched but not selected for new montages. The montage replaces the opening sentence's picture with a fresh Chromium page-compositor screenshot of the real homepage (browser chrome cannot appear in it), while retaining the original narration/audio. This repairs a prompt already baked into the first seconds of an older master without re-recording the history. SoundCrystals and Viruses populate real objects before recording and reject silent captures. SoundCrystals uses six separated, contrasting rotating crystals, a full-stage shot, and validates actual stage pixels twice per second across the captured clip (the coloured selector panel is excluded). Blank or obscured clips are not cached or used. Classic Lauki uses the original mixed `display1` pattern (ordered grid, displaced cluster and smaller blocks) with active sounds in both regions, never a fully aligned or randomized field. The modern Lauki cut prefers an earlier performance passage. Classic Slicer now captures targeted drags of the actual control nodes and individual boxes (`slicer-gestures-v2.mp4`); modern Slicer selects the timed grey/white-node gesture. Older cache files are retained but not selected. Chapter 8 is now ixi lang, not GrainBox; the latter is shown in relevant instrument chapters. The platform/formats sentence and website URL are reserved for the end of the freshly narrated documentary. Rerun `./record-demo.sh ixi-history --montage` with classic capture enabled to rebuild the edit from the retained master. If a clip cannot pass validation it is omitted rather than replaced by the old one. Each new history run and subsequent edit retains the unedited narrated master at `diagnostics/history-website-only.mp4` (normally a space-saving hard link) and the original four caption tracks at `diagnostics/history-base-*.srt`. The shortened delivery picture, audio and SRTs share a frame-accurate edit decision list; further montages always use the full-length master and its original subtitle timing. `--montage` selects that master or an older untouched documentary and can follow the source of a previous montage. You can also pass a specific original or a previous run directory: `./record-demo.sh ixi-history --montage /path/to/run`. If older automatic montages replaced their only original and no completed raw capture remains, record `./record-demo.sh ixi-history` once; subsequent montages can reuse the saved master. Never feed an already mixed montage back into the editor.
+This produces a new upload-ready run in `outputs/ixi-history/` with the original narration, four synchronized optional SRTs, title and description intact. The running time is shortened by removing long website-only pauses, while preserving contiguous readable website holds of at least 2.5 seconds and bridging brief gaps between application clips with real footage, with the original narration, app footage and closing URL preserved. After the opening sentence, individual instrument shots run roughly five to eleven seconds, with no repeated source footage and a much denser early instrument sequence. The historical focus is on classic SpinDrum, Lauki, grainBox, Slicer, Picker and Connector, with a moving excerpt from the original ixiQuarks video archive (not a simulation). Experimental diversions such as FunBoxes, Worms, Crystals, Viruses and micWorld are interspersed in shorter shots; then the modern 2026 instruments appear. Picker uses the port's own optional sonification; the ixiQuarks archival video contributes picture only. Thor's actual personal homepage at Sussex is captured separately for the biography, and the real published Sonic Writing book cover is shown when its title is mentioned. Both websites are shown briefly. The first run captures missing classic footage locally using the same Xvfb/Chromium/Pulse stereo recorder, caching clips under `outputs/history-classics-windowed-v1/`. No FishTank cutaways; modern Lauki appears once, with its classic version in the early sections. Modern clips prefer the newest recording with an audible clean `diagnostics/app-audio.m4a` (saved automatically with new landscape demos), or its own retained, duration-matched raw `capture.mkv`. If the newest picture has no usable clean sound, an older complete picture/audio pair is preferred; if none exists, the instrument is explicitly reported as picture-only. Never mix audio from a narrated demo, even in a nominal SRT gap. Shots prefer actual audible passages; genuine stereo sound is mixed at an RMS target of -19 dBFS (peak capped at -7 dBFS), ducked by only 6 dB during the documentary's voice, with short fades. The website-only master contains no background soundtrack; actual instrument audio is the only sound besides narration. Missing clips are skipped and silent source audio is not replaced with fake sound. `IXI_HISTORY_DEMOS_ROOT` can point to another directory of existing demo runs. To use a local clone of the classic web ports rather than the online pages, set `IXI_CLASSIC_WEB_ROOT=/path/to/ixiaudio.github.io` (or its `classic-web-port` directory). Set `IXI_CAPTURE_CLASSICS=0` to reuse existing clips without fetching the classic pages. New history recordings also automatically use the montage when matching demos are available. History and classic web capture now use calibrated real browser viewports in normal windows rather than Chromium fullscreen, so browser ESC notifications are outside the recording. The older `outputs/history-classics/` cache is left untouched but not selected for new montages. The montage replaces the opening sentence's picture with a fresh Chromium page-compositor screenshot of the real homepage (browser chrome cannot appear in it), while retaining the original narration/audio. This repairs a prompt already baked into the first seconds of an older master without re-recording the history. SoundCrystals and Viruses populate real objects before recording and reject silent captures. SoundCrystals uses six separated, contrasting rotating crystals, a full-stage shot, and validates actual stage pixels twice per second across the captured clip (the coloured selector panel is excluded). Blank or obscured clips are not cached or used. Classic Lauki uses the original mixed `display1` pattern (ordered grid, displaced cluster and smaller blocks) with active sounds in both regions, never a fully aligned or randomized field. The modern Lauki cut prefers an earlier performance passage. Classic Slicer now captures targeted drags of the actual control nodes and individual boxes (`slicer-gestures-v2.mp4`); modern Slicer selects the timed grey/white-node gesture. Older cache files are retained but not selected. Chapter 8 is now ixi lang, not GrainBox; the latter is shown in relevant instrument chapters. The platform/formats sentence and website URL are reserved for the end of the freshly narrated documentary. Rerun `./record-demo.sh ixi-history --montage` with classic capture enabled to rebuild the edit from the retained master. If a clip cannot pass validation it is omitted rather than replaced by the old one. Each new history run and subsequent edit retains the unedited narrated master at `diagnostics/history-website-only.mp4` (normally a space-saving hard link) and the original four caption tracks at `diagnostics/history-base-*.srt`. The shortened delivery picture, audio and SRTs share a frame-accurate edit decision list; further montages always use the full-length master and its original subtitle timing. `--montage` selects that master or an older untouched documentary and can follow the source of a previous montage. You can also pass a specific original or a previous run directory: `./record-demo.sh ixi-history --montage /path/to/run`. If older automatic montages replaced their only original and no completed raw capture remains, record `./record-demo.sh ixi-history` once; subsequent montages can reuse the saved master. Never feed an already mixed montage back into the editor.
 
 ### Check history instrument audio before remixing
 
@@ -290,7 +290,7 @@ IXI_CAPTURE_CLASSICS=1 ./record-demo.sh ixi-history --montage
 
 `diagnostics/history-montage.json` reports sound status, duration and mixed
 RMS per instrument cut, plus any instruments lacking audible sound. Website
-and book shots, and video-only archival ixiQuarks, remain picture-only.
+and book shots, and video-only archival ixiQuarks, remain picture-only; a fresh local ixiQuarks recording can contribute its real clean stereo audio.
 The last five seconds use the real clean homepage and a lower closing URL,
 54 px below its previous position; a 150 px bottom margin is left for
 optional player subtitles. This also repairs the baked-in URL in an older
@@ -313,24 +313,48 @@ python -m pip install yt-dlp    # optional, only for the owner's ixiQuarks video
 IXI_CAPTURE_CLASSICS=1 ./record-demo.sh ixi-history
 ```
 
-The rest of the validated classic footage is reused. ixiQuarks is sourced
-from the actual [ixiQuarks demo archive](https://www.ixi-audio.net/content/download/ixiquarks/videos.html)
-(Predators or Gridder), using **only a video-only format** from the owner's
-uploads; it does not download the audio or fall back to a combined stream.
-Sustained image motion is checked before caching. Older low-resolution
-recordings are displayed centered on a neutral dark 1080p matte, preserving
-the original aspect ratio and limiting magnification to 2x (e.g. 320x240
-becomes 640x480, not 1440x1080). No artificial detail is generated. Actual
-source and picture-region dimensions are logged in the adjacent JSON.
-If YouTube does not
-provide a usable video-only stream, or you already have the original
-recording, supply it locally:
+### Record the real ixiQuarks in SuperCollider
+
+If the original ixiQuarks is running locally, prefer a new 25–40 second
+performance showing moving instruments and their genuine stereo sound.
+Arrange the windows, then on X11 run:
 
 ```sh
-IXI_HISTORY_IXIQUARKS_VIDEO=/path/to/your/ixiquarks-video.mp4 ./record-demo.sh ixi-history
+./record-ixiquarks.sh
 ```
 
-Local video is also used as picture only. The actual Sonic Writing cover
+Select a region if `slop` is installed; otherwise the script records the
+whole X11 desktop. It captures the current default Pulse/PipeWire output
+monitor (not the microphone). Minimize the terminal during the five-second
+countdown. The recording is saved locally in `outputs/history-ixiquarks-local/`.
+A silent capture is retained as a diagnostic but not selected automatically.
+Use `IXI_IXIQUARKS_AUDIO_SOURCE` to select a different output monitor if needed;
+`./record-ixiquarks.sh --help` gives the optional capture rectangle setting.
+
+On Wayland, or if you prefer OBS, record the same clean stereo performance
+and save the MKV/MP4 in that directory. Alternatively supply it explicitly:
+
+```sh
+IXI_HISTORY_IXIQUARKS_VIDEO=/path/to/your/ixiquarks-video.mkv ./record-demo.sh ixi-history --montage
+```
+
+For the default recording directory, simply run
+`./record-demo.sh ixi-history --montage`. The newest local recording is
+automatically prepared and takes priority over the YouTube archive; the
+same source picture and clean stereo audio are used in sync. The cache
+`ixiquarks-local-performance-v1.mp4` is refreshed whenever the source changes.
+Only genuine moving and audible sections are selected. Do not speak or
+play unrelated desktop audio during the local recording. A source without
+an audio stream can still be imported as picture-only, with an explicit
+warning.
+
+Without local footage, the real [ixiQuarks demo archive](https://www.ixi-audio.net/content/download/ixiquarks/videos.html)
+(Predators or Gridder) is the fallback, using strictly video-only formats
+from the owner's uploads; audio is never downloaded from YouTube.
+All recordings preserve the display aspect ratio, with a neutral 1080p
+matte and maximum 2x enlargement. Source and display dimensions are logged.
+
+The actual Sonic Writing cover
 is fetched as a still; `IXI_HISTORY_SONIC_COVER=/path/to/cover.jpg` supplies
 an authorized local copy if needed. No invented footage or still
 ixiQuarks screenshot substitutes for a failed moving-video capture.
@@ -339,8 +363,8 @@ The caches `ixiquarks-motion-inset-v3.mp4`, `sonic-writing-cover.mp4` and
 the first two carry source/timing JSON alongside them. The updated archive
 framing needs only `IXI_CAPTURE_CLASSICS=1 ./record-demo.sh ixi-history --montage`
 with an existing completed master; it does not regenerate the speech. If you want to
-replace an already prepared asset with your local version, move its cache
-file aside first. When a soundtrack is chosen from a completed narrated
+replace an already prepared book cover with your local version, move its cache
+file aside first; new local ixiQuarks recordings refresh automatically. When a soundtrack is chosen from a completed narrated
 demo, the documentary uses its clean `diagnostics/app-audio.m4a` or
 rejects it; it cannot replay that demo's closing voice.
 

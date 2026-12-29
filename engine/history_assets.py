@@ -1,8 +1,9 @@
-"""Local preparation of genuine, picture-only historical documentary assets.
+"""Local preparation of genuine historical documentary assets.
 
 The user's ixiQuarks demos are linked from the original ixi video archive.
 Only video-only representations from the owner's uploads are requested;
-there is no muxed/audio fallback. The book image is the real published cover.
+there is no muxed/audio fallback. A locally recorded performance may retain its
+own clean stereo sound. The book image is the real published cover.
 """
 from pathlib import Path
 from fractions import Fraction
@@ -24,6 +25,8 @@ SONIC_WRITING_PAGE='https://www.bloomsbury.com/uk/sonic-writing-9781501313868/'
 # Actual front cover image from a public bookseller listing.
 SONIC_WRITING_COVER='https://materiaprima.pt/bd/media/images/thor.png'
 ARCHIVES=('ixiquarks','sonic-writing')
+LIVE_IXIQUARKS_CACHE='ixiquarks-local-performance-v1.mp4'
+LIVE_IXIQUARKS_FOLDER='history-ixiquarks-local'
 
 
 def ff(*args):
@@ -34,7 +37,7 @@ def probe(path):
     return json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(path)]))
 
 
-def active_window(path,minimum=12.,region=None):
+def active_window(path,minimum=12.,region=None,audio_ranges=None):
     """Select a genuinely changing 12–14s window from the actual picture.
     
     Several sampled transitions must show motion; an unmoving screenshot
@@ -65,7 +68,15 @@ def active_window(path,minimum=12.,region=None):
     def score(i):
         window=scores[i:i+n]
         return (sum(x>.0015 for x in window),sum(min(x,.08) for x in window))
-    start=max(range(len(scores)-n+1),key=score)
+    candidates=range(len(scores)-n+1)
+    if audio_ranges is not None:
+        def audible(i):
+            lo,hi=i/2,(i+n)/2
+            return sum(max(0.,min(hi,b)-max(lo,a)) for a,b in audio_ranges)
+        candidates=[i for i in candidates if score(i)[0]>=max(6,n//3) and audible(i)>=4.]
+        if not candidates:raise ValueError('No sustained moving ixiQuarks passage with audible app sound.')
+        start=max(candidates,key=lambda i:(audible(i),*score(i)))
+    else:start=max(candidates,key=score)
     if score(start)[0]<max(6,n//3):
         raise ValueError('No sustained moving ixiQuarks performance found in the video.')
     offset=start/2
@@ -110,8 +121,8 @@ def archive_picture_region(video):
     return dict(width=width,height=height,x=((1920-width)//4)*2,y=((1080-height)//4)*2)
 
 
-def record_ixiquarks(dest):
-    local=os.environ.get('IXI_HISTORY_IXIQUARKS_VIDEO')
+def record_ixiquarks(dest,local_source=None):
+    local=local_source or os.environ.get('IXI_HISTORY_IXIQUARKS_VIDEO')
     with tempfile.TemporaryDirectory(prefix='ixi-quarks-') as tmp:
         tmp=Path(tmp)
         candidates=[Path(local).expanduser().resolve()] if local else IXIQUARKS_URLS
@@ -151,6 +162,63 @@ def record_ixiquarks(dest):
                 errors.append(str(err))
         raise RuntimeError('No moving ixiQuarks excerpt could be prepared. '+ '; '.join(errors)+
                            ' Supply a local original using IXI_HISTORY_IXIQUARKS_VIDEO.')
+
+
+def local_ixiquarks_source(cache):
+    explicit=os.environ.get('IXI_HISTORY_IXIQUARKS_VIDEO')
+    if explicit:return Path(explicit).expanduser().resolve()
+    folder=Path(cache).parent/LIVE_IXIQUARKS_FOLDER
+    candidates=[p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in ('.mkv','.mp4','.mov','.webm') and '.part.' not in p.name and '.silent.' not in p.name] if folder.is_dir() else []
+    return max(candidates,key=lambda p:p.stat().st_mtime_ns).resolve() if candidates else None
+
+
+def record_live_ixiquarks(source,dest):
+    """Use the owner's own clean local performance, never audio from YouTube."""
+    from .history_audio import audio_activity
+    source=Path(source).resolve();dest=Path(dest)
+    streams=probe(source)['streams']
+    video=next(s for s in streams if s['codec_type']=='video')
+    audio=next((s for s in streams if s['codec_type']=='audio'),None)
+    if audio is None:
+        print('Local ixiQuarks clip has no audio stream; importing picture only.',flush=True)
+        record_ixiquarks(dest,source)
+        return
+    if audio.get('channels',0)<2:raise ValueError('Record the local ixiQuarks performance with stereo app sound.')
+    ranges=audio_activity(source)
+    if not ranges:raise ValueError('Local ixiQuarks audio is silent. Check the SuperCollider output and audio monitor.')
+    offset,seconds=active_window(source,audio_ranges=ranges)
+    region=archive_picture_region(video)
+    filt=(f"scale={region['width']}:{region['height']}:flags=bicubic,"
+          f"pad=1920:1080:{region['x']}:{region['y']}:color=0x202020,setsar=1,fps=30")
+    part=dest.with_suffix('.part.mp4')
+    try:
+        ff('-ss',f'{offset:.3f}','-i',source,'-t',f'{seconds:.3f}','-map','0:v:0','-map','0:a:0',
+           '-vf',filt,'-c:v','libx264','-preset','veryfast','-crf','18','-threads','3',
+           '-pix_fmt','yuv420p','-c:a','aac','-b:a','256k','-ac','2','-ar','48000','-movflags','+faststart',part)
+        active_window(part,minimum=10.5,region=region,audio_ranges=audio_activity(part))
+        part.replace(dest)
+    finally:part.unlink(missing_ok=True)
+    dest.with_suffix('.json').write_text(json.dumps({'source':str(source),'source_start':offset,'seconds':seconds,
+        'audio':'local-clean-stereo','source_resolution':[video['width'],video['height']],
+        'picture_region':region,'maximum_upscale':2},indent=2)+'\n')
+    print(f'Local ixiQuarks performance with synchronized stereo sound: {dest}',flush=True)
+
+
+def prepare_local_ixiquarks(cache):
+    """Refresh only this cache when a new local recording has been provided."""
+    cache=Path(cache);source=local_ixiquarks_source(cache);dest=cache/LIVE_IXIQUARKS_CACHE
+    if source is None:return dest if dest.is_file() else None
+    if not source.is_file():raise ValueError('Local ixiQuarks recording not found: '+str(source))
+    cache.mkdir(parents=True,exist_ok=True)
+    stamp={'path':str(source),'size':source.stat().st_size,'mtime_ns':source.stat().st_mtime_ns}
+    try:
+        if dest.is_file() and json.loads(dest.with_suffix('.json').read_text()).get('local_source')==stamp:return dest
+    except (OSError,ValueError,TypeError,AttributeError):pass
+    record_live_ixiquarks(source,dest)
+    report=json.loads(dest.with_suffix('.json').read_text())
+    report['local_source']=stamp
+    dest.with_suffix('.json').write_text(json.dumps(report,indent=2)+'\n')
+    return dest
 
 
 def record_sonic_cover(dest):

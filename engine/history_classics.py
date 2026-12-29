@@ -5,7 +5,7 @@ import subprocess as sp
 import sys
 import tempfile
 from .web import WebRecorder
-from .history_assets import ARCHIVES, prepare_archives
+from .history_assets import ARCHIVES, prepare_archives, prepare_local_ixiquarks
 from .history_site import site_content
 from .util import sleep, write_sample
 
@@ -352,7 +352,8 @@ def ensure_classics(root):
     from .history_montage import INTRO_SITE,OPENING,PLAN,GAP_PLAN,CLASSIC_CACHE,classic_clip_name
     root=(root/CLASSIC_CACHE).resolve()
     needed={s.split('-',1)[1] for shots in [INTRO_SITE,OPENING,*PLAN.values(),*GAP_PLAN.values()] for s,_,_ in shots if s.startswith(('classic-','site-'))}
-    missing=[s for s in (*CLASSICS,*ARCHIVES,*SITES) if s in needed and not (root/classic_clip_name(s)).is_file()]
+    local=prepare_local_ixiquarks(root) if 'ixiquarks' in needed else None
+    missing=[s for s in (*CLASSICS,*ARCHIVES,*SITES) if s in needed and not (root/classic_clip_name(s)).is_file() and not (s=='ixiquarks' and local)]
     if not missing or os.environ.get('IXI_CAPTURE_CLASSICS')=='0':return
     prepare_archives(root,missing)
     missing=[s for s in missing if s not in ARCHIVES]

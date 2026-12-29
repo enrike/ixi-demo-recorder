@@ -54,6 +54,25 @@ class HistoricalAssetTests(unittest.TestCase):
             row=frame[1920*350+650:1920*350+1270]
             self.assertGreater(max(row)-min(row),60)
 
+    def test_local_recording_with_real_audio_preferred_and_refreshed(self):
+        from engine import history_montage as hm
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t);cache=root/hm.CLASSIC_CACHE;folder=root/ha.LIVE_IXIQUARKS_FOLDER;folder.mkdir()
+            source=folder/'new-performance.mkv'
+            ha.ff('-f','lavfi','-i','testsrc2=s=320x240:r=8','-f','lavfi','-i','sine=frequency=380:sample_rate=48000',
+                  '-t','16','-ac','2','-c:a','pcm_s16le','-c:v','libx264','-threads','2',source)
+            with patch.dict(os.environ,{'IXI_HISTORY_IXIQUARKS_VIDEO':str(source)}):
+                dest=ha.prepare_local_ixiquarks(cache)
+                self.assertEqual(dest,cache/ha.LIVE_IXIQUARKS_CACHE)
+                self.assertIsNotNone(next((s for s in ha.probe(dest)['streams'] if s['codec_type']=='audio'),None))
+                report=json.loads(dest.with_suffix('.json').read_text())
+                self.assertEqual(report['audio'],'local-clean-stereo')
+                self.assertEqual(hm.latest_demo(root,'classic-ixiquarks')[0],dest)
+                self.assertTrue(hm.latest_demo(root,'classic-ixiquarks')[3])
+                with patch.object(ha,'record_live_ixiquarks') as recorder:
+                    self.assertEqual(ha.prepare_local_ixiquarks(cache),dest)
+                    recorder.assert_not_called()
+
     def test_download_demands_video_only_format(self):
         with tempfile.TemporaryDirectory() as t:
             folder=Path(t)

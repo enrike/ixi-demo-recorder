@@ -9,9 +9,11 @@ import tempfile
 from datetime import datetime
 from .captions import NARRATED_LAYOUT, read_srt, stamp, END_URL, HISTORY_URL_MARGIN
 from .history_audio import audio_activity, closest_offset, write_bed
+from .history_assets import LIVE_IXIQUARKS_CACHE
 from .history_policy import POLICY_FILE, is_mobile_txalaparta, require_music_free_master
 
 FPS=30
+MIN_WEBSITE_FRAMES=round(2.5*FPS)
 # Old fullscreen caches can contain Chromium's ESC prompt; keep them intact
 # but never select them for a new clean montage.
 CLASSIC_CACHE='history-classics-windowed-v1'
@@ -62,12 +64,14 @@ def narrated(path):
 def latest_demo(root,slug):
     if slug.startswith(('classic-','site-')):
         path=root/CLASSIC_CACHE/classic_clip_name(slug.split('-',1)[1])
+        local=root/CLASSIC_CACHE/LIVE_IXIQUARKS_CACHE
+        if slug=='classic-ixiquarks' and local.is_file():path=local
         if not path.is_file():return None
         try:
             meta=probe(path);v=next(s for s in meta['streams'] if s['codec_type']=='video')
             if (v['width'],v['height'])==(1920,1080) and duration(meta)>10:
                 # Historical film and book/website images contribute picture only.
-                audio=not slug.startswith('site-') and slug!='classic-ixiquarks' and any(x['codec_type']=='audio' for x in meta['streams'])
+                audio=not slug.startswith('site-') and (slug!='classic-ixiquarks' or path==local) and any(x['codec_type']=='audio' for x in meta['streams'])
                 return path,duration(meta),path,[(0.,duration(meta))] if audio else []
         except (ValueError,KeyError,StopIteration,sp.CalledProcessError):pass
         return None
@@ -183,6 +187,90 @@ def plan_cuts(cues,length,available):
     closing=round(cues[19][0]*FPS)
     return sorted((c for c in cuts if c['end_frame']<=closing),key=lambda c:c['start_frame'])
 
+def web_gaps(cuts,frames):
+    """Unoccupied spans on the original timeline."""
+    cursor=0
+    for cut in cuts:
+        if cut['start_frame']>cursor:yield cursor,cut['start_frame']
+        cursor=cut['end_frame']
+    if cursor<frames:yield cursor,frames
+
+
+def stabilize_website_gaps(cuts,available):
+    """Never flash the web for a fraction of a second between real shots.
+
+    Extend neighboring genuine clips, retaining their matched audio offsets.
+    If no source has enough headroom, make the website a readable hold by
+    trimming an edge instead. Do not remove any of the narration.
+    """
+    cuts=[dict(c) for c in cuts]
+    def bounds(c):
+        seconds=available[c['app']][1]
+        left,right=(.7,.7) if c['app'].startswith(('classic-','site-')) else (8.,7.)
+        return left,seconds-right
+    def size(c):return c['end_frame']-c['start_frame']
+    def room(c):
+        left,right=bounds(c)
+        return max(0,math.floor((right-left)*FPS+1e-6)-size(c))
+    def grow(c,amount,at_start=False):
+        if not amount:return
+        offset=c['source_start']
+        if at_start:
+            c['start_frame']-=amount;offset-=amount/FPS
+        else:c['end_frame']+=amount
+        left,right=bounds(c)
+        c['source_start']=round(max(left,min(offset,right-size(c)/FPS)),3)
+    i=0
+    while i+1<len(cuts):
+        a,b=cuts[i:i+2]
+        gap=b['start_frame']-a['end_frame']
+        if not 0<gap<MIN_WEBSITE_FRAMES:
+            i+=1;continue
+        if room(a)+room(b)>=gap:
+            # Prefer the outgoing moving instrument; do not extend a static
+            # web image if the incoming app can absorb the entire gap.
+            if a['app'].startswith('site-') and not b['app'].startswith('site-'):
+                before=min(gap,room(b));after=gap-before
+            else:
+                after=min(gap,room(a));before=gap-after
+            grow(a,after);grow(b,before,True)
+            i+=1;continue
+        # Both genuine source clips are nearly exhausted. Give the website a
+        # proper hold rather than inventing additional moving app footage.
+        need=MIN_WEBSITE_FRAMES-gap
+        trim_a=min(need,max(0,size(a)-3*FPS));need-=trim_a
+        trim_b=min(need,max(0,size(b)-3*FPS));need-=trim_b
+        if not need:
+            a['end_frame']-=trim_a
+            b['start_frame']+=trim_b
+            b['source_start']=round(b['source_start']+trim_b/FPS,3)
+            i+=1;continue
+        # Very rare: two tiny, exhausted sources. Keep the more substantial
+        # shot (and always keep the opening homepage) instead of flashing.
+        drop=i+1 if a['app']=='site-ixi-home' or size(a)>=size(b) else i
+        print(f"History pacing: omitted exhausted short {cuts[drop]['app']} shot.",flush=True)
+        cuts.pop(drop);i=max(0,i-1)
+    return cuts
+
+
+def protect_website_holds(removed,cuts,frames):
+    """Retain at least 2.5s of contiguous source footage around pause edits.
+
+    Shrinking a proposed silence removal cannot remove extra speech. This
+    also avoids eight-frame fragments left between the shortened pauses.
+    """
+    result=[]
+    for lo,hi in web_gaps(cuts,frames):
+        cursor=lo
+        for a,b in removed:
+            if a>=hi or b<=lo:continue
+            a=max(a,lo,cursor+MIN_WEBSITE_FRAMES)
+            b=min(b,hi-MIN_WEBSITE_FRAMES)
+            if b-a<round(.5*FPS):continue
+            result.append((a,b));cursor=b
+    return result
+
+
 def website_pauses(cues,cuts,frames):
     """Remove only unoccupied, non-spoken web pauses. Features and outro stay."""
     removed=[]
@@ -199,7 +287,7 @@ def website_pauses(cues,cuts,frames):
             if a-pos>1.5*FPS:removed.append((pos+8,a-8))
             pos=max(pos,b)
         if hi-pos>1.5*FPS:removed.append((pos+8,hi-8))
-    return removed
+    return protect_website_holds(removed,cuts,frames)
 
 def keep_ranges(frames,removed):
     cursor=0;out=[]
@@ -259,7 +347,7 @@ def montage(source,dest,cues,root,report):
     if v.get('r_frame_rate')=='30/1' and str(v.get('nb_frames','')).isdigit():frames=int(v['nb_frames'])
     slugs={s[0] for entries in [INTRO_SITE,OPENING,*PLAN.values(),*GAP_PLAN.values()] for s in entries}
     available={s:x for s in slugs if (x:=latest_demo(root,s))}
-    cuts=plan_cuts(cues,length,available)
+    cuts=stabilize_website_gaps(plan_cuts(cues,length,available),available)
     if not cuts:raise ValueError('No matching clean horizontal app recordings found in '+str(root))
     # The old URL is baked into the master. Replace only the final five
     # seconds with the real clean homepage and the lower URL; original audio
@@ -288,7 +376,7 @@ def montage(source,dest,cues,root,report):
             if app and app.startswith('classic-'):
                 names={'crystals':'SoundCrystals','funboxes':'FunBoxes','micworld':'micWorld','stocksynth':'StockSynth','spindrum':'SpinDrum','grainbox':'grainBox','ixiquarks':'ixiQuarks'}
                 slug=app[8:]
-                label=names.get(slug,slug.capitalize())+(' - archival video' if slug=='ixiquarks' else ' - classic version')
+                label=names.get(slug,slug.capitalize())+(' - original software' if slug=='ixiquarks' and Path(path).name==LIVE_IXIQUARKS_CACHE else ' - archival video' if slug=='ixiquarks' else ' - classic version')
                 filt+=f",drawtext=text='{label}':fontcolor=white:fontsize=28:box=1:boxcolor=black@0.60:boxborderw=9:x=32:y=32"
             if closing_url:
                 filt+=(f",drawtext=text='{END_URL}':font='DejaVu Sans':fontsize=34:fontcolor=white:"
@@ -321,7 +409,7 @@ def montage(source,dest,cues,root,report):
         result=tmp/'result.mp4'
         bed=tmp/'app-audio.wav'
         audio_seconds=write_bed(bed,cuts,cues,length,FPS)
-        missing_audio=[c for c in cuts if not c['app'].startswith('site-') and c['app']!='classic-ixiquarks'
+        missing_audio=[c for c in cuts if not c['app'].startswith('site-') and (c['app']!='classic-ixiquarks' or Path(c['source']).name==LIVE_IXIQUARKS_CACHE)
                        and c['app_audio_status']!='mixed']
         for c in missing_audio:
             print(f"History audio: {c['app']} is picture only ({c['app_audio_status']}).",flush=True)
@@ -343,9 +431,12 @@ def montage(source,dest,cues,root,report):
             or result_audio.get('channels')!=2 or (not audio_seconds and not removed and audio_hash(result)!=audio_hash(source))):
             raise RuntimeError('Montage altered documentary duration or stereo. Original retained.')
         result.replace(dest)
+    web_shots=[{'start_frame':round(timeline_time(max(a,lo)/FPS,removed)*FPS),
+                'end_frame':round(timeline_time(min(b,hi)/FPS,removed)*FPS)}
+               for lo,hi in web_gaps(cuts,frames) for a,b in keep if max(a,lo)<min(b,hi)]
     cuts=[output_cut(c,removed) for c in cuts]
     Path(report).write_text(json.dumps({'source':str(source),'cuts':cuts,
-        'removed_pauses':removed,'original_duration':length,'output_duration':expected_frames/FPS,
+        'removed_pauses':removed,'website_shots':web_shots,'minimum_website_hold_seconds':MIN_WEBSITE_FRAMES/FPS,'original_duration':length,'output_duration':expected_frames/FPS,
         'seconds_of_cutaways':sum((x['end_frame']-x['start_frame'])/FPS for x in cuts),
         'seconds_of_app_audio':round(audio_seconds,2),
         'apps_without_audible_audio':[{'app':c['app'],'reason':c['app_audio_status']} for c in missing_audio],

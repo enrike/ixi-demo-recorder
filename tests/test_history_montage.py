@@ -84,6 +84,49 @@ class HistoryMontageTests(unittest.TestCase):
         self.assertEqual([x[2] for x in retimed],[x[2] for x in cues])
         for old,new in zip(cues,retimed):self.assertAlmostEqual(old[1]-old[0],new[1]-new[0],places=5)
         self.assertLess(retimed[-1][0],cues[-1][0])
+        stable=hm.stabilize_website_gaps(cuts,available)
+        self.assertTrue(all(b-a>=hm.MIN_WEBSITE_FRAMES for a,b in hm.web_gaps(stable,315*30)))
+        removed=hm.website_pauses(cues,stable,315*30)
+        keep=hm.keep_ranges(315*30,removed)
+        self.assertTrue(all(min(b,hi)-max(a,lo)>=hm.MIN_WEBSITE_FRAMES
+                            for lo,hi in hm.web_gaps(stable,315*30) for a,b in keep if max(a,lo)<min(b,hi)))
+        hm.retime_cues(cues,removed)
+
+
+    def test_short_web_flashes_are_bridged_with_synced_source(self):
+        def clip(app,start,end,offset):
+            return dict(app=app,scene=4,start_frame=start,end_frame=end,source_start=offset,
+                        source=app+'.mp4',audio_source=app+'.wav',audio_intervals=[(0.,60.)],view='full')
+        # Multiple 0.3–1.2s gaps like the viewer reported, no speech removed.
+        cuts=[clip('lauki',300,480,12.),clip('slicer',489,669,15.),
+              clip('spindrum',705,885,20.),clip('stocksynth',900,1080,25.)]
+        available={c['app']:(Path(c['source']),60.) for c in cuts}
+        new=hm.stabilize_website_gaps(cuts,available)
+        self.assertEqual(len(new),4)
+        self.assertTrue(all(a['end_frame']==b['start_frame'] for a,b in zip(new,new[1:])))
+        self.assertEqual(new[0]['source_start'],12.)
+        self.assertEqual(new[0]['audio_source'],'lauki.wav')
+        self.assertEqual(cuts[0]['end_frame'],480) # original untouched
+
+    def test_pause_edits_cannot_create_subsecond_website_fragments(self):
+        cuts=[dict(start_frame=300,end_frame=600),dict(start_frame=900,end_frame=1200)]
+        # Old pause trim left only eight frames of website on each side.
+        removed=hm.protect_website_holds([(608,892)],cuts,1500)
+        self.assertEqual(removed,[(600+hm.MIN_WEBSITE_FRAMES,900-hm.MIN_WEBSITE_FRAMES)])
+        keep=hm.keep_ranges(1500,removed)
+        fragments=[min(b,hi)-max(a,lo) for lo,hi in hm.web_gaps(cuts,1500)
+                   for a,b in keep if max(a,lo)<min(b,hi)]
+        self.assertTrue(all(n>=hm.MIN_WEBSITE_FRAMES for n in fragments))
+        self.assertLessEqual(sum(b-a for a,b in removed),892-608)
+
+    def test_exhausted_source_keeps_readable_web_instead_of_freeze(self):
+        cuts=[dict(app='classic-a',start_frame=0,end_frame=150,source_start=.7),
+              dict(app='classic-b',start_frame=165,end_frame=315,source_start=.7)]
+        available={c['app']:(Path(c['app']+'.mp4'),6.4) for c in cuts}
+        edited=hm.stabilize_website_gaps(cuts,available)
+        self.assertEqual(len(edited),2)
+        self.assertGreaterEqual(edited[1]['start_frame']-edited[0]['end_frame'],hm.MIN_WEBSITE_FRAMES)
+        self.assertGreaterEqual(edited[0]['end_frame']-edited[0]['start_frame'],90)
 
     def test_original_tracks_survive_shortening(self):
         with tempfile.TemporaryDirectory() as t:
@@ -318,10 +361,10 @@ class HistoryMontageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             p=Path(t);root=p/'outputs';app=root/hm.CLASSIC_CACHE;app.mkdir(parents=True)
             clip=app/'tree.mp4';src=p/'history.mp4';dst=p/'edited.mp4'
-            for path,color,freq,seconds in [(clip,'blue',700,12),(src,'red',370,20)]:
+            for path,color,freq,seconds in [(clip,'blue',700,12),(src,'red',370,28)]:
                 hm.ff('-f','lavfi','-i','color='+color+':s=1920x1080:r=30','-f','lavfi','-i',f'sine=frequency={freq}:sample_rate=48000',
                     '-t',str(seconds),'-ac','2','-c:a','aac','-c:v','libx264','-preset','ultrafast','-threads','3',path)
-            starts=[0,.2,3.8,4,12.5]+[12.7+i*.35 for i in range(16)]
+            starts=[0,.2,3.8,8.5,17]+[17.2+i*.35 for i in range(16)]
             cues=[[x,x+.1,str(i)] for i,x in enumerate(starts)]
             with patch.dict(hm.PLAN,{4:[('classic-tree',.4,'detail')]},clear=True),patch.object(hm,'OPENING',[]),patch.dict(hm.GAP_PLAN,{},clear=True):
                 hm.montage(src,dst,cues,root,p/'report.json')
@@ -331,7 +374,8 @@ class HistoryMontageTests(unittest.TestCase):
             self.assertEqual(report['apps_without_audible_audio'],[])
             self.assertEqual(report['cuts'][0]['app_audio_status'],'mixed')
             self.assertGreater(sum(b-a for a,b in report['removed_pauses']),30)
-            self.assertLess(hm.duration(hm.probe(dst)),19)
+            self.assertLess(hm.duration(hm.probe(dst)),27)
+            self.assertTrue(all(x['end_frame']-x['start_frame']>=hm.MIN_WEBSITE_FRAMES for x in report['website_shots']))
             self.assertAlmostEqual(hm.duration(hm.probe(dst)),report['output_duration'],delta=.12)
             self.assertEqual(next(x for x in hm.probe(dst)['streams'] if x['codec_type']=='audio')['channels'],2)
 if __name__=='__main__':unittest.main()
