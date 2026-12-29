@@ -338,6 +338,7 @@ class WebRecorder(Recorder):
     def start_capture(self):
         if self.windowed_capture:self.check_windowed_capture()
         w,h=self.size;x,y=self.capture_origin
+        (self.diagnostic/'capture-geometry.json').write_text(json.dumps({'rect':[x,y,w,h]})+'\n')
         self.raw=self.folder/'capture.mkv';self.t0=time.monotonic()
         self.cap=self.proc('ffmpeg-capture','ffmpeg','-hide_banner','-y','-loglevel','warning',
                            '-thread_queue_size','512','-f','x11grab','-draw_mouse','0' if self.mobile else '1',

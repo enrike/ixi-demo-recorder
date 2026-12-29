@@ -203,6 +203,7 @@ class Recorder:
         self.move((self.geo.x+40,self.geo.y+35))
     def start_capture(self):
         g=self.geo;w=g.w//2*2;h=g.h//2*2
+        (self.diagnostic/'capture-geometry.json').write_text(json.dumps({'rect':[g.x,g.y,g.w,g.h]})+'\n')
         self.raw=self.folder/'capture.mkv';self.t0=time.monotonic()
         self.cap=self.proc('ffmpeg-capture','ffmpeg','-hide_banner','-y','-loglevel','warning','-thread_queue_size','512','-f','x11grab','-draw_mouse','1','-framerate','30','-video_size',f'{w}x{h}','-i',f'{os.environ["DISPLAY"]}+{g.x},{g.y}','-thread_queue_size','1024','-f','jack','-channels','2','-i','ixiDemoCapture','-c:v','libx264','-preset','ultrafast','-crf','17','-pix_fmt','yuv420p','-c:a','pcm_s16le',self.raw)
         def inputs():

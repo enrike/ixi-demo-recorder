@@ -785,6 +785,36 @@ interface already cropped out of that MP4. Images will be saved alongside
 the video; existing carousels are not overwritten. New recordings produce
 the wider, clean-source photo crops automatically.
 
+### Original full-interface screenshots (ZIP)
+
+For press, social posts or the website, export the original lossless PNG
+scene screenshots instead of thumbnails or frames from the compressed MP4.
+This works with existing completed recordings; it does not start the apps,
+synthesize speech or render video:
+
+```sh
+python3 export_screenshots.py
+# Optional: select apps or use a custom recording directory
+python3 export_screenshots.py --apps lauki slicer clinamen
+python3 export_screenshots.py --root /path/to/outputs --output /path/to/ixi-screenshots.zip
+```
+
+The default ZIP is timestamped in `outputs/` and contains up to four curated
+screenshots per current instrument (six native and three web), organized by
+app, plus a manifest with the source run, original resolution and crop.
+It considers both landscape and portrait recordings, prioritizing those
+with the most selected scenes, then the newest. The whole interface is
+preserved, without video branding, caption overlays, a JPEG conversion or
+artificial enlargement. Exact duplicate PNGs are omitted. New recordings
+store the exact native window/browser viewport rectangle; older mobile
+captures use their saved calibration. Older native captures without
+geometry keep their original X11 desktop PNGs (possibly with margins)
+rather than guessing or cutting off controls. Resolution is limited to the
+actual recorded display; the script cannot recover detail not present in
+the original PNG. Missing apps are reported (nonzero exit status), while
+available apps still form a ZIP. Review the selected images visually.
+The ZIP and all source media remain local; existing ZIPs are never overwritten.
+
 
 
 For Txalaparta's portrait demo, the recorder reserves 12 dB of constant
