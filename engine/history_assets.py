@@ -5,6 +5,7 @@ Only video-only representations from the owner's uploads are requested;
 there is no muxed/audio fallback. The book image is the real published cover.
 """
 from pathlib import Path
+from fractions import Fraction
 import importlib.util
 import json
 import os
@@ -33,7 +34,7 @@ def probe(path):
     return json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(path)]))
 
 
-def active_window(path,minimum=12.):
+def active_window(path,minimum=12.,region=None):
     """Select a genuinely changing 12–14s window from the actual picture.
     
     Several sampled transitions must show motion; an unmoving screenshot
@@ -43,8 +44,13 @@ def active_window(path,minimum=12.):
     v=next(s for s in meta['streams'] if s['codec_type']=='video')
     length=float(v['duration'] if v.get('duration') not in (None,'N/A') else meta['format']['duration'])
     stride=240*180
+    # When checking an archival inset, measure motion inside the real picture,
+    # not across the intentionally empty matte surrounding it.
+    crop=(
+        f"crop={region['width']}:{region['height']}:{region['x']}:{region['y']}," if region else ''
+    )
     raw=sp.check_output(['ffmpeg','-v','error','-i',str(path),'-map','0:v:0','-an',
-                         '-vf','fps=2,scale=240:180:flags=area,format=gray',
+                         '-vf',crop+'fps=2,scale=240:180:flags=area,format=gray',
                          '-pix_fmt','gray','-f','rawvideo','-threads','1','-'])
     frames=len(raw)//stride
     if length<minimum or frames<round(minimum*2)-1:raise ValueError('Choose an ixiQuarks performance of at least 12 seconds.')
@@ -87,6 +93,23 @@ def video_only_download(url,folder):
     return source
 
 
+def archive_picture_region(video):
+    """Fit the original archive picture on a 1080p matte, never over 2x.
+
+    Respect the source display aspect ratio, including non-square pixels
+    in a local historical recording. Round to even sizes for yuv420p.
+    """
+    w,h=int(video['width']),int(video['height'])
+    try:
+        sar=Fraction(video.get('sample_aspect_ratio','1:1').replace(':','/'))
+        if sar<=0:raise ValueError('invalid pixel aspect ratio')
+    except (ValueError,ZeroDivisionError,AttributeError):sar=Fraction(1)
+    dw=w*sar
+    factor=min(Fraction(2),Fraction(1920)/dw,Fraction(1080,h))
+    width,height=max(2,int(dw*factor)//2*2),max(2,int(h*factor)//2*2)
+    return dict(width=width,height=height,x=((1920-width)//4)*2,y=((1080-height)//4)*2)
+
+
 def record_ixiquarks(dest):
     local=os.environ.get('IXI_HISTORY_IXIQUARKS_VIDEO')
     with tempfile.TemporaryDirectory(prefix='ixi-quarks-') as tmp:
@@ -98,22 +121,31 @@ def record_ixiquarks(dest):
                 work=tmp/str(i);work.mkdir()
                 source=candidate if local else video_only_download(candidate,work)
                 if not source.is_file():raise ValueError('Local ixiQuarks video not found: '+str(source))
+                video=next(s for s in probe(source)['streams'] if s['codec_type']=='video')
+                region=archive_picture_region(video)
                 offset,seconds=active_window(source)
+                # Screen recordings from the early 2000s are often only 240p.
+                # Preserve the surviving pixels, rather than filling 1080p.
+                filt=(f"scale={region['width']}:{region['height']}:flags=bicubic,"
+                      f"pad=1920:1080:{region['x']}:{region['y']}:color=0x202020,setsar=1,fps=30")
                 part=dest.with_suffix('.part.mp4')
                 try:
                     ff('-ss',f'{offset:.3f}','-i',source,'-t',f'{seconds:.3f}','-map','0:v:0','-an',
-                       '-vf','scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x202020,setsar=1,fps=30',
+                       '-vf',filt,
                        '-c:v','libx264','-preset','veryfast','-crf','18','-threads','3',
                        '-pix_fmt','yuv420p','-movflags','+faststart',part)
                     # Verify the exported cache itself is still moving and silent.
-                    active_window(part,minimum=10.5)
+                    active_window(part,minimum=10.5,region=region)
                     if any(s['codec_type']=='audio' for s in probe(part)['streams']):
                         raise ValueError('Unexpected archive audio.')
                     part.replace(dest)
                 finally:part.unlink(missing_ok=True)
                 dest.with_suffix('.json').write_text(json.dumps({'source':str(candidate),'archive':IXIQUARKS_ARCHIVE,
-                    'source_start':offset,'seconds':seconds,'audio':'none'},indent=2)+'\n')
-                print('Moving ixiQuarks archive:',dest,flush=True)
+                    'source_start':offset,'seconds':seconds,'audio':'none',
+                    'source_resolution':[video['width'],video['height']],
+                    'picture_region':region,'maximum_upscale':2},indent=2)+'\n')
+                print(f"Moving ixiQuarks archive: {video['width']}x{video['height']} -> "
+                      f"{region['width']}x{region['height']} on 1080p matte: {dest}",flush=True)
                 return
             except (OSError,ValueError,StopIteration,sp.CalledProcessError) as err:
                 errors.append(str(err))

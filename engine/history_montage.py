@@ -22,7 +22,7 @@ def classic_clip_name(slug):
     # Invalidate the affected shots only; never use the old blank Crystals or default-grid Lauki.
     return {'crystals':'crystals-visible-v3.mp4','lauki':'lauki-mixed-v2.mp4',
             'viruses':'viruses-populated-v2.mp4','slicer':'slicer-gestures-v2.mp4',
-            'ixiquarks':'ixiquarks-motion-v2.mp4','sonic-writing':'sonic-writing-cover.mp4',
+            'ixiquarks':'ixiquarks-motion-inset-v3.mp4','sonic-writing':'sonic-writing-cover.mp4',
             'ixi-home':'ixi-home-site-v2.mp4'}.get(slug,slug+'.mp4')
 # Begin with the historical ports; the contemporary instruments arrive in scene 14.
 OPENING=[

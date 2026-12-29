@@ -290,7 +290,12 @@ The rest of the validated classic footage is reused. ixiQuarks is sourced
 from the actual [ixiQuarks demo archive](https://www.ixi-audio.net/content/download/ixiquarks/videos.html)
 (Predators or Gridder), using **only a video-only format** from the owner's
 uploads; it does not download the audio or fall back to a combined stream.
-Sustained image motion is checked before caching. If YouTube does not
+Sustained image motion is checked before caching. Older low-resolution
+recordings are displayed centered on a neutral dark 1080p matte, preserving
+the original aspect ratio and limiting magnification to 2x (e.g. 320x240
+becomes 640x480, not 1440x1080). No artificial detail is generated. Actual
+source and picture-region dimensions are logged in the adjacent JSON.
+If YouTube does not
 provide a usable video-only stream, or you already have the original
 recording, supply it locally:
 
@@ -302,9 +307,11 @@ Local video is also used as picture only. The actual Sonic Writing cover
 is fetched as a still; `IXI_HISTORY_SONIC_COVER=/path/to/cover.jpg` supplies
 an authorized local copy if needed. No invented footage or still
 ixiQuarks screenshot substitutes for a failed moving-video capture.
-The caches `ixiquarks-motion-v2.mp4`, `sonic-writing-cover.mp4` and
+The caches `ixiquarks-motion-inset-v3.mp4`, `sonic-writing-cover.mp4` and
 `slicer-gestures-v2.mp4` replace only the respective affected shots, and
-the first two carry source/timing JSON alongside them. If you want to
+the first two carry source/timing JSON alongside them. The updated archive
+framing needs only `IXI_CAPTURE_CLASSICS=1 ./record-demo.sh ixi-history --montage`
+with an existing completed master; it does not regenerate the speech. If you want to
 replace an already prepared asset with your local version, move its cache
 file aside first. When a soundtrack is chosen from a completed narrated
 demo, the documentary uses its clean `diagnostics/app-audio.m4a` or

@@ -22,6 +22,38 @@ class HistoricalAssetTests(unittest.TestCase):
             self.assertGreater(seconds,10)
             self.assertGreaterEqual(start,0)
 
+    def test_archive_picture_never_overmagnified(self):
+        for size,expected in [((320,240),(640,480)),((640,480),(1280,960)),
+                              ((1280,720),(1920,1080)),((1920,1080),(1920,1080)),
+                              ((3840,2160),(1920,1080))]:
+            region=ha.archive_picture_region({'width':size[0],'height':size[1]})
+            self.assertEqual((region['width'],region['height']),expected)
+            self.assertEqual((region['x']%2,region['y']%2),(0,0))
+        region=ha.archive_picture_region({'width':720,'height':480,'sample_aspect_ratio':'8:9'})
+        self.assertEqual((region['width'],region['height']),(1280,960))
+
+    def test_actual_low_resolution_archive_stays_inset_and_moving(self):
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t);source=p/'source.mp4';dest=p/'inset.mp4'
+            ha.ff('-f','lavfi','-i','testsrc2=s=320x240:r=8','-t','14','-an',
+                  '-c:v','libx264','-threads','2',source)
+            with patch.dict(os.environ,{'IXI_HISTORY_IXIQUARKS_VIDEO':str(source)}):
+                ha.record_ixiquarks(dest)
+            meta=ha.probe(dest)
+            self.assertEqual([(v['codec_type'],v['width'],v['height']) for v in meta['streams']],
+                             [('video',1920,1080)])
+            report=json.loads(dest.with_suffix('.json').read_text())
+            self.assertEqual(report['source_resolution'],[320,240])
+            self.assertEqual(report['picture_region'],dict(width=640,height=480,x=640,y=300))
+            # Inspect decoded pixels, not just the intended filter geometry.
+            frame=ha.sp.check_output(['ffmpeg','-v','error','-i',str(dest),'-frames:v','1',
+                                      '-vf','format=gray','-f','rawvideo','-threads','1','-'])
+            self.assertEqual(len(frame),1920*1080)
+            for x,y in [(10,10),(630,350),(1290,350),(700,290),(700,790)]:
+                self.assertLess(abs(frame[1920*y+x]-32),5)
+            row=frame[1920*350+650:1920*350+1270]
+            self.assertGreater(max(row)-min(row),60)
+
     def test_download_demands_video_only_format(self):
         with tempfile.TemporaryDirectory() as t:
             folder=Path(t)

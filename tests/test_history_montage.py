@@ -160,6 +160,7 @@ class HistoryMontageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             root=Path(t);folder=root/hm.CLASSIC_CACHE;folder.mkdir()
             (folder/'ixiquarks.mp4').touch()  # obsolete static screenshot
+            (folder/'ixiquarks-motion-v2.mp4').touch()  # obsolete full-height enlargement
             self.assertIsNone(hm.latest_demo(root,'classic-ixiquarks'))
             new=folder/hm.classic_clip_name('ixiquarks');new.touch()
             cover=folder/hm.classic_clip_name('sonic-writing');cover.touch()
