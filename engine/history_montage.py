@@ -7,7 +7,7 @@ import shutil
 import subprocess as sp
 import tempfile
 from datetime import datetime
-from .captions import NARRATED_LAYOUT, read_srt, stamp, END_URL, HISTORY_URL_MARGIN
+from .captions import NARRATED_LAYOUT, read_srt, stamp, END_URL
 from .history_audio import audio_activity, closest_offset, write_bed
 from .history_assets import LIVE_IXIQUARKS_CACHE
 from .history_policy import POLICY_FILE, is_mobile_txalaparta, require_music_free_master
@@ -43,7 +43,7 @@ PLAN={
     6:[('classic-crystals',.6,'full'),('classic-viruses',.66,'full')],
     7:[('classic-ixiquarks',.20,'full')],
     8:[('ixilang',.35,'full')],
-    9:[('classic-worms',.67,'detail'),('classic-micworld',.6,'full')],
+    9:[('fishtank',.30,'full'),('classic-worms',.67,'detail'),('classic-micworld',.6,'full')],
     12:[('site-threnoscope',0.,'full'),('site-sonic-writing',0.,'full')],
     13:[('site-thor',.35,'full')],
     14:[('clinamen',.42,'full'),('grainbox',.62,'full')],
@@ -66,6 +66,48 @@ def narrated(path):
     try:return json.loads((path.parent/'diagnostics/landscape-layout.json').read_text())['layout']==NARRATED_LAYOUT
     except (OSError,ValueError,KeyError):return False
 
+def audible_interior(path,seconds):
+    """Reject tracks audible only at opening/closing, not in usable cutaways."""
+    return sum(max(0.,min(b,seconds-7.)-max(a,8.)) for a,b in audio_activity(path))>=2.
+
+
+def short_history_demo(root,slug):
+    """A dedicated short, un-narrated full-interface capture, not a narrated MP4."""
+    paths=sorted((root/'history-clips'/slug).glob('*/diagnostics/history-source.mkv'),
+                 key=lambda p:p.stat().st_mtime,reverse=True)
+    for path in paths:
+        try:
+            marker=json.loads((path.parent/'history-source.json').read_text())
+            if marker.get('source')!='real-short-performance' or marker.get('narration') is not False:continue
+            if slug=='txalaparta' and not is_mobile_txalaparta(path.parent):continue
+            meta=probe(path);seconds=duration(meta)
+            v=next(x for x in meta['streams'] if x['codec_type']=='video')
+            a=next(x for x in meta['streams'] if x['codec_type']=='audio')
+            if v.get('width',0)<300 or v.get('height',0)<300 or seconds<25 or a.get('channels')!=2:continue
+            if abs(float(marker['duration'])-seconds)>.2 or not audible_interior(path,seconds):continue
+            return path,seconds,path,[(0.,seconds)]
+        except (ValueError,TypeError,KeyError,StopIteration,OSError,sp.CalledProcessError):continue
+    return None
+
+
+def portrait_history_demo(root,slug):
+    """Existing completed social performances contain app audio only, never TTS."""
+    paths=sorted((root/'vertical'/slug).glob('*/*-vertical.mp4'),key=lambda p:p.stat().st_mtime,reverse=True)
+    for path in paths:
+        diag=path.parent/'diagnostics'
+        if ((diag/'narration.json').exists() or not (diag/'ffprobe.json').is_file()
+            or not (diag/(path.stem+'-en.srt')).is_file()):continue
+        if slug=='txalaparta' and not is_mobile_txalaparta(diag):continue
+        try:
+            meta=probe(path);seconds=duration(meta)
+            v=next(x for x in meta['streams'] if x['codec_type']=='video')
+            a=next(x for x in meta['streams'] if x['codec_type']=='audio')
+            if (v['width'],v['height'])!=(1080,1920) or seconds<25 or a.get('channels')!=2:continue
+            if audible_interior(path,seconds):return path,seconds,path,[(0.,seconds)]
+        except (ValueError,KeyError,StopIteration,OSError,sp.CalledProcessError):continue
+    return None
+
+
 def latest_demo(root,slug):
     if slug.startswith(('classic-','site-')):
         path=root/CLASSIC_CACHE/classic_clip_name(slug.split('-',1)[1])
@@ -80,6 +122,9 @@ def latest_demo(root,slug):
                 return path,duration(meta),path,[(0.,duration(meta))] if audio else []
         except (ValueError,KeyError,StopIteration,sp.CalledProcessError):pass
         return None
+    # Explicitly re-recorded short clips take precedence over older demos.
+    short=short_history_demo(root,slug)
+    if short:return short
     candidates=sorted((root/slug).glob('*/*-demo-hybrid.mp4'),key=lambda p:p.stat().st_mtime,reverse=True)
     picture_only=None
     for path in candidates:
@@ -91,12 +136,12 @@ def latest_demo(root,slug):
             if (v['width'],v['height'])!=(1920,1080) or seconds<=24:continue
             # The known pre-narration clean stem or retained raw capture,
             # always from this very same recording. No voice in either.
-            for stem in (path.parent/'diagnostics/app-audio.m4a',path.parent/'capture.mkv'):
+            for stem in (path.parent/'diagnostics/app-audio.m4a',path.parent/'capture.mkv',path.parent/'diagnostics/partial-capture.mkv'):
                 if not stem.is_file():continue
                 try:
                     clean=probe(stem)
                     a=next(x for x in clean['streams'] if x['codec_type']=='audio')
-                    if a.get('channels')==2 and abs(duration(clean)-seconds)<.2 and audio_activity(stem):
+                    if a.get('channels')==2 and abs(duration(clean)-seconds)<.2 and audible_interior(stem,seconds):
                         return path,seconds,stem,[(0.,seconds)]
                 except (ValueError,KeyError,StopIteration,OSError,sp.CalledProcessError):pass
             # A caption gap is NOT proof that the encoded mixed audio is free
@@ -104,7 +149,7 @@ def latest_demo(root,slug):
             # pair first; only keep the newest visual as an explicit fallback.
             if picture_only is None:picture_only=(path,seconds,None,[])
         except (ValueError,KeyError,StopIteration,sp.CalledProcessError):continue
-    return picture_only
+    return portrait_history_demo(root,slug) or picture_only
 
 
 def slicer_motion_start(path):
@@ -116,6 +161,17 @@ def slicer_motion_start(path):
     for phrase in ('grey node','gray node','white control node'):
         for a,b,text in cues:
             if phrase in text.lower():return max(0.,a-.22)
+    return None
+
+def fishtank_listening_window(path):
+    """Prefer the uninterrupted proximity-resonance scene, before Share."""
+    path=Path(path)
+    captions=path.with_name(path.name.removesuffix('-hybrid.mp4')+'-en.srt')
+    try:cues=read_srt(captions)
+    except (OSError,ValueError):return None
+    for i,(a,b,text) in enumerate(cues[:-1]):
+        if 'resonances when they pass close' in text.lower():
+            return a,cues[i+1][0]-.35
     return None
 
 def plan_cuts(cues,length,available):
@@ -148,6 +204,13 @@ def plan_cuts(cues,length,available):
             if slug=='slicer':
                 gesture=slicer_motion_start(path)
                 if gesture is not None:offset=max(left,min(seconds-right-clip,gesture))
+            if slug=='fishtank':
+                window=fishtank_listening_window(path)
+                if window:
+                    lo_source=max(left,window[0])
+                    hi_source=min(seconds-right,window[1])-clip
+                    if hi_source>=lo_source:
+                        offset=closest_offset(lo_source,seconds,clip,active,lo_source,hi_source)
             cuts.append(dict(scene=number,app=slug,start_frame=lo,end_frame=hi,source=str(path),
                              source_start=round(offset,3),view=mode,audio_source=str(audio_source) if audio_source is not None else None,audio_intervals=intervals))
             used.add(str(path))
@@ -333,7 +396,7 @@ def output_cut(c,removed):
 def audio_edit_filter(keep,mix):
     """Trim stereo on the same integral frame/sample boundaries as the picture."""
     rate=48000
-    prefix=('[1:a:0][2:a:0]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.76:level=0:latency=1,' if mix else '[1:a:0]')
+    prefix=('[1:a:0][2:a:0]amix=inputs=2:duration=first:normalize=0,volume=1.5dB,alimiter=limit=0.76:level=0:latency=1,' if mix else '[1:a:0]')
     if len(keep)==1 and keep[0][0]==0:
         return prefix.rstrip(',')+'[a]' if mix else '[1:a:0]anull[a]'
     n=len(keep)
@@ -351,7 +414,23 @@ def audio_edit_filter(keep,mix):
 def audio_hash(path):
     return sp.check_output(['ffmpeg','-v','error','-i',str(path),'-map','0:a:0','-c:a','copy','-f','hash','-hash','sha256','-'])
 
-def montage(source,dest,cues,root,report):
+def end_card_png(folder):
+    """Original pixel logo on white, plain black URL, no outline or shadow."""
+    import base64
+    from .vertical import LOGO_GIF
+    folder=Path(folder)
+    logo=folder/'ixi-end-logo.gif';logo.write_bytes(base64.b64decode(LOGO_GIF,validate=True))
+    card=folder/'ixi-end-card.png'
+    ff('-f','lavfi','-i','color=white:s=1920x1080:r=30','-i',logo,
+       '-filter_complex_threads','1','-filter_complex',
+       "[1:v]format=rgba,scale=352:224:flags=neighbor[logo];"
+       "[0:v][logo]overlay=(W-w)/2:345,drawtext=text='"+END_URL+
+       "':font='DejaVu Sans':fontsize=48:fontcolor=black:x=(w-tw)/2:y=640[v]",
+       '-map','[v]','-frames:v',1,'-threads','1',card)
+    return card
+
+
+def montage(source,dest,cues,root,report,strict_audio=False):
     source=Path(source).resolve();dest=Path(dest).resolve();root=Path(root).resolve()
     if source==dest or dest.exists():raise ValueError('Refusing to overwrite montage footage.')
     meta=probe(source);v=next(s for s in meta['streams'] if s['codec_type']=='video')
@@ -360,20 +439,24 @@ def montage(source,dest,cues,root,report):
     if v.get('r_frame_rate')=='30/1' and str(v.get('nb_frames','')).isdigit():frames=int(v['nb_frames'])
     slugs={s[0] for entries in [INTRO_SITE,OPENING,*PLAN.values(),*GAP_PLAN.values()] for s in entries}
     available={s:x for s in slugs if (x:=latest_demo(root,s))}
+    if strict_audio:
+        missing=sorted(s for s in slugs if not s.startswith(('classic-','site-'))
+                       and (s not in available or not available[s][3]))
+        if missing:
+            raise ValueError('Missing clean instrument audio: '+', '.join(missing)+
+                             '. Run ./record-demo.sh ixi-history --refresh-audio before montage.')
     cuts=stabilize_website_gaps(plan_cuts(cues,length,available),available)
     if not cuts:raise ValueError('No matching clean horizontal app recordings found in '+str(root))
-    # The old URL is baked into the master. Replace only the final five
-    # seconds with the real clean homepage and the lower URL; original audio
-    # and subtitle timing are untouched. Newly captured masters already use
-    # this margin even if the cached homepage is unavailable.
-    closing_home=available.get('site-ixi-home')
-    closing_start=max(0,frames-5*FPS)
+    # Replace the whole final spoken URL scene and at least five seconds
+    # of the old website with a clean ixi logo card (even without homepage cache).
+    closing_start=max(0,min(frames-5*FPS,round(cues[-1][0]*FPS)))
     removed=website_pauses(cues,cuts,frames)
     keep=keep_ranges(frames,removed)
     expected_frames=sum(b-a for a,b in keep)
     retime_cues(cues,removed)  # verify no narration is removed before rendering
     with tempfile.TemporaryDirectory(prefix='ixi-history-montage-',dir=dest.parent) as tmp:
         tmp=Path(tmp);segments=[];cursor=0
+        card=end_card_png(tmp)
         def segment(path,offset,count,view,scene=0,app=None,closing_url=False,website_hold=False):
             if count<=0:return
             f=tmp/f'{len(segments):03}.mp4'
@@ -387,6 +470,18 @@ def montage(source,dest,cues,root,report):
                 # frame from the middle, never freeze an actual instrument.
                 offset+=(count//2)/FPS
                 filt=f'trim=end_frame=1,setsar=1,tpad=stop_mode=clone:stop={count},fps=30'
+            # Short dedicated captures have the real full window or mobile viewport.
+            # Older clean social clips are a last resort: preserve their aspect ratio.
+            if Path(path).name=='history-source.mkv' or Path(path).name.endswith('-vertical.mp4'):
+                prefix=''
+                if app=='txalaparta' and Path(path).name.endswith('-vertical.mp4'):
+                    try:
+                        vp=json.loads((Path(path).parent/'diagnostics/browser-viewport.json').read_text())
+                        if vp['width']*5==vp['height']*3:
+                            prefix='crop=1080:1800:0:0,'
+                    except (OSError,ValueError,KeyError):pass
+                filt=prefix+'scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x1b2026,'+filt
+                view='full'
             if view=='detail':
                 # A closer center crop of the phone recording and stronger
                 # detail zoom for the unusually wide moving fields.
@@ -397,10 +492,9 @@ def montage(source,dest,cues,root,report):
                 slug=app[8:]
                 label=names.get(slug,slug.capitalize())+(' - original software' if slug=='ixiquarks' and Path(path).name==LIVE_IXIQUARKS_CACHE else ' - archival video' if slug=='ixiquarks' else ' - classic version')
                 filt+=f",drawtext=text='{label}':fontcolor=white:fontsize=28:box=1:boxcolor=black@0.60:boxborderw=9:x=32:y=32"
-            if closing_url:
-                filt+=(f",drawtext=text='{END_URL}':font='DejaVu Sans':fontsize=34:fontcolor=white:"
-                       f"borderw=3:bordercolor=black:shadowx=1:shadowy=1:x=(w-tw)/2:y=h-{HISTORY_URL_MARGIN}-th")
-            ff('-ss',f'{offset:.6f}','-i',path,'-map','0:v:0','-an','-vf',filt,
+            inputs=['-loop','1','-framerate',str(FPS),'-i',card] if closing_url else ['-ss',f'{offset:.6f}','-i',path]
+            if closing_url:filt='fps=30,setsar=1'
+            ff(*inputs,'-map','0:v:0','-an','-vf',filt,
                '-frames:v',count,'-c:v','libx264','-preset','veryfast','-crf','18','-threads','3',
                '-pix_fmt','yuv420p','-video_track_timescale','90000',f)
             actual=int(next(s for s in probe(f)['streams'] if s['codec_type']=='video')['nb_frames'])
@@ -410,10 +504,10 @@ def montage(source,dest,cues,root,report):
             for a,b in keep:
                 start=max(a,lo);end=min(b,hi)
                 if end<=start:continue
-                if closing_home and end>closing_start:
+                if end>closing_start:
                     if start<closing_start:segment(source,start/FPS,closing_start-start,'full')
                     tail=max(start,closing_start)
-                    segment(closing_home[0],(tail-closing_start)/FPS,end-tail,'full',closing_url=True)
+                    segment(card,0,end-tail,'full',closing_url=True)
                 else:segment(source,start/FPS,end-start,'full',website_hold=(end-start<=5*FPS and start>0))
         for cut in cuts:
             lo,hi=cut['start_frame'],cut['end_frame']
@@ -428,13 +522,18 @@ def montage(source,dest,cues,root,report):
         result=tmp/'result.mp4'
         bed=tmp/'app-audio.wav'
         audio_seconds=write_bed(bed,cuts,cues,length,FPS)
+        for c in cuts:
+            if (not c['app'].startswith(('classic-','site-')) and c['app_audio_status']=='mixed'
+                    and c.get('app_audio_rms_dbfs',-100)<-42):
+                c['app_audio_status']='inaudibly-quiet-excerpt'
         missing_audio=[c for c in cuts if not c['app'].startswith('site-') and (c['app']!='classic-ixiquarks' or Path(c['source']).name==LIVE_IXIQUARKS_CACHE)
                        and c['app_audio_status']!='mixed']
         for c in missing_audio:
-            print(f"History audio: {c['app']} is picture only ({c['app_audio_status']}).",flush=True)
+            print(f"History audio: {c['app']} has no usable audible cutaway ({c['app_audio_status']}).",flush=True)
         refresh=[c['app'] for c in missing_audio if not c['app'].startswith('classic-')]
         if refresh:
             print('Record these demos again for a clean app track: '+', '.join(refresh),flush=True)
+            if strict_audio:raise ValueError('An instrument cut is silent: '+', '.join(refresh)+'. Record it with APP --history-clip, then retry montage.')
         if audio_seconds or removed:
             inputs=['-f','concat','-safe','0','-i',playlist,'-i',source]
             if audio_seconds:inputs+=['-i',bed]
@@ -453,7 +552,7 @@ def montage(source,dest,cues,root,report):
     web_shots=[]
     for lo,hi in web_gaps(cuts,frames):
         for a,b in keep:
-            x,y=max(a,lo),min(b,hi)
+            x,y=max(a,lo),min(b,hi,closing_start)
             if y<=x:continue
             speech=sum(max(0.,min(y/FPS,end)-max(x/FPS,start)) for start,end,_ in cues)
             web_shots.append({'start_frame':round(timeline_time(x/FPS,removed)*FPS),
@@ -467,7 +566,9 @@ def montage(source,dest,cues,root,report):
         'seconds_of_cutaways':sum((x['end_frame']-x['start_frame'])/FPS for x in cuts),
         'seconds_of_app_audio':round(audio_seconds,2),
         'apps_without_audible_audio':[{'app':c['app'],'reason':c['app_audio_status']} for c in missing_audio],
-        'closing_url_repositioned':bool(closing_home),
+        'closing_card':'original ixi logo / plain black URL on white',
+        'closing_card_start':timeline_time(closing_start/FPS,removed),
+        'closing_url_repositioned':True,
         'missing_apps':sorted(slugs-set(available))},indent=2)+'\n')
     return cuts
 
@@ -489,7 +590,7 @@ def history_audio_status(root=None):
             print(f'{app}: '+('no completed demo' if item is None else 'no audible clean app track'))
     if missing:
         print('Re-record only the missing demos:')
-        for app in missing:print(f'  ./record-demo.sh {app}')
+        for app in missing:print(f'  ./record-demo.sh {app} --history-clip')
     else:print('All modern demos have a clean app track.')
     return missing
 
@@ -611,13 +712,15 @@ def edit_existing(requested='latest'):
     try:
         # Keep a reusable original alongside every new edit, including when
         # the user moves or renames the output folder.
-        master=save_website_base(source,diag)
-        saved=preserve_tracks(srt,diag)
+        from .history_revision import revise_history_master
+        revised_source,revised_tracks=revise_history_master(source,srt,diag)
+        master=save_website_base(revised_source,diag)
+        if revised_source!=source:revised_source.unlink()  # the independently retained master owns the exact data
+        saved=preserve_tracks(revised_tracks,diag)
+        cues=read_srt(saved[0])
         from .history_classics import ensure_classics
         ensure_classics(demos_root())
-        if not latest_demo(demos_root(),'site-ixi-home'):
-            raise ValueError('Clean homepage capture missing; rerun with IXI_CAPTURE_CLASSICS=1 and check the browser capture log.')
-        cuts=montage(master,video,cues,demos_root(),diag/'history-montage.json')
+        cuts=montage(master,video,cues,demos_root(),diag/'history-montage.json',strict_audio=True)
         removed=json.loads((diag/'history-montage.json').read_text())['removed_pauses']
         write_montage_tracks(saved,dest,removed)
         for p in [old/'YouTube.txt',old/'diagnostics/landscape-layout.json',old/'diagnostics'/POLICY_FILE]:

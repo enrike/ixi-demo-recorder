@@ -66,8 +66,8 @@ class HistoryMontageTests(unittest.TestCase):
         self.assertLessEqual(opening[-1]['end_frame'],900)
         self.assertTrue(all(c['end_frame']-c['start_frame']>=5*30 for c in cuts if not c['app'].startswith('site-')))
         self.assertEqual(len({c['source'] for c in cuts}),len(cuts))
-        self.assertTrue(all(c['app'].startswith('classic-') or c['app']=='ixilang' for c in cuts if c['scene']<14 and not c['app'].startswith('site-')))
-        self.assertFalse(any('fishtank' in c['app'] for c in cuts))
+        self.assertTrue(all(c['app'].startswith('classic-') or c['app'] in ('ixilang','fishtank') for c in cuts if c['scene']<14 and not c['app'].startswith('site-')))
+        self.assertEqual([c['scene'] for c in cuts if c['app']=='fishtank'],[9])
         principal={'classic-'+s for s in ('spindrum','lauki','grainbox','slicer','picker','connector','ixiquarks')}
         self.assertTrue(principal <= {c['app'] for c in cuts})
         self.assertTrue(any(c['app']=='site-thor' and c['scene']==13 for c in cuts))
@@ -95,6 +95,27 @@ class HistoryMontageTests(unittest.TestCase):
                             for lo,hi in hm.web_gaps(stable,315*30) for a,b in keep if max(a,lo)<min(b,hi)))
         hm.retime_cues(cues,removed)
 
+
+    def test_fishtank_prioritized_in_backyard_with_clean_listening_excerpt(self):
+        with tempfile.TemporaryDirectory() as t:
+            path=Path(t)/'FishTank-demo-hybrid.mp4'
+            path.with_name('FishTank-demo-en.srt').write_text(
+                '1\n00:00:30,000 --> 00:00:34,000\nTrails leave traces on screen.\n\n'
+                '2\n00:00:45,000 --> 00:00:49,000\nObjects also excite resonances when they pass close to one another.\n\n'
+                '3\n00:00:58,000 --> 00:01:01,000\nShare generates a link.\n')
+            cues=[[i*15,i*15+5,str(i)] for i in range(21)]
+            # Short chapter: only the requested FishTank insert fits.
+            cues[9][0]=cues[8][0]+8
+            available={'fishtank':(path,100.,None,[]),
+                       'classic-worms':(Path('worms.mp4'),85.),
+                       'classic-micworld':(Path('micworld.mp4'),85.)}
+            cuts=hm.plan_cuts(cues,315,available)
+            self.assertEqual([(c['app'],c['scene']) for c in cuts],[('fishtank',9)])
+            self.assertGreaterEqual(cuts[0]['source_start'],45.)
+            self.assertLessEqual(cuts[0]['source_start']+(cuts[0]['end_frame']-cuts[0]['start_frame'])/hm.FPS,57.65)
+            # If no actual FishTank demo is available, retain the classic fallback.
+            del available['fishtank']
+            self.assertEqual([c['app'] for c in hm.plan_cuts(cues,315,available)],['classic-worms'])
 
     def test_short_web_flashes_are_bridged_with_synced_source(self):
         def clip(app,start,end,offset):
@@ -193,6 +214,30 @@ class HistoryMontageTests(unittest.TestCase):
             self.assertEqual(hm.audio_hash(src),hm.audio_hash(dst))
             self.assertLess(abs(hm.duration(hm.probe(src))-hm.duration(hm.probe(dst))),.12)
             self.assertTrue(report.is_file())
+    def test_real_mobile_short_history_clip_renders_with_stereo_sound(self):
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t);root=p/'outputs';diag=root/'history-clips'/'txalaparta'/'run'/'diagnostics';diag.mkdir(parents=True)
+            vid=diag/'history-source.mkv'
+            hm.ff('-f','lavfi','-i','color=blue:s=390x650:r=30',
+                  '-f','lavfi','-i','sine=frequency=700:sample_rate=48000',
+                  '-t','30','-ac','2','-c:a','pcm_s16le','-c:v','libx264','-preset','ultrafast','-threads','2',vid)
+            (diag/'history-source.json').write_text(json.dumps({'source':'real-short-performance','narration':False,'duration':30.}))
+            (diag/'browser-viewport.json').write_text(json.dumps({'width':390,'height':650,'touch':1}))
+            src=p/'history.mp4';dst=p/'edited.mp4'
+            hm.ff('-f','lavfi','-i','color=red:s=1920x1080:r=30',
+                  '-f','lavfi','-i','anullsrc=r=48000:cl=stereo','-t','14',
+                  '-c:a','aac','-c:v','libx264','-preset','ultrafast','-threads','3',src)
+            starts=[0,.2,.4,.6,7.8]+[8+i*.35 for i in range(16)]
+            cues=[[x,x+.1,str(i)] for i,x in enumerate(starts)]
+            with patch.dict(hm.PLAN,{4:[('txalaparta',.4,'full')]},clear=True),patch.object(hm,'OPENING',[]):
+                self.assertEqual(hm.latest_demo(root,'txalaparta')[0],vid)
+                cuts=hm.montage(src,dst,cues,root,p/'report.json',strict_audio=True)
+            self.assertEqual(cuts[0]['app'],'txalaparta')
+            self.assertEqual(cuts[0]['app_audio_status'],'mixed')
+            self.assertGreater(cuts[0]['app_audio_seconds'],5.)
+            meta=hm.probe(dst)
+            self.assertEqual(next(x for x in meta['streams'] if x['codec_type']=='audio')['channels'],2)
+
     def test_intro_replaces_first_frame_and_keeps_original_audio(self):
         import subprocess
         with tempfile.TemporaryDirectory() as t:
@@ -215,12 +260,13 @@ class HistoryMontageTests(unittest.TestCase):
             self.assertTrue(report['closing_url_repositioned'])
             frame=subprocess.check_output(['ffmpeg','-v','error','-ss','10','-i',str(dst),
                 '-frames:v','1','-vf','format=gray','-pix_fmt','gray','-f','rawvideo','-threads','1','-'])
-            # Bright URL glyphs are below the old 204px margin, but clear
-            # of the reserved bottom 150px where CC may appear.
-            rows=[j//1920 for j,v in enumerate(frame) if v>=235]
-            self.assertGreater(len(rows),100)
-            self.assertGreater(min(rows),1080-204)
-            self.assertLessEqual(max(rows),1080-hm.HISTORY_URL_MARGIN+2)
+            # White card, original orange logo, black flat URL (no website).
+            self.assertGreater(sum(v>240 for v in frame), len(frame)*.90)
+            black=[j//1920 for j,v in enumerate(frame) if v<45]
+            self.assertGreater(len(black),100)
+            self.assertGreaterEqual(min(black),638)
+            self.assertLess(max(black),710)
+            self.assertIn('plain black URL',report['closing_card'])
 
     def test_empty_classic_caches_are_not_reused(self):
         with tempfile.TemporaryDirectory() as t:
@@ -308,11 +354,40 @@ class HistoryMontageTests(unittest.TestCase):
                 values=pcm[int(a*96000):int(b*96000)]
                 return 20*math.log10(math.sqrt(sum(x*x for x in values)/len(values))/32768)
             spoken=db(.9,1.5);gap=db(2.5,3.3)
-            self.assertAlmostEqual(gap-spoken,6.,delta=.35)
+            self.assertAlmostEqual(gap-spoken,5.,delta=.35)
             self.assertGreater(spoken,-28.)
             silent=dict(start_frame=0,end_frame=120,source_start=0.,audio_source=None,audio_intervals=[])
             write_bed(bed,[silent],[],5,30)
             self.assertEqual(silent['app_audio_status'],'no-clean-source')
+
+    def test_short_clean_history_clip_and_portrait_fallback(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t);app='txalaparta'
+            diag=root/'history-clips'/app/'run'/'diagnostics';diag.mkdir(parents=True)
+            vid=diag/'history-source.mkv';vid.touch()
+            marker=diag/'history-source.json'
+            marker.write_text(json.dumps({'source':'real-short-performance','narration':False,'duration':40.}))
+            viewport=diag/'browser-viewport.json'
+            viewport.write_text(json.dumps({'width':390,'height':650,'touch':1}))
+            meta={'streams':[{'codec_type':'video','width':390,'height':650},
+                             {'codec_type':'audio','channels':2}],'format':{'duration':'40'}}
+            with patch.object(hm,'probe',return_value=meta),patch.object(hm,'audio_activity',return_value=[(8.,30.)]):
+                self.assertEqual(hm.latest_demo(root,app),(vid,40.,vid,[(0.,40.)]))
+                viewport.unlink()
+                self.assertIsNone(hm.latest_demo(root,app))
+            viewport.write_text(json.dumps({'width':390,'height':650,'touch':1}))
+            with patch.object(hm,'probe',return_value=meta),patch.object(hm,'audio_activity',return_value=[(0.,3.),(35.,40.)]):
+                self.assertIsNone(hm.latest_demo(root,app))
+            marker.unlink()
+            run=root/'vertical'/app/'run';d=run/'diagnostics';d.mkdir(parents=True)
+            portrait=run/'Txalaparta-vertical.mp4';portrait.touch()
+            (d/'Txalaparta-vertical-en.srt').touch();(d/'ffprobe.json').touch()
+            (d/'browser-viewport.json').write_text(viewport.read_text())
+            meta['streams'][0].update(width=1080,height=1920)
+            with patch.object(hm,'probe',return_value=meta),patch.object(hm,'audio_activity',return_value=[(8.,30.)]):
+                self.assertEqual(hm.latest_demo(root,app),(portrait,40.,portrait,[(0.,40.)]))
+                (d/'narration.json').touch()
+                self.assertIsNone(hm.latest_demo(root,app))
 
     def test_txalaparta_only_uses_verified_mobile_recordings(self):
         import os

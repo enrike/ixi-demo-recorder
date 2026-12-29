@@ -161,7 +161,7 @@ def web_dependencies():
     if missing:raise RuntimeError('Missing web dependencies: '+', '.join(missing))
 
 
-def record_all(output_root=None, names=NATIVE_PROFILES, vertical=False):
+def record_all(output_root=None, names=NATIVE_PROFILES, vertical=False, history_clip=False):
     """Run only the selected batch profiles in independent sessions."""
     results=[]
     for name in names:
@@ -185,7 +185,8 @@ def record_all(output_root=None, names=NATIVE_PROFILES, vertical=False):
         folder=folder.expanduser().resolve()
         print(f'\n=== Recording {name} ===',flush=True)
         cmd=[sys.executable,str(Path(__file__).resolve()),name,str(binary),'--output',str(folder)]
-        if vertical:cmd.append('--vertical')
+        if history_clip:cmd.append('--history-clip')
+        elif vertical:cmd.append('--vertical')
         try:
             code=subprocess.run(cmd).returncode
         except OSError as err:
@@ -316,6 +317,8 @@ def main():
     p.add_argument('--output',type=Path)
     overlays=p.add_mutually_exclusive_group()
     overlays.add_argument('--audio-status',action='store_true',help='Check which ixi-history demo recordings have clean app audio without rendering')
+    overlays.add_argument('--refresh-audio',action='store_true',help='Record short clean performances for only missing history instruments')
+    overlays.add_argument('--history-clip',action='store_true',help='Record one short un-narrated full-interface performance for history, without rendering a social video')
     overlays.add_argument('--montage',nargs='?',const='latest',help='Add real app cutaways to an existing narrated ixi-history without recording again')
     overlays.add_argument('--upgrade-layout',nargs='?',const='latest',help='Convert an older band-layout video into a new full-height upload-ready run; supports all and all-web')
     overlays.add_argument('--overlay-separated',nargs='?',const='latest',help='Test permanent primary subtitles higher up, with room below for player translations')
@@ -330,6 +333,20 @@ def main():
     p.add_argument('--recover',nargs='?',const='latest',help='Finish a saved complete capture after a rendering error; use latest or a run directory')
     p.add_argument('--internal',action='store_true',help=argparse.SUPPRESS)
     a=p.parse_args()
+    if a.refresh_audio:
+        if a.app!='ixi-history' or a.binary or a.vertical or a.output or a.soundtrack or a.recover is not None or a.internal or a.self_test or a.hybrid_from or a.normalize_video or a.stills_from is not None:
+            p.error('Use ixi-history --refresh-audio without other options.')
+        from engine.history_montage import history_audio_status,demos_root
+        root=demos_root()
+        missing=history_audio_status(root)
+        if missing:
+            record_all(root/'history-clips',missing,history_clip=True)
+            if history_audio_status(root):sys.exit(1)
+        return
+    if a.history_clip:
+        if a.app not in NATIVE_PROFILES+tuple(BATCH_PROFILES['all-web']) or a.vertical or a.soundtrack or a.recover is not None or a.self_test or a.hybrid_from or a.normalize_video or a.stills_from is not None:
+            p.error('Use APP --history-clip [standalone path or URL] for a current native/web instrument.')
+        a.vertical=True  # reuse short performance gestures, no TTS or portrait encoder
     if a.audio_status:
         if a.app!='ixi-history' or a.binary or a.vertical or a.output or a.soundtrack or a.recover is not None or a.internal or a.self_test or a.hybrid_from or a.normalize_video or a.stills_from is not None:
             p.error('Use ixi-history --audio-status without other options.')
@@ -406,13 +423,16 @@ def main():
         p.error('Clinamen now requires the native standalone executable. For HTML use clinamen-web instead.')
     if not web and (not bin.is_file() or not os.access(bin,os.X_OK)):
         p.error(f'Executable not found: {bin}. Supply the path to {cls.app_name} {cls.version} standalone or configure config.local.json.')
-    folder=(a.output or (ROOT/'outputs'/'vertical' if a.vertical else ROOT/'outputs')/a.app/datetime.now().strftime('%Y%m%d-%H%M%S')).expanduser().resolve()
+    from engine.history_montage import demos_root
+    output_base=demos_root()/'history-clips' if a.history_clip else ROOT/'outputs'/'vertical' if a.vertical else ROOT/'outputs'
+    folder=(a.output or output_base/a.app/datetime.now().strftime('%Y%m%d-%H%M%S')).expanduser().resolve()
     soundtrack=None
     if a.app=='ixi-history':
         try:soundtrack=history_soundtrack(a.soundtrack)
         except (ValueError,OSError,subprocess.CalledProcessError) as err:p.error(str(err))
     if a.internal:
         rec=cls(bin,folder,soundtrack) if soundtrack else cls(bin,folder)
+        rec.history_clip=a.history_clip
         if not a.vertical and not getattr(cls,'audio_only',False):rec.narration_messages=scene_messages(mod,cls)
         rec.run();return
     if web:
@@ -433,7 +453,8 @@ def main():
     cmd=['xvfb-run','-a','-s',f'-screen 0 {w}x{h}x24 -nolisten tcp',
          'dbus-run-session','--','env','-u','WAYLAND_DISPLAY','GDK_BACKEND=x11','GTK_USE_PORTAL=0',
          sys.executable,str(Path(__file__).resolve()),a.app,str(bin),'--output',str(folder),'--internal']
-    if a.vertical:cmd.append('--vertical')
+    if a.history_clip:cmd.append('--history-clip')
+    elif a.vertical:cmd.append('--vertical')
     if soundtrack:cmd+=['--soundtrack',str(soundtrack)]
     os.execvp(cmd[0],cmd)
 
