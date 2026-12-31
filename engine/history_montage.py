@@ -10,7 +10,8 @@ from datetime import datetime
 from .captions import NARRATED_LAYOUT, read_srt, stamp, END_URL
 from .history_audio import audio_activity, closest_offset, write_bed
 from .history_assets import LIVE_IXIQUARKS_CACHE
-from .history_bausola import chapter_cues
+from .history_bausola import chapter_cues, credit_bounds
+from .history_dru import NAME as DRU_CACHE
 from .history_policy import POLICY_FILE, is_mobile_txalaparta, require_music_free_master
 
 FPS=30
@@ -31,7 +32,7 @@ def classic_clip_name(slug):
     return {'crystals':'crystals-visible-v3.mp4','lauki':'lauki-mixed-v2.mp4',
             'viruses':'viruses-populated-v2.mp4','slicer':'slicer-gestures-v2.mp4',
             'ixiquarks':'ixiquarks-motion-inset-v3.mp4','sonic-writing':'sonic-writing-cover.mp4',
-            'ixi-home':'ixi-home-site-v2.mp4','threnoscope':'threnoscope-owner-still-v1.mp4'}.get(slug,slug+'.mp4')
+            'ixi-home':'ixi-home-site-v2.mp4','threnoscope':'threnoscope-owner-still-v1.mp4','dru':DRU_CACHE}.get(slug,slug+'.mp4')
 # Begin with the historical ports; the contemporary instruments arrive in scene 14.
 OPENING=[
     ('classic-spindrum',.32,'full'),('classic-picker',.46,'full'),('classic-funboxes',.45,'detail'),
@@ -166,6 +167,7 @@ def fishtank_listening_window(path):
 def plan_cuts(cues,length,available):
     """Use long, unique real shots, keeping the first line and final URL."""
     credit=cues[2] if len(cues)==22 else None
+    bounds=credit_bounds(cues)
     cues=chapter_cues(cues)
     cuts=[];used=set()
     def add(number,shots,first,last,min_seconds=5.,max_seconds=11.):
@@ -215,8 +217,12 @@ def plan_cuts(cues,length,available):
     extra=(credit[1]-credit[0]+.6) if credit else 0.
     opening_end=min(30.+extra,cues[3][0]-.5,length-6)
     if credit:
-        add(1,OPENING,opening_start,min(opening_end,credit[0]-.18),5.,8.)
-        add(1,OPENING,max(opening_start,credit[1]+.35),opening_end,5.,8.)
+        lo,hi=bounds
+        add(1,OPENING,opening_start,min(opening_end,lo/FPS),5.,8.)
+        # The real, moving DRU page replaces the entire previous card, even
+        # when this is an already-expanded 22-cue master from an earlier edit.
+        add(2,[('site-dru',0.,'full')],lo/FPS,hi/FPS,1.,30.)
+        add(1,OPENING,max(opening_start,hi/FPS),opening_end,5.,8.)
     else:
         add(1,OPENING,opening_start,opening_end,5.,8.)
     # Old website masters still contain the original chapter ordering.
@@ -436,7 +442,10 @@ def montage(source,dest,cues,root,report,strict_audio=False):
     length=duration(meta);frames=round(float(v.get('duration',length))*FPS)
     if v.get('r_frame_rate')=='30/1' and str(v.get('nb_frames','')).isdigit():frames=int(v['nb_frames'])
     slugs={s[0] for entries in [INTRO_SITE,OPENING,*PLAN.values(),*GAP_PLAN.values()] for s in entries}
+    if len(cues)==22:slugs.add('site-dru')
     available={s:x for s in slugs if (x:=latest_demo(root,s))}
+    if len(cues)==22 and 'site-dru' not in available:
+        raise ValueError('The DRU residency navigation could not be captured. Check https://www.druh.co.uk/current.html and retry --montage; the old card will not be used.')
     if strict_audio:
         missing=sorted(s for s in slugs if not s.startswith(('classic-','site-'))
                        and (s not in available or not available[s][3]))
@@ -444,6 +453,10 @@ def montage(source,dest,cues,root,report,strict_audio=False):
             raise ValueError('Missing clean instrument audio: '+', '.join(missing)+
                              '. Run ./record-demo.sh ixi-history --refresh-audio before montage.')
     cuts=stabilize_website_gaps(plan_cuts(cues,length,available),available)
+    if len(cues)==22:
+        lo,hi=credit_bounds(cues)
+        if not any(c['app']=='site-dru' and c['start_frame']<=lo and c['end_frame']>=hi for c in cuts):
+            raise ValueError('DRU navigation does not cover the full previous card; refusing to show that card.')
     if not cuts:raise ValueError('No matching clean horizontal app recordings found in '+str(root))
     # Replace the whole final spoken URL scene and at least five seconds
     # of the old website with a clean ixi logo card (even without homepage cache).
@@ -719,6 +732,9 @@ def edit_existing(requested='latest'):
         cues=read_srt(saved[0])
         from .history_classics import ensure_classics
         ensure_classics(demos_root())
+        if len(cues)==22:
+            from .history_dru import ensure_dru
+            ensure_dru(demos_root()/CLASSIC_CACHE)
         cuts=montage(master,video,cues,demos_root(),diag/'history-montage.json',strict_audio=True)
         removed=json.loads((diag/'history-montage.json').read_text())['removed_pauses']
         write_montage_tracks(saved,dest,removed)

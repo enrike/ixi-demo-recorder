@@ -1,7 +1,7 @@
 """Insert the new early-history credit without recapturing any instrument.
 
-The archive card quotes the collective's own 2002 news archive; it is not
-presented as a photo of David or an invented historical photograph.
+The retained narration-only master uses a real pre-existing website frame;
+the final montage uses moving footage of the DRU's actual archive page.
 """
 import json
 import math
@@ -27,38 +27,15 @@ def chapter_cues(cues):
     raise ValueError('Expected the 21 original history chapters, optionally with the David Bausola credit after the founders.')
 
 
-def credit_card(path, width, height):
-    """The real 2002 DRU performance photo and micWorld screenshot, credited.
+def credit_bounds(cues):
+    """Cover the whole inserted visual including its short speech padding.
 
-    Original images are 132×99; use at most 2× enlargement at 1080p.
-    No identification of individuals in the archival photograph is asserted.
+    A slightly conservative frame guard also hides the old archival card on
+    already-expanded masters. No caption or sound timings are modified.
     """
-    lines = [
-        ('David Bausola', 86, 100, 'black'),
-        ('The Media Centre, Huddersfield', 56, 205, 'black'),
-        ('October – December 2002', 45, 277, 'black'),
-        ('ixi performing live  /  micWorld', 30, 588, 'black'),
-        ('“Huddersfield rocks!”', 58, 690, '0xc32d16'),
-        ('ixi news archive, 2002', 34, 770, 'black'),
-        ('Images: Digital Research Unit archive – druh.co.uk', 29, 845, '0x555555'),
-    ]
-    scale = height / 1080
-    filters = []
-    for i, (line, size, y, colour) in enumerate(lines):
-        txt = path.parent / f'archive-line-{i}.txt'
-        txt.write_text(line, encoding='utf-8')
-        filters.append(f"drawtext=textfile='{txt.name}':font='DejaVu Sans':fontsize={max(8,round(size*scale))}:fontcolor={colour}:x=(w-tw)/2:y={round(y*scale)}")
-    assets=Path(__file__).resolve().parents[1]/'assets'/'history'
-    photo,app=(assets/'huddersfield-ixi-live.png',assets/'huddersfield-micworld.png')
-    iw,ih=max(2,round(264*min(1.,scale))),max(2,round(198*min(1.,scale)))
-    gap=round(34*scale);left=(width-2*iw-gap)//2;top=round(365*scale)
-    graph=(f'[1:v]scale={iw}:{ih}:flags=neighbor[photo];[2:v]scale={iw}:{ih}:flags=neighbor[app];'
-           f'[0:v][photo]overlay={left}:{top}[a];[a][app]overlay={left+iw+gap}:{top},'+','.join(filters)+'[v]')
-    # Use relative text-file names in filters (no user path interpolation).
-    import subprocess
-    subprocess.run(['ffmpeg','-hide_banner','-v','error','-y','-f','lavfi','-i',f'color=white:s={width}x{height}:r=30',
-                    '-i',str(photo),'-i',str(app),'-filter_complex_threads','1','-filter_complex',graph,
-                    '-map','[v]','-frames:v','1','-threads','1',str(path.resolve())],cwd=path.parent,check=True)
+    if len(cues)!=22:return None
+    a,b,_=cues[2]
+    return max(0,math.floor((a-.20)*FPS)),math.ceil((b+.40)*FPS)
 
 
 def update_metadata(text):
@@ -101,7 +78,6 @@ def insert_credit(source, tracks, diagnostic, synth=None):
     if result.exists():raise ValueError('Refusing to overwrite an existing history credit master.')
     meta=probe(source)
     video=next(s for s in meta['streams'] if s['codec_type']=='video')
-    width,height=video['width'],video['height']
     total_frames=round(float(video.get('duration',media_duration(source)))*FPS)
     if video.get('r_frame_rate')=='30/1' and str(video.get('nb_frames','')).isdigit():total_frames=int(video['nb_frames'])
     if not 0<cut_frame<total_frames:raise ValueError('History credit is outside the master.')
@@ -116,7 +92,9 @@ def insert_credit(source, tracks, diagnostic, synth=None):
         with wave.open(str(stem),'wb') as out:
             out.setparams((1,2,RATE,0,'NONE','not compressed'))
             out.writeframes(b'\0\0'*lead+pcm+b'\0\0'*(samples-lead-len(pcm)//2))
-        credit_card(card,width,height)
+        # Use the actual founders chapter as a temporary picture in the master.
+        # The montage always covers it with DRU navigation.
+        ffmpeg('-y','-ss',f'{(cues[1][0]+cues[1][1])/2:.6f}','-i',source,'-map','0:v:0','-frames:v','1','-threads','1',card)
         # Trim the same exact frame/sample position on both old tracks. Keep
         # old picture and audio content on either side of the insertion.
         first_samples=cut_frame*(RATE//FPS);total_samples=total_frames*(RATE//FPS)

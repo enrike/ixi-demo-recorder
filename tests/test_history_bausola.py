@@ -49,19 +49,23 @@ class BausolaTests(unittest.TestCase):
             self.assertEqual(spoken,[C02B])
             self.assertAlmostEqual(hb.media_duration(new),44+shift,places=1)
             self.assertEqual([read_srt(path) for path in tracks],originals)
-            # Original blue frame, inserted white archival frame, original blue frame.
+            # The master contains only real original blue frames, including the temporary insertion.
             def pixel(t):
                 return hb.ffmpeg('-ss',t,'-i',new,'-frames:v','1','-vf','crop=2:2:0:0','-pix_fmt','rgb24','-f','rawvideo','-')[:3]
             self.assertLess(pixel(.5)[0],20)
-            self.assertGreater(pixel(report['speech_start']+.2)[0],230)
+            self.assertLess(pixel(report['speech_start']+.2)[0],20)
             self.assertLess(pixel(10+shift)[0],20)
 
     def test_montage_does_not_cover_new_credit_or_shift_chapter_numbers(self):
         old=[[n*15,n*15+5,str(n)] for n in range(21)]
         new=old[:2]+[[22,35,C02B]]+[[a+15,b+15,text] for a,b,text in old[2:]]
         available={slug:(Path(slug+'.mp4'),60,None,[]) for shots in [hm.INTRO_SITE,hm.OPENING,*hm.PLAN.values()] for slug,_,_ in shots}
+        available['site-dru']=(Path('dru.mp4'),32,None,[])
         cuts=hm.stabilize_website_gaps(hm.plan_cuts(new,330,available),available)
-        self.assertFalse(any(c['start_frame']<35*30 and c['end_frame']>22*30 for c in cuts))
+        lo,hi=hb.credit_bounds(new)
+        dru=next(c for c in cuts if c['app']=='site-dru')
+        self.assertLessEqual(dru['start_frame'],lo);self.assertGreaterEqual(dru['end_frame'],hi)
+        self.assertFalse(any(c['app']!='site-dru' and c['start_frame']<hi and c['end_frame']>lo for c in cuts))
         self.assertTrue(any(c['scene']==15 and c['app']=='slicer' for c in cuts))
         self.assertEqual(hb.chapter_cues(new)[14][2],old[14][2])
         self.assertEqual(hb.chapter_cues(old),old)

@@ -158,6 +158,9 @@ class IxiHistoryRecorder(WebRecorder):
             master=save_website_base(candidate,self.diagnostic)
             saved=preserve_tracks(tracks,self.diagnostic)
             report=self.diagnostic/'history-montage.json'
+            from engine.history_dru import ensure_dru
+            from engine.history_montage import CLASSIC_CACHE
+            if len(cues)==22:ensure_dru(demos_root()/CLASSIC_CACHE)
             montage(master,edited,cues,demos_root(),report)
             removed=json.loads(report.read_text())['removed_pauses']
             write_montage_tracks(saved,self.folder,removed)
