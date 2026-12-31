@@ -571,6 +571,42 @@ You review and publish them yourself in YouTube Studio.
    restricted permissions and refreshed when possible. A Google testing
    OAuth configuration may require renewed consent periodically.
 
+### Local publication packages (manual upload)
+
+For new completed horizontal recordings, recovered recordings, layout upgrades
+and history montages, the recorder automatically creates a separate package in
+`outputs/publication/<application>/`. Use **only this directory** when manually
+uploading that version to YouTube:
+
+- the final horizontal MP4, its four EN/ES/IS/EU SRTs, thumbnail and `YouTube.txt`
+- `render.json` with the original run path, duration and SHA-256 file hashes
+
+Each update replaces the complete generated package, not individual files.
+The original timestamped runs and their diagnostics remain untouched.
+The script checks video dimensions, stereo audio, caption bounds and identical
+timings across all four languages. Missing or invalid files prevent replacement;
+there is no fallback to another render's subtitles. Portrait/Instagram, raw
+history clips, and narration/overlay previews are never staged automatically.
+A custom `--output` recording also stages its package in the project's
+`outputs/publication/`.
+
+Prepare existing recordings without re-recording, OAuth or network access:
+
+```sh
+python3 prepare_publication.py
+# One app, latest completed render:
+python3 prepare_publication.py slicer
+# If YouTube actually has an older version, choose the exact matching run:
+python3 prepare_publication.py slicer --run 20261228-070352
+```
+
+The default command prepares the nine current instrument demos and the history
+documentary. An incomplete or missing app is reported without replacing its
+previous package. Keep this folder for generated files only; any additional files
+prevent automatic replacement. Never use a package as evidence that its video
+or SRTs were actually published on YouTube. This process does not upload or
+change anything on YouTube.
+
 ### Compare local subtitle versions (no account access)
 
 ```sh

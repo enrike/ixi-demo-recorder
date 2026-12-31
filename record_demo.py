@@ -9,6 +9,7 @@ from engine.captions import INTRO, LANGUAGES, write_captions, read_srt, write_fi
 
 from engine.audio import normalize_existing
 from engine.recorder import Recorder, finalize_cues
+from prepare_publication import prepare as prepare_publication
 
 ROOT=Path(__file__).resolve().parent
 PROFILES={'lauki':('apps.lauki_current','LaukiRecorder'), 'slicer':('apps.slicer_current','SlicerRecorder'), 'spindrum':('apps.spindrum_v03','SpinDrumRecorder'), 'stocksynth':('apps.stocksynth_current','StockSynthRecorder'), 'grainbox':('apps.grainbox_current','GrainBoxRecorder'), 'clinamen':('apps.clinamen_native','ClinamenRecorder')}
@@ -269,6 +270,7 @@ def recover_recording(name, requested, vertical=False, soundtrack=None):
             Recorder.finish(rec,keep_raw=True)
     else:Recorder.finish(rec,keep_raw=True)
     print('Original recording retained:',diag/'partial-capture.mkv',flush=True)
+    if not vertical:prepare_publication(name,folder)
 
 
 def stills_from_finished(name,requested):
@@ -310,7 +312,9 @@ def upgrade_finished_layout(name, requested='latest'):
     if source.name!=cls.app_name+'-demo-hybrid.mp4':
         raise ValueError('The selected video does not belong to '+cls.app_name)
     destination=base/datetime.now().strftime('%Y%m%d-%H%M%S-upgraded')
-    return upgrade_layout(source,destination,getattr(cls,'baked_language','en'),getattr(cls,'thumbnail_caption',None))
+    result=upgrade_layout(source,destination,getattr(cls,'baked_language','en'),getattr(cls,'thumbnail_caption',None))
+    prepare_publication(name,result)
+    return result
 
 
 def main():
@@ -361,7 +365,8 @@ def main():
             p.error('Use ixi-history --montage [latest or original history MP4].')
         try:
             from engine.history_montage import edit_existing
-            edit_existing(a.montage)
+            video=edit_existing(a.montage)
+            prepare_publication(a.app,video.parent)
         except (ValueError,OSError,RuntimeError,subprocess.CalledProcessError) as err:p.error(str(err))
         return
     if a.upgrade_layout is not None:
@@ -441,7 +446,12 @@ def main():
         rec=cls(bin,folder,soundtrack) if soundtrack else cls(bin,folder)
         rec.history_clip=a.history_clip
         if not a.vertical and not getattr(cls,'audio_only',False):rec.narration_messages=scene_messages(mod,cls)
-        rec.run();return
+        rec.run()
+        if not a.vertical and not getattr(cls,'audio_only',False):
+            try:prepare_publication(a.app,folder)
+            except (ValueError,OSError,RuntimeError,subprocess.SubprocessError) as err:
+                p.error(f'Render retained at {folder}; publication package not updated: {err}')
+        return
     if web:
         try:web_dependencies()
         except RuntimeError as err:p.error(str(err))
