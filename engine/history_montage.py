@@ -7,7 +7,7 @@ import shutil
 import subprocess as sp
 import tempfile
 from datetime import datetime
-from .captions import NARRATED_LAYOUT, read_srt, stamp, END_URL
+from .captions import NARRATED_LAYOUT, INSTRUMENT_LAYOUT, read_srt, stamp, END_URL
 from .history_audio import audio_activity, closest_offset, write_bed
 from .history_assets import LIVE_IXIQUARKS_CACHE
 from .history_bausola import chapter_cues, credit_bounds
@@ -64,9 +64,12 @@ def probe(path):
 def duration(meta):
     return float(meta['format']['duration'])
 
+def landscape_layout(path):
+    try:return json.loads((path.parent/'diagnostics/landscape-layout.json').read_text())['layout']
+    except (OSError,ValueError,KeyError):return None
+
 def narrated(path):
-    try:return json.loads((path.parent/'diagnostics/landscape-layout.json').read_text())['layout']==NARRATED_LAYOUT
-    except (OSError,ValueError,KeyError):return False
+    return landscape_layout(path)==NARRATED_LAYOUT
 
 def audible_interior(path,seconds):
     """Reject tracks audible only at opening/closing, not in usable cutaways."""
@@ -118,7 +121,7 @@ def latest_demo(root,slug):
     candidates=sorted((root/slug).glob('*/*-demo-hybrid.mp4'),key=lambda p:p.stat().st_mtime,reverse=True)
     picture_only=None
     for path in candidates:
-        if not narrated(path):continue
+        if not narrated(path) and not (slug=='txalaparta' and landscape_layout(path)==INSTRUMENT_LAYOUT):continue
         if slug=='txalaparta' and not is_mobile_txalaparta(path.parent/'diagnostics'):continue
         try:
             meta=probe(path);v=next(s for s in meta['streams'] if s['codec_type']=='video')

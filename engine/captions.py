@@ -171,6 +171,7 @@ def encode_hybrid(src, final, cues, from_clean=False, baked_language='en', audio
 
 
 NARRATED_LAYOUT = 'full-height-narrated-v1'
+INSTRUMENT_LAYOUT = 'full-height-instrument-v1'
 END_URL = 'www.ixi-audio.net'
 
 def closing_url_cues(duration):

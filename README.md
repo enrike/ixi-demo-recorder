@@ -30,7 +30,7 @@ multilingual captions, introduction, outro and final fade remain required.
 | `clinamen-web` | Former Clinamen HTML interface | Legacy [19-scene storyboard](storyboards/clinamen.md); separate from both batches |
 | `circles` | Former Circles interface | Legacy profile and recovery of earlier recordings |
 | `ixilang` | [ixi lang web](https://www.ixi-audio.net/ixilang/ixi-lang-web.html) | [Live coding storyboard](storyboards/ixilang.md), horizontal and portrait; offline-tested |
-| `txalaparta` | [Txalaparta online](https://enrike.ixi-audio.net/Txalaparta/) | Portrait touch emulation with permanent Euskara captions; live capture pending |
+| `txalaparta` | [Txalaparta online](https://enrike.ixi-audio.net/Txalaparta/) | Portrait touch emulation, instrument-only sound and four selectable landscape captions |
 
 The native release versions matter: UI coordinates and session schemas are specific to those binaries. This is a recording tool, not a simulator or reimplementation of the applications.
 
@@ -118,8 +118,8 @@ Euskara, and the application's own virtual player in direct mode rather
 than an actual microphone. It demonstrates tempo, varied phrases, imitation,
 intention and learned phrase memory. Both export a centered 1920×1080 video
 with original stereo sound, final fade, four SRTs and YouTube metadata.
-Txalaparta has Euskara narration; FishTank and native apps use English
-narration. All landscape captions are optional. Web demos end with their online URL
+Txalaparta has only the original stereo instrument sound, without voiceover;
+FishTank and native apps use English narration. All landscape captions are optional. Web demos end with their online URL
 in the spoken script, not a native plug-in availability claim. This is browser emulation, not an actual
 Android/iOS device test. The browser uses a clean temporary profile.
 
@@ -424,7 +424,7 @@ the biography section. Historical sources are listed in the YouTube description.
 
 ## Output
 
-- `<App>-demo-hybrid.mp4`: 1080p video, actual stereo output, narration over the full-height app image (Alba in English, or HiTZ StyleTTS2 Maider in Euskara for Txalaparta) and real stereo instrument audio. No explanatory subtitles are burned into horizontal videos. A visible www.ixi-audio.net URL appears for the final five seconds. The whole interface is kept at its original aspect ratio.
+- `<App>-demo-hybrid.mp4`: 1080p video, actual stereo output, English narration over the full-height app image (except Txalaparta, which has no narration) and real stereo instrument audio. No explanatory subtitles are burned into horizontal videos. A visible www.ixi-audio.net URL appears for the final five seconds. The whole interface is kept at its original aspect ratio.
 - `<App>-demo-en.srt`, `-es.srt`, `-is.srt`, `-eu.srt`: selectable subtitles in English, Spanish, Icelandic and Basque with shared timestamps.
 - `YouTube.txt`: title and description.
 - `thumbnail-preview.jpg`: real frame from the video.
@@ -917,26 +917,18 @@ be audible. Pre-policy captures must be recorded once again because they
 may include the desktop Txalaparta app. The original raw capture stays intact.
 
 
-## Current horizontal format: narrated, selectable subtitles only
+## Current horizontal format: selectable subtitles, narration except Txalaparta
 
-All new landscape demos (including ixi-history) use Alba (`en_GB-alba-medium`) in English. Txalaparta uses Basque via HiTZ StyleTTS2 with the female Maider reference by default; Antton and the legacy Aholab VITS/Piper engines remain alternatives. No explanatory text is burned into the video. Only the canonical URL `www.ixi-audio.net` appears over the final five seconds. Four translated SRTs are aligned to the actual voice and uploaded as optional tracks, including the narrated language. Vertical demos, including Txalaparta's existing short, are unchanged.
+All new landscape demos (including ixi-history) use Alba (`en_GB-alba-medium`) in English, **except Txalaparta**, which uses only its real stereo instrument sound. No explanatory text is burned into the video. Only the canonical URL `www.ixi-audio.net` appears over the final five seconds. Four translated SRTs follow the actual voice for narrated demos and the recorded scenes for Txalaparta. All are optional tracks. Vertical demos, including Txalaparta's existing short, are unchanged.
 
-Install the English voice once, in your existing virtual environment, and install the separate StyleTTS2 environment for Txalaparta:
+Install the English voice once in your existing virtual environment:
 
 ```sh
 python -m pip install piper-tts huggingface_hub
 ./setup-voices.sh --english-only
-./setup-styletts.sh
 ```
 
-This downloads models outside the repository; local inference subsequently uses no API. The following commands are for the former Aholab VITS engine, not StyleTTS2. You may try its voices at https://aholab.ehu.eus/DNN/TTS/ . To use VITS Antton:
-
-```sh
-./setup-voices.sh --basque-only --basque-voice antton
-IXI_BASQUE_ENGINE=aholab IXI_AHOTTS_VOICE=antton ./record-demo.sh txalaparta
-```
-
-For an already installed Basque Piper voice use `IXI_BASQUE_PIPER_MODEL=/absolute/path/model.onnx`. The legacy Aholab engine uses its official Linux x86-64 executable and ONNX model from https://github.com/hitz-zentroa/aHoTTS ; `IXI_AHOTTS_DIR` overrides its location. Official model credits appear in generated YouTube metadata. Alba can be overridden with `IXI_ENGLISH_VOICE_MODEL`.
+This downloads models outside the repository; local inference subsequently uses no API. Alba can be overridden with `IXI_ENGLISH_VOICE_MODEL`. No Basque speech model is required for recording Txalaparta.
 
 ```sh
 ./record-demo.sh all
@@ -944,49 +936,29 @@ For an already installed Basque Piper voice use `IXI_BASQUE_PIPER_MODEL=/absolut
 ./record-demo.sh ixi-history
 ```
 
-The recorder synthesizes the script before starting capture, then extends a scene if it is too short for natural-speed speech. The voice is mixed after capture with smooth instrument ducking. Source stereo sound, final fade, four SRTs and metadata are retained. The final SRTs follow the spoken intervals; the old scene timings remain in diagnostics if recovery is needed. A previously burned subtitle cannot be cleanly removed from full-height video: record again for this format. Historical overlay previews/conversions remain separate and do not provide this new format. No upload is performed automatically.
+For narrated demos, the recorder synthesizes the script before starting capture, then extends a scene if it is too short for natural-speed speech. The voice is mixed after capture with smooth instrument ducking. Source stereo sound, final fade, four SRTs and metadata are retained. The final SRTs follow the spoken intervals for narrated apps; Txalaparta retains the scene timings. The scene timings remain in diagnostics if recovery is needed. A previously burned subtitle cannot be cleanly removed from full-height video: record again for this format. Historical overlay previews/conversions remain separate and do not provide this new format. No upload is performed automatically.
 
-### Default Basque narration for Txalaparta: HiTZ StyleTTS2
-
-The selected default is StyleTTS2 with Maider. It uses a different synthesis
-architecture from Aholab VITS, with the official Maider/Antton reference recordings.
-Listen to examples at https://huggingface.co/HiTZ/StyleTTS2-eu before choosing.
-
-```bash
-./setup-styletts.sh
-./styletts-demo.sh maider
-./styletts-demo.sh antton
-```
-
-The audition WAVs are in `outputs/voice-tests/`. Use `--text "Kaixo!"`
-and `--output /path/to/another.wav` for another audition. The setup downloads
-the official code and weights into
-`~/.local/share/ixi-demo-recorder/styletts2/` (override with `IXI_STYLETTS_ROOT`),
-with its own Python environment. It needs internet and substantial disk space
-for PyTorch and model weights. CPU inference is experimental and may be slow.
-If your system Python lacks compatible wheels, use an installed compatible
-interpreter, e.g. `./setup-styletts.sh --python python3.12` on a fresh setup
-directory. The upstream dependencies may require compiler tools on Linux.
-
-Record a horizontal Txalaparta demo with the selected default:
-
-```bash
-./record-demo.sh txalaparta
-```
-
-Set `IXI_STYLETTS_SPEAKER=antton` for the other StyleTTS2 speaker. To return to
-Aholab VITS use `IXI_BASQUE_ENGINE=aholab`. English and vertical videos
-are unaffected. The model is loaded once for all narration cues before capture.
-No models, auditions or videos are committed or uploaded by these commands.
-
-#### Use pre-generated Txalaparta speech on a slow connection
-
-A matching cue archive generated with `python export_txalaparta_voice.py txalaparta-styletts2-maider.zip` contains only the spoken WAVs and manifest, not neural weights. Extract it into:
+### Txalaparta: remove voiceover from an existing recording
 
 ```sh
-mkdir -p ~/.local/share/ixi-demo-recorder/styletts2/cues/maider
-unzip /path/to/txalaparta-styletts2-maider.zip -d ~/.local/share/ixi-demo-recorder/styletts2/cues/maider
+./record-demo.sh txalaparta --no-voiceover
+```
+
+This reuses the latest completed landscape video, copies its exact encoded
+picture, and replaces the mixed soundtrack with the same run's verified clean
+`diagnostics/app-audio.m4a` or retained duration-matched raw capture. It restores
+the original scene subtitle intervals if the matching scene diagnostics exist;
+otherwise the existing synchronized delivery SRTs are retained. The original
+run stays intact and a new package appears in `outputs/publication/txalaparta/`.
+No new capture, voice synthesis or automatic upload is performed. If the clean
+sound was not retained, the command refuses to use the narrated mix; record
+one new demo instead:
+
+```sh
 ./record-demo.sh txalaparta
 ```
 
-With a complete matching archive, no model installation or remote API is required. Each cue is selected by the hash of its exact current spoken text; a changed or missing cue requires the installed model rather than silently using different speech. English and vertical videos remain unaffected.
+The existing Basque voice tools (`setup-styletts.sh`, `styletts-demo.sh`,
+`export_txalaparta_voice.py`, or explicit `narrate-demo.sh txalaparta` previews)
+are still available for experimentation, but production recording and recovery
+no longer invoke them.

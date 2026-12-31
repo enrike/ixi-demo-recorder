@@ -1,4 +1,4 @@
-"""Txalaparta online — portrait mobile viewport and permanent Euskara subtitles."""
+"""Txalaparta online — portrait mobile viewport, optional multilingual subtitles, instrument audio only."""
 from engine.captions import INTRO
 from engine.web import WebRecorder
 import json
@@ -31,7 +31,7 @@ TRANSLATIONS={
 
 class TxalapartaRecorder(WebRecorder):
     app_name='Txalaparta';version='online';url='https://enrike.ixi-audio.net/Txalaparta/'
-    mobile=True;size=(390,844);baked_language='eu'
+    mobile=True;size=(390,844);baked_language='eu';voiceover=False
     title='Txalaparta — Txalapartari birtuala | ixi audio'
     description=('Txalaparta: zure esaldiak entzun, ikasi eta erantzuten dituen web-aplikazioa. Demo honetan mugikorraren pantaila emulatua eta aplikazioaren txalapartari birtuala erabiltzen dira, zuzeneko moduan.\n\nTxalaparta listens, learns and replies to your phrases. This demo uses a mobile browser emulation and the built-in virtual player in direct mode, not a physical microphone.\n\nhttps://enrike.ixi-audio.net/Txalaparta/\nhttps://github.com/enrike/Txalaparta\n')
     translations=TRANSLATIONS;thumbnail_caption=C06

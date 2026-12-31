@@ -327,6 +327,7 @@ def main():
     overlays.add_argument('--refresh-audio',action='store_true',help='Record short clean performances for only missing history instruments')
     overlays.add_argument('--history-clip',action='store_true',help='Record one short un-narrated full-interface performance for history, without rendering a social video')
     overlays.add_argument('--montage',nargs='?',const='latest',help='Add real app cutaways to an existing narrated ixi-history without recording again')
+    overlays.add_argument('--no-voiceover',nargs='?',const='latest',help='Re-use a finished Txalaparta video with its original instrument-only stereo sound')
     overlays.add_argument('--upgrade-layout',nargs='?',const='latest',help='Convert an older band-layout video into a new full-height upload-ready run; supports all and all-web')
     overlays.add_argument('--overlay-separated',nargs='?',const='latest',help='Test permanent primary subtitles higher up, with room below for player translations')
     overlays.add_argument('--overlay-selectable',nargs='?',const='latest',help='Test a full-height picture with four selectable subtitle tracks and no permanent text')
@@ -340,6 +341,15 @@ def main():
     p.add_argument('--recover',nargs='?',const='latest',help='Finish a saved complete capture after a rendering error; use latest or a run directory')
     p.add_argument('--internal',action='store_true',help=argparse.SUPPRESS)
     a=p.parse_args()
+    if a.no_voiceover is not None:
+        if a.app!='txalaparta' or a.binary or a.vertical or a.output or a.soundtrack or a.recover is not None or a.internal or a.self_test or a.hybrid_from or a.normalize_video or a.stills_from is not None:
+            p.error('Use txalaparta --no-voiceover [latest or original run directory].')
+        try:
+            from engine.txalaparta_no_voice import convert
+            folder=convert(ROOT/'outputs',a.no_voiceover)
+            prepare_publication(a.app,folder)
+        except (ValueError,OSError,RuntimeError,subprocess.SubprocessError) as err:p.error(str(err))
+        return
     if a.refresh_audio:
         if a.app!='ixi-history' or a.binary or a.vertical or a.output or a.soundtrack or a.recover is not None or a.internal or a.self_test or a.hybrid_from or a.normalize_video or a.stills_from is not None:
             p.error('Use ixi-history --refresh-audio without other options.')
@@ -445,7 +455,7 @@ def main():
     if a.internal:
         rec=cls(bin,folder,soundtrack) if soundtrack else cls(bin,folder)
         rec.history_clip=a.history_clip
-        if not a.vertical and not getattr(cls,'audio_only',False):rec.narration_messages=scene_messages(mod,cls)
+        if not a.vertical and not getattr(cls,'audio_only',False) and cls.voiceover:rec.narration_messages=scene_messages(mod,cls)
         rec.run()
         if not a.vertical and not getattr(cls,'audio_only',False):
             try:prepare_publication(a.app,folder)
