@@ -33,15 +33,16 @@ def partial_cues(diagnostic,prefix,expected):
         except (OSError,ValueError,TypeError,KeyError):pass
     try:candidates.append(read_srt(diagnostic/f'{prefix}-en.srt'))
     except (OSError,ValueError):pass
+    completed=len(expected)-len(CLOSING_LENGTHS)
     for cues in candidates:
         try:
-            keep=[[float(a),float(b),text] for a,b,text in cues[:COMPLETE_SCENES]]
-            if len(keep)!=COMPLETE_SCENES or [c[2] for c in keep]!=expected[:COMPLETE_SCENES]:continue
+            keep=[[float(a),float(b),text] for a,b,text in cues[:completed]]
+            if len(keep)!=completed or [c[2] for c in keep]!=expected[:completed]:continue
             if any(not (math.isfinite(a) and math.isfinite(b) and 0<=a<b) for a,b,_ in keep):continue
             if abs(keep[0][0])>.01 or any(abs(x[1]-y[0])>.05 for x,y in zip(keep,keep[1:])):continue
             return keep
         except (TypeError,ValueError):pass
-    raise ValueError('The first 19 scene timings are missing or incomplete; keep the partial capture and its diagnostics.')
+    raise ValueError(f'The first {completed} scene timings are missing or incomplete; keep the partial capture and its diagnostics.')
 
 
 def ff(*args):
@@ -61,12 +62,19 @@ def recover_late_history(raw,diagnostic,prefix,expected,error):
     """
     raw=Path(raw);diagnostic=Path(diagnostic)
     require_music_free_master(diagnostic)
-    if len(expected)!=21 or not late_network_failure(error):
+    if len(expected) not in (21,22) or not late_network_failure(error):
         raise ValueError('This partial capture did not fail during the last two history scenes.')
-    cues=partial_cues(diagnostic,prefix,expected)
+    try:cues=partial_cues(diagnostic,prefix,expected)
+    except ValueError:
+        from apps.ixi_history import C02B
+        if len(expected)!=22 or expected[2]!=C02B:raise
+        expected=expected[:2]+expected[3:]
+        cues=partial_cues(diagnostic,prefix,expected)
+    completed=len(expected)-len(CLOSING_LENGTHS)
+    shift=len(expected)-21
     end=cues[-1][1];duration=media_duration(raw)
     if duration<end-1.5:
-        raise ValueError('The actual partial video ends before the 19 completed scenes.')
+        raise ValueError('The actual partial video ends before all completed scenes.')
     # The scene clock starts just before FFmpeg captures its first frame.
     # Leave a small guard in the long nineteenth scene so an error page
     # appearing at the next navigation cannot survive the recovered cut.
@@ -79,7 +87,7 @@ def recover_late_history(raw,diagnostic,prefix,expected,error):
     # Chapters 14 and 15 contain the genuine website home and software pages.
     # Sample near their ends, well after navigation has settled.
     sources={name: max(cues[index][0]+.5,cues[index][1]-2.)
-             for name,index in (('software',14),('home',13))}
+             for name,index in (('software',14+shift),('home',13+shift))}
     output=diagnostic/'recovered-closing.mkv'
     total_frames=cutoff_frames+sum(CLOSING_LENGTHS)*FPS
     with tempfile.TemporaryDirectory(prefix='.history-recover-',dir=diagnostic) as work:
@@ -101,10 +109,10 @@ def recover_late_history(raw,diagnostic,prefix,expected,error):
             raise RuntimeError('Recovered video did not contain every expected frame; original kept.')
         candidate.replace(output)
     start=cutoff
-    for seconds,text in zip(CLOSING_LENGTHS,expected[COMPLETE_SCENES:]):
+    for seconds,text in zip(CLOSING_LENGTHS,expected[completed:]):
         cues.append([start,start+seconds,text]);start+=seconds
     (diagnostic/'history-recovery.json').write_text(json.dumps(
-        {'original':str(raw),'completed_scenes':COMPLETE_SCENES,'cutoff_seconds':cutoff,
+        {'original':str(raw),'completed_scenes':completed,'cutoff_seconds':cutoff,
          'closing_stills_from_seconds':sources,'closing_lengths':list(CLOSING_LENGTHS)},indent=2)+'\n')
-    print(f'Recovered {COMPLETE_SCENES} complete history scenes; closing rebuilt from real earlier frames: {output}',flush=True)
+    print(f'Recovered {completed} complete history scenes; closing rebuilt from real earlier frames: {output}',flush=True)
     return output,cues

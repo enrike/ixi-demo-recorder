@@ -10,6 +10,7 @@ from datetime import datetime
 from .captions import NARRATED_LAYOUT, read_srt, stamp, END_URL
 from .history_audio import audio_activity, closest_offset, write_bed
 from .history_assets import LIVE_IXIQUARKS_CACHE
+from .history_bausola import chapter_cues
 from .history_policy import POLICY_FILE, is_mobile_txalaparta, require_music_free_master
 
 FPS=30
@@ -164,7 +165,8 @@ def fishtank_listening_window(path):
 
 def plan_cuts(cues,length,available):
     """Use long, unique real shots, keeping the first line and final URL."""
-    if len(cues)!=21:raise ValueError('History montage expects the current 21-scene documentary.')
+    credit=cues[2] if len(cues)==22 else None
+    cues=chapter_cues(cues)
     cuts=[];used=set()
     def add(number,shots,first,last,min_seconds=5.,max_seconds=11.):
         choices=[entry for entry in shots if entry[0] in available and str(available[entry[0]][0]) not in used]
@@ -207,8 +209,16 @@ def plan_cuts(cues,length,available):
         # Cover the full opening sentence and at least the reported 0–2s banner.
         opening_start=max(3.2,opening_start)
         add(1,INTRO_SITE,0.,opening_start,1.,20.)
-    opening_end=min(30.,cues[3][0]-.5,length-6)
-    add(1,OPENING,opening_start,opening_end,5.,8.)
+    # Reserve the added spoken credit for the actual residency archive/card,
+    # rather than painting unrelated early-app footage over it. Keep the
+    # established chapter numbering and extend the absolute opening limit.
+    extra=(credit[1]-credit[0]+.6) if credit else 0.
+    opening_end=min(30.+extra,cues[3][0]-.5,length-6)
+    if credit:
+        add(1,OPENING,opening_start,min(opening_end,credit[0]-.18),5.,8.)
+        add(1,OPENING,max(opening_start,credit[1]+.35),opening_end,5.,8.)
+    else:
+        add(1,OPENING,opening_start,opening_end,5.,8.)
     # Old website masters still contain the original chapter ordering.
     # Their pictures may be refreshed but their speech cannot be moved or
     # re-pronounced without regenerating the narrated master.
@@ -686,7 +696,7 @@ def edit_existing(requested='latest'):
     srt=original_tracks(old)
     if not all(p.is_file() for p in srt) or not (old/'YouTube.txt').is_file():raise ValueError('Original metadata or subtitles are missing.')
     cues=read_srt(srt[0])
-    if len(cues)==21 and cues[14][2].startswith('Rebuilt in C++/JUCE'):
+    if chapter_cues(cues)[14][2].startswith('Rebuilt in C++/JUCE'):
         print('This older master still has the old pronunciation and spoken order. Run ./record-demo.sh ixi-history once for the revised narration and closing sequence.',flush=True)
     dest=base/(datetime.now().strftime('%Y%m%d-%H%M%S')+'-montage')
     dest.mkdir(parents=True,exist_ok=False)
@@ -696,9 +706,15 @@ def edit_existing(requested='latest'):
         # Keep a reusable original alongside every new edit, including when
         # the user moves or renames the output folder.
         from .history_revision import revise_history_master
+        from .history_bausola import insert_credit, update_metadata
         revised_source,revised_tracks=revise_history_master(source,srt,diag)
-        master=save_website_base(revised_source,diag)
-        if revised_source!=source:revised_source.unlink()  # the independently retained master owns the exact data
+        expanded,expanded_tracks=insert_credit(revised_source,revised_tracks,diag)
+        master=save_website_base(expanded,diag)
+        # The independently retained master owns the exact data. Never delete
+        # the user's source, only temporary revisions created in this run.
+        for temporary in {revised_source,expanded}-{source}:
+            temporary.unlink()
+        revised_tracks=expanded_tracks
         saved=preserve_tracks(revised_tracks,diag)
         cues=read_srt(saved[0])
         from .history_classics import ensure_classics
@@ -706,8 +722,9 @@ def edit_existing(requested='latest'):
         cuts=montage(master,video,cues,demos_root(),diag/'history-montage.json',strict_audio=True)
         removed=json.loads((diag/'history-montage.json').read_text())['removed_pauses']
         write_montage_tracks(saved,dest,removed)
-        for p in [old/'YouTube.txt',old/'diagnostics/landscape-layout.json',old/'diagnostics'/POLICY_FILE]:
-            shutil.copyfile(p,(diag if p.suffix=='.json' else dest)/p.name)
+        for p in [old/'diagnostics/landscape-layout.json',old/'diagnostics'/POLICY_FILE]:
+            shutil.copyfile(p,diag/p.name)
+        (dest/'YouTube.txt').write_text(update_metadata((old/'YouTube.txt').read_text(encoding='utf-8')),encoding='utf-8')
         ff('-ss',f'{cuts[len(cuts)//2]["start_frame"]/FPS+0.5:.3f}','-i',video,'-frames:v','1',dest/'thumbnail-preview.jpg')
     except Exception:
         shutil.rmtree(dest)

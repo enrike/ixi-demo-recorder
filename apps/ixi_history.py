@@ -10,6 +10,8 @@ from engine.history_site import site_content, goto, navigate_body, scroll_conten
 from engine.history_policy import write_history_policy
 
 C02="ixi audio began in London in 2000, founded by Enrike Hurtado and Thor Magnusson."
+C02B="Soon afterwards, David Bausola joined the collective, helping shape its identity and website, promote its work and organise its first three-month artistic residency at The Media Centre in Huddersfield in 2002."
+BAUSOLA_DESCRIPTION="David Bausola joined shortly afterwards, helping shape ixi’s identity and website, promote its work and organise its first artistic residency at The Media Centre in Huddersfield in 2002."
 C03="The early laptop music scene inspired a search for new ways to play computers."
 C04="Instead of copying existing instruments, ixi explored graphics, movement and sound as instruments."
 C05="From 2001 onwards, experimental tools such as Lauki, SpinDrum and Slicer appeared."
@@ -33,6 +35,7 @@ C21="Explore the software and its history at www.ixi-audio.net."
 TRANSLATIONS={
     INTRO:["ixi audio es un proyecto de software musical experimental e investigación artística.","ixi audio er verkefni á sviði tilraunakennds tónlistarhugbúnaðar og listrænna rannsókna.","ixi audio musika-software esperimentala eta ikerketa artistikoa uztartzen dituen proiektua da."],
     C02:["ixi audio nació en Londres en 2000, fundado por Enrike Hurtado y Thor Magnusson.","ixi audio varð til í London árið 2000, stofnað af Enrike Hurtado og Thor Magnusson.","ixi audio Londresen sortu zuten 2000. urtean Enrike Hurtadok eta Thor Magnusson-ek."],
+    C02B:["Poco después se incorporó al colectivo David Bausola, quien contribuyó a definir su identidad, desarrollar su web, difundir su trabajo y organizar su primera residencia artística, de tres meses, en The Media Centre de Huddersfield en 2002.","Skömmu síðar gekk David Bausola til liðs við hópinn og tók þátt í að móta ásýnd hans og vefsíðu, kynna verk hans og skipuleggja fyrstu þriggja mánaða vinnudvöl hópsins í The Media Centre í Huddersfield árið 2002.","Handik gutxira David Bausola elkartu zen kolektibora, haren nortasuna eta webgunea garatzen, lana zabaltzen eta lehen hiru hilabeteko egonaldi artistikoa antolatzen laguntzeko, Huddersfieldeko The Media Centre-n, 2002an."],
     C03:["La escena de música con portátiles de aquella época inspiró la búsqueda de nuevas formas de tocar el ordenador.","Tölvutónlistarsenan á þessum árum vakti leit að nýjum leiðum til að leika á tölvur.","Garai hartako ordenagailu bidezko musikak ordenagailua jotzeko modu berriak bilatzera bultzatu zituen."],
     C04:["En lugar de copiar instrumentos existentes, ixi exploró los gráficos, el movimiento y el sonido como instrumentos.","Í stað þess að líkja eftir eldri hljóðfærum kannaði ixi myndrænt viðmót, hreyfingu og hljóð.","Lehendik zeuden tresnak kopiatu beharrean, ixi-k irudiak, mugimendua eta soinua esploratu zituen musika-tresna gisa."],
     C05:["A partir de 2001 aparecieron herramientas experimentales como Lauki, SpinDrum y Slicer.","Frá 2001 komu fram tilraunatæki á borð við Lauki, SpinDrum og Slicer.","2001etik aurrera Lauki, SpinDrum eta Slicer bezalako tresna esperimentalak agertu ziren."],
@@ -61,8 +64,8 @@ class IxiHistoryRecorder(WebRecorder):
     closing_url_margin=HISTORY_URL_MARGIN
     audio_options={'target_lufs':-23.0,'maximum_true_peak':-6.0}
     title='ixi audio — 25 years of experimental musical instruments (2001–2026)'
-    description=('A short history of ixi audio, founded in London in 2000 by Enrike Hurtado and Thor Magnusson. From early graphic instruments and the many workshops at universities and art institutions, OSC libraries and tools for Python, Pure Data and SuperCollider, to ixiQuarks, ixi lang, independent artistic research and the 2026 software revival. Recorded from the actual website and its archives. Historical reconstructions and current applications remain experimental. Plug-in formats vary by platform (AU is macOS-only).\n\n'
-                 'https://www.ixi-audio.net/\nhttps://nime.org/proc/nime2005_magnusson/\nhttps://www.buchsenhausen.at/en/fellow/ixi-software-enrike-hurtado-und-thor-magnusson/\nhttps://www.ixi-audio.net/txalaparta/digital/index_es.html\nhttps://thormagnusson.github.io/threnoscope/\nhttps://users.sussex.ac.uk/~thm21/\nhttps://www.sonicwriting.org/blog/sonicwriting\nhttps://www.bloomsbury.com/uk/sonic-writing-9781501313868/\nhttps://www.ixi-audio.net/content/download/ixiquarks/videos.html\nhttps://iil.is/\nhttps://enrike.ixi-audio.net/\n')
+    description=('A short history of ixi audio, founded in London in 2000 by Enrike Hurtado and Thor Magnusson. '+BAUSOLA_DESCRIPTION+' From early graphic instruments and the many workshops at universities and art institutions, OSC libraries and tools for Python, Pure Data and SuperCollider, to ixiQuarks, ixi lang, independent artistic research and the 2026 software revival. Recorded from the actual website and its archives. Historical reconstructions and current applications remain experimental. Plug-in formats vary by platform (AU is macOS-only).\n\n'
+                 'https://www.ixi-audio.net/\nhttps://nime.org/proc/nime2005_magnusson/\nhttps://www.druh.co.uk/current.html\nhttps://www.ixi-audio.net/content/archive/2001_2004.html\nhttps://www.buchsenhausen.at/en/fellow/ixi-software-enrike-hurtado-und-thor-magnusson/\nhttps://www.ixi-audio.net/txalaparta/digital/index_es.html\nhttps://thormagnusson.github.io/threnoscope/\nhttps://users.sussex.ac.uk/~thm21/\nhttps://www.sonicwriting.org/blog/sonicwriting\nhttps://www.bloomsbury.com/uk/sonic-writing-9781501313868/\nhttps://www.ixi-audio.net/content/download/ixiquarks/videos.html\nhttps://iil.is/\nhttps://enrike.ixi-audio.net/\n')
     translations=TRANSLATIONS;thumbnail_caption=C16
 
     def __init__(self,url,folder,soundtrack=None):
@@ -112,7 +115,8 @@ class IxiHistoryRecorder(WebRecorder):
 
     def perform(self):
         self.begin('02-origins',C02);self.navigate('content/about.html');self.hold(9);self.end_scene()
-        self.begin('03-laptop',C03);self.scroll(220);self.hold(9);self.end_scene()
+        self.begin('02b-bausola',C02B);self.archive('2001_2004');self.highlight('Huddersfield rocks!');self.hold(19);self.end_scene()
+        self.begin('03-laptop',C03);self.navigate('content/about.html');self.scroll(220);self.hold(9);self.end_scene()
         self.begin('04-interface',C04);self.navigate('content/software.html');self.hold(10);self.end_scene()
         self.begin('05-first-instruments',C05);self.body('content/body_software_lauki.html');self.highlight('Earlier version');self.hold(5);self.body('content/body_software_spindrum.html');self.highlight('Earlier version');self.hold(5);self.body('content/body_software_slicer.html');self.highlight('Earlier version');self.hold(5);self.end_scene()
         self.begin('06-workshops',C06);self.archive('2001_2004');self.hold(5);self.scroll(350);self.hold(6);self.end_scene()
@@ -177,4 +181,4 @@ class IxiHistoryRecorder(WebRecorder):
 def self_test(folder):
     assert IxiHistoryRecorder.size==(1024,600)
     assert IxiHistoryRecorder.baked_language=='en'
-    assert len(TRANSLATIONS)==21
+    assert len(TRANSLATIONS)==22

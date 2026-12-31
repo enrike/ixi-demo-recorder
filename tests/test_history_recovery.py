@@ -48,6 +48,13 @@ class HistoryRecoveryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'first 19'):
                 partial_cues(p,'history',MESSAGES)
 
+    def test_new_credit_keeps_all_twenty_completed_scenes(self):
+        from apps.ixi_history import C02B
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t);messages=MESSAGES[:2]+[C02B]+MESSAGES[2:]
+            (p/'partial-cues.json').write_text(json.dumps([[i,i+1,messages[i]] for i in range(20)]))
+            self.assertEqual([cue[2] for cue in partial_cues(p,'history',messages)],messages[:20])
+
     def test_future_closing_is_offline(self):
         source=Path(__file__).resolve().parents[1]/'apps/ixi_history.py'
         tree=ast.parse(source.read_text())

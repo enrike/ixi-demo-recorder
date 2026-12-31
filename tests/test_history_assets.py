@@ -142,6 +142,7 @@ class HistoricalAssetTests(unittest.TestCase):
         method=next(n for n in ast.walk(tree) if isinstance(n,ast.FunctionDef) and n.name=='perform')
         calls=[n.args[1].id for n in ast.walk(method) if isinstance(n,ast.Call)
                and isinstance(n.func,ast.Attribute) and n.func.attr=='begin']
-        self.assertEqual(len(calls),20)
+        self.assertEqual(len(calls),21)
+        self.assertEqual(calls[:3],['C02','C02B','C03'])
         self.assertEqual(calls[-3:],['C20','C15','C21'])
         self.assertEqual(len(set(calls)),len(calls))

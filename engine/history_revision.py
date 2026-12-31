@@ -4,6 +4,7 @@ import json
 import tempfile
 
 from .captions import media_duration, read_srt, stamp
+from .history_bausola import chapter_cues
 from .narration import make_narration, standard_synth, ffmpeg, video_hash, probe
 
 OLD_WORDS = {
@@ -33,16 +34,19 @@ def revise_history_master(source, tracks, diagnostic, synth=None):
     diagnostic = Path(diagnostic)
     tracks = list(map(Path, tracks))
     cues = [read_srt(path) for path in tracks]
-    if len(cues) != 4 or any(len(c) != 21 for c in cues):
-        raise ValueError('Expected four matching 21-scene history tracks.')
+    if len(cues) != 4 or any(len(c) != len(cues[0]) for c in cues):
+        raise ValueError('Expected four matching history tracks.')
+    chapter_cues(cues[0])
+    shift=len(cues[0])-21
+    workshop,backyard,txalaparta=(5+shift,8+shift,9+shift)
     if any([x[:2] for x in c] != [x[:2] for x in cues[0]] for c in cues[1:]):
         raise ValueError('History language track timings disagree.')
-    new_words = {5:C06, 8:C09, 9:C10}
-    changed = [i for i, old in OLD_WORDS.items() if cues[0][i][2] == old]
+    new_words = {workshop:C06, backyard:C09, txalaparta:C10}
+    changed = [i+shift for i, old in OLD_WORDS.items() if cues[0][i+shift][2] == old]
     source_diag=Path(source).parent
     if source_diag.name!='diagnostics':source_diag=source_diag/'diagnostics'
     pronounced=current_history_pronunciation(source_diag)
-    if cues[0][9][2]==C10 and not pronounced:changed.append(9)
+    if cues[0][txalaparta][2]==C10 and not pronounced:changed.append(txalaparta)
     diagnostic.mkdir(parents=True, exist_ok=True)
     if not changed:
         if pronounced:mark_history_pronunciation(diagnostic)
@@ -80,7 +84,7 @@ def revise_history_master(source, tracks, diagnostic, synth=None):
             raise RuntimeError('Revised narration is not stereo.')
         for i,event in zip(changed,events):
             # Pronunciation-only change must retain the original written text.
-            translations=[cue[i][2] for cue in cues] if i==9 else [new_words[i],*TRANSLATIONS[new_words[i]]]
+            translations=[cue[i][2] for cue in cues] if i==txalaparta else [new_words[i],*TRANSLATIONS[new_words[i]]]
             for cue,text in zip(cues,translations):
                 cue[i]=[event['start'],event['end'],text]
         # All language tracks share the same new exact audio timings.
@@ -94,6 +98,6 @@ def revise_history_master(source, tracks, diagnostic, synth=None):
     (diagnostic/'history-narration-revision.json').write_text(json.dumps({
         'source':str(source),'revised_scenes':[i+1 for i in changed],
         'events':events},indent=2)+'\n')
-    if pronounced or 9 in changed:mark_history_pronunciation(diagnostic)
+    if pronounced or txalaparta in changed:mark_history_pronunciation(diagnostic)
     print('Updated only revised narration scenes '+', '.join(str(i+1) for i in changed)+'; original pictures retained.',flush=True)
     return final,revised
