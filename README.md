@@ -571,6 +571,14 @@ You review and publish them yourself in YouTube Studio.
    restricted permissions and refreshed when possible. A Google testing
    OAuth configuration may require renewed consent periodically.
 
+### Compare local subtitle versions (no account access)
+
+```sh
+python3 audit_subtitles.py
+```
+
+This read-only audit checks the four SRTs adjacent to every completed horizontal application demo in `outputs/`. It excludes the history documentary, raw history clips and social portrait videos. It reports exact subtitle matches, changed text or segmentation, and the maximum start/end timing shift in each language, along with render folder names and MP4 durations. The newest run is the comparison reference, not a claim that it was the video uploaded on YouTube. Once the actual published render is identified, use `python3 audit_subtitles.py --app lauki --reference lauki=RUN_FOLDER` to compare with that exact run. The report never connects to YouTube, asks for credentials, modifies files, or uploads anything.
+
 ### Use
 
 To check the latest completed horizontal recording without any network,
