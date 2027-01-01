@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from apps.tutorial_text import ORDER, SCENES, TRANSLATIONS
-from apps.tutorial_previous import PREVIOUS_EN
+from apps.tutorial_previous import PREVIOUS_EN, PREVIOUS_COMMON_EN
 from apps.tutorial import TutorialLaukiGeometry, top_controls, TAKES
 from engine.tutorial import encode_part, load_take, offset_cues, take_paths, revise_narration, latest_complete, copy_takes, BASE_TAKES, PREFIX, recover_common
 from engine.tutorial_marks import ease_points
@@ -153,6 +153,27 @@ class TutorialTests(unittest.TestCase):
                 self.assertFalse(take_paths(extended,'lauki-common')[0].exists())
                 with self.assertRaises(ValueError):
                     latest_complete(root,tuple(ORDER))
+
+    def test_old_spanish_narration_cue_is_corrected_without_recording(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d);app='lauki-common'
+            raw,m=take_paths(folder,app)
+            raw.parent.mkdir(parents=True)
+            raw.touch()
+            keys=ORDER[app]
+            cues=[[i*15,(i+1)*15,PREVIOUS_COMMON_EN.get(k,SCENES[k][2])] for i,k in enumerate(keys)]
+            m.write_text(json.dumps({'app':app,'source':'native-tutorial','duration':len(keys)*15,'scenes':cues}))
+            with patch('engine.tutorial.media_duration',return_value=len(keys)*15):
+                _,revised,_=load_take(folder,app)
+            idx=keys.index('mute_lock')
+            self.assertEqual(revised[idx][:2],cues[idx][:2])
+            self.assertTrue(revised[idx][2].startswith('Where ixi items have Mute and Lock'))
+            self.assertNotEqual(cues[idx][2],revised[idx][2])
+            write_captions(revised,folder,'test',TRANSLATIONS)
+            self.assertEqual(read_srt(folder/'test-en.srt')[idx][2],revised[idx][2])
+            self.assertEqual(read_srt(folder/'test-es.srt')[idx][2],PREVIOUS_COMMON_EN['mute_lock'])
+            for lang in ('en','es','is','eu'):
+                self.assertEqual(read_srt(folder/f'test-{lang}.srt')[idx][:2],revised[idx][:2])
 
     def test_completed_common_recovery_with_silent_settings(self):
         for audible_seconds,accepted in ((7,True),(1,False)):

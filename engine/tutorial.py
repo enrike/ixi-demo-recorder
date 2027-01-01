@@ -12,7 +12,7 @@ import sys
 import tempfile
 
 from apps.tutorial_text import ORDER, SCENES, TRANSLATIONS
-from apps.tutorial_previous import PREVIOUS_EN
+from apps.tutorial_previous import PREVIOUS_EN, PREVIOUS_COMMON_EN
 from engine.audio import normalization_plan, write_report
 from engine.captions import LANDSCAPE_FILTER, media_duration, write_captions
 from engine.history_montage import end_card_png
@@ -53,6 +53,8 @@ def validate_cues(app,cues,duration):
     expected=[[SCENES[k][2] for k in ORDER[app]]]
     if all(k in PREVIOUS_EN for k in ORDER[app]):
         expected.append([PREVIOUS_EN[k] for k in ORDER[app]])
+    if app=='lauki-common':
+        expected.append([PREVIOUS_COMMON_EN.get(k,SCENES[k][2]) for k in ORDER[app]])
     if ([c[2] for c in cues] not in expected
         or abs(cues[0][0])>.01 or
         any(not 0<=a<b<=duration+.001 for a,b,_ in cues) or

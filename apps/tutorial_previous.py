@@ -42,3 +42,7 @@ PREVIOUS_EN = {'intro': 'Welcome to the ixi audio instruments. This tutorial sho
  'help': 'Hide the panel for a clear view of the field. V opens full screen and Escape returns to '
          'the normal view. Help, or the H key, explains the shortcuts and the instrument-specific '
          'controls. You can now explore the individual tutorials.'}
+
+# Exact text stored by the earlier extended tutorial; the English cue was
+# mistakenly written in Spanish. Accept its old recording, not its narration.
+PREVIOUS_COMMON_EN = {'mute_lock': 'Cuando los elementos de ixi tienen Mute y Lock, puedes silenciarlos o protegerlos sin eliminarlos. Al seleccionar varios elementos, el control de volumen conserva sus niveles relativos.'}
