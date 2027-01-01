@@ -522,3 +522,20 @@ All normal horizontal captures now pre-synthesize the actual script using Piper 
 - 2027-01-01: Reviewed all 24 tutorial English cues. Corrected the Mute/Lock chapter, whose two English sentences were mistakenly Spanish; also corrected the mixed Basque/Spanish opening of its Spanish translation. Exact prior cue text is recognized when reusing the completed extended capture, so `--revise-narration latest` regenerates the corrected English voice and four SRTs with the original footage.
 
 - 2027-01-01: Drafted the six instrument-specific tutorials (Lauki, Slicer, SpinDrum, StockSynth, GrainBox, Clinamen); excluded SHELL, ixi lang, FishTank and Txalaparta as requested. Each storyboard pairs measured-duration targets and real visible actions with explicit EN/ES/IS/EU language labels. Checked against native documentation, not the old web prototypes; capture automation and local rehearsal still pending. See storyboards/tutorials/README.md.
+
+
+### Clinamen instrument tutorial — first native profile (2027-01-01)
+
+- `./record-demo.sh clinamen-tutorial` is separate from `clinamen` and
+  `ixi-tutorial`. The latter two remain unchanged in behavior.
+- Reads the labelled storyboard directly; 32 sentence-level EN/ES/IS/EU
+  cues mapped to native actions, with exact pre-synthesized English WAVs
+  retained for natural-speed narration, cursor/focus overlays and measured
+  chapter audio. The reference native interface labels the isolation control
+  **Solo**, not Isolate; all four scripts for this tutorial now name it Solo.
+- Uses the real JUCE app and a locally generated neutral sample, no soundtrack.
+  Finishes with six seconds of flat logo/URL and actual native audio fade.
+- Offline action, language, geometry and render tests passed. No native binary,
+  Xvfb or JACK available in this workspace: first user-side rehearsal needed.
+  Do not claim the recording was visually or aurally verified yet.
+- Other five specific tutorials remain script-only until this pilot is reviewed.

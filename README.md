@@ -113,13 +113,36 @@ requires all three takes.
 To get the revised gestures and highlights, record a fresh run; older takes have no annotation log. See the
 [storyboard and rehearsal limitations](storyboards/ixi-tutorial.md).
 
-## Instrument-specific tutorials (storyboards)
+## Instrument-specific tutorials
 
 Six separate practical teaching scripts build on the general tutorial: Lauki,
 Slicer, SpinDrum, StockSynth, GrainBox and Clinamen. Each uses real instrument
 actions, English narration and four explicitly labelled subtitle tracks (EN,
 ES, IS, EU). See the [tutorial series and all six scripts](storyboards/tutorials/README.md).
-These are scripts for later capture automation, not replacements for the demo profiles.
+The first native recording profile is Clinamen (reference interface: 0.1.1,
+revision 15a3c66). It is separate from the promotional demos and general tutorial:
+
+```sh
+./record-demo.sh clinamen-tutorial --self-test
+./record-demo.sh clinamen-tutorial
+```
+
+As with the other profiles, activate the existing Python virtual environment
+first and use the usual native executable discovery (or supply a binary as the
+second argument). The result is a separate run in
+`outputs/clinamen-tutorial/<timestamp>/` and a matching publication package in
+`outputs/publication/clinamen-tutorial/`. No upload is performed. If rendering
+fails after a complete capture, use
+`./record-demo.sh clinamen-tutorial --montage <run-directory>` to reuse it;
+`--resume <run-directory>` retries recording only if no complete take exists.
+The exact English voice clips used for measuring the capture are retained in
+diagnostics and reused for the mix. Four selectable sentence-level SRTs share
+the actual speech times. Native stereo audio is checked by chapter, including the
+end-card source; the last six seconds show the logo and URL with real audio fading.
+
+The five other instrument-specific scripts are ready for later capture
+automation. The Clinamen profile has offline checks but still needs a real
+native rehearsal on the user's Linux machine.
 
 ## Record
 

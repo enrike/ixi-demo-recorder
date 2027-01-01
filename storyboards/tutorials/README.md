@@ -15,4 +15,4 @@ Each timed chapter contains a specific real-interface action and four explicitly
 
 Production: horizontal full-size capture, visible eased cursor, temporary halo and focus brackets, real stereo instrument sound, no background music, no hard-coded captions. Short listening holds after a meaningful sonic change; omit listening holds on unchanged screens. Finish with the flat ixi logo and black URL, no additional narration. Use only cleared test sounds. Existing demo and general-tutorial recording commands are unchanged.
 
-Status: **scripts only**; dedicated native automation and recording will be implemented and rehearsed later. Version-specific gestures must be checked against the actual installed binary before recording; never substitute a vertical or browser recording.
+Status: **Clinamen is implemented for a first native rehearsal** using `./record-demo.sh clinamen-tutorial`. The other five remain scripts only. Version-specific gestures must be checked against the actual installed binary before recording; never substitute a vertical or browser recording.

@@ -92,13 +92,14 @@ def recover_common(folder):
     return True
 
 
-def encode_part(source,target,limit,report_path,marks=None,intro_title=False):
+def encode_part(source,target,limit,report_path,marks=None,intro_title=False,outro_card=None,outro_seconds=6):
     """Integer-frame boundaries; PCM intermediate prevents AAC priming at cuts."""
     # Reserve two frames for timestamp rounding; never freeze a missing tail.
     frames=math.floor(limit*FPS)-2
     if frames<=0:raise ValueError('Tutorial footage too short.')
     seconds=frames/FPS
-    fades=f'afade=t=in:st=0:d=0.12,afade=t=out:st={max(0,seconds-.18):.6f}:d=0.18'
+    fade=2.0 if outro_card else .18
+    fades=f'afade=t=in:st=0:d=0.12,afade=t=out:st={max(0,seconds-fade):.6f}:d={fade}'
     audio,report=normalization_plan(source,fades)
     vf='setpts=PTS-STARTPTS'
     if marks is not None:
@@ -112,12 +113,20 @@ def encode_part(source,target,limit,report_path,marks=None,intro_title=False):
         # output directories with spaces and punctuation.
         vf+=",ass="+ass.name
     vf+=','+LANDSCAPE_FILTER+',fps=30'
-    if intro_title:
+    if isinstance(intro_title,str):
+        vf+=",drawtext=font='DejaVu Sans':text='"+intro_title+"':fontsize=44:fontcolor=white:box=1:boxcolor=black@0.72:boxborderw=12:x=(w-tw)/2:y=70:enable='lt(t,5)'"
+    elif intro_title:
         vf+=",drawtext=font='DejaVu Sans':text='ixi audio - General tutorial':fontsize=44:fontcolor=white:box=1:boxcolor=black@0.72:boxborderw=12:x=(w-tw)/2:y=70:enable='lt(t,5)'"
         vf+=",drawtext=font='DejaVu Sans':text='Common features of the native ixi instruments':fontsize=30:fontcolor=white:box=1:boxcolor=black@0.72:boxborderw=9:x=(w-tw)/2:y=134:enable='lt(t,5)'"
 
+    picture=['-map','0:v:0','-vf',vf]
+    if outro_card:
+        if seconds<=outro_seconds:raise ValueError('Tutorial footage too short for end card.')
+        picture=['-i',outro_card.resolve(),'-filter_complex_threads','1','-filter_complex',
+                 f"[0:v]{vf}[app];[app][1:v]overlay=enable='gte(t,{seconds-outro_seconds:.9f})'[picture]",
+                 '-map','[picture]']
     run('ffmpeg','-hide_banner','-loglevel','error','-y','-i',source.resolve(),
-        '-map','0:v:0','-map','0:a:0','-vf',vf,
+        *picture,'-map','0:a:0',
         '-af','aresample=48000:async=1:first_pts=0,'+audio+',apad',
         '-t',f'{seconds:.9f}','-frames:v',frames,
         '-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p',

@@ -1,0 +1,75 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from apps.tutorial_clinamen import ClinamenTutorial, CHAPTERS, ROWS, TRANSLATIONS, card_geometry, slider_point, cluster
+from apps.clinamen_native import Geometry
+from engine.instrument_storyboard import load_storyboard
+from engine.instrument_tutorial import load_capture, load_voice, OUTRO
+from engine.captions import read_srt, write_captions
+from engine.tutorial import encode_part
+from engine.history_montage import end_card_png
+from engine.util import run
+
+class InstrumentTutorialTest(unittest.TestCase):
+    def test_sentences_and_actions(self):
+        actions=object.__new__(ClinamenTutorial).scene_actions()
+        self.assertEqual([a[0] for a in actions],[r[0] for r in ROWS])
+        self.assertEqual(len(actions),32)
+        self.assertEqual(len(TRANSLATIONS),len(ROWS))
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d)
+            cues=[[i*5,i*5+4,row[0]] for i,row in enumerate(ROWS)]
+            write_captions(cues,folder,'test',TRANSLATIONS)
+            for index,lang in enumerate(('en','es','is','eu')):
+                self.assertEqual([c[2] for c in read_srt(folder/f'test-{lang}.srt')],[r[index] for r in ROWS])
+    def test_voice_manifest_keeps_the_english_slot(self):
+        with tempfile.TemporaryDirectory() as d:
+            diag=Path(d);voice=diag/'prepared-voice';voice.mkdir()
+            (voice/'000.wav').write_bytes(b'test data')
+            rows=[ROWS[0]]
+            data={'language':'en','credit':'test','rows':[{'text':rows[0][0],'clip':'000.wav'}]}
+            path=diag/'prepared-voice.json';path.write_text(json.dumps(data))
+            synth,_=load_voice(diag,rows)
+            synth(rows[0][0],diag/'copy.wav')
+            self.assertEqual((diag/'copy.wav').read_bytes(),b'test data')
+            data['rows'][0]['text']=rows[0][1]
+            path.write_text(json.dumps(data))
+            with self.assertRaises(ValueError):load_voice(diag,rows)
+
+    def test_geometry(self):
+        for size in [(1288,984),(1260,750)]:
+            g=Geometry(100,10,*size)
+            for card,offset in [('motion',59),('plate',101),('source',208)]:
+                x,y=slider_point(g,card,offset,.5,card=='source')
+                self.assertTrue(g.panel_x<x<g.ex+g.ew and g.ay<y<g.ay+g.ah)
+            for i in range(5):
+                x,y=g.point(cluster(g,i))
+                self.assertTrue(g.ax<x<g.panel_x and g.ay<y<g.ay+g.ah)
+    def test_capture_validation(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d);diag=folder/'diagnostics';diag.mkdir()
+            cues=[[i*5,(i+1)*5,r[0]] for i,r in enumerate(ROWS)]
+            duration=len(cues)*5+OUTRO+1
+            data={'app':'clinamen-tutorial','source':'native-instrument-tutorial','duration':duration,'scenes':cues}
+            manifest=diag/'tutorial-cues.json';manifest.write_text(json.dumps(data))
+            (diag/'tutorial-marks.json').write_text('{}')
+            with patch('engine.instrument_tutorial.media_duration',return_value=duration):
+                self.assertEqual(load_capture(folder)[1],cues)
+                data['scenes'][-1][2]=ROWS[-1][1]
+                manifest.write_text(json.dumps(data))
+                with self.assertRaises(ValueError):load_capture(folder)
+    def test_end_card_preserves_stereo_and_frames(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d);src=folder/'test.mkv';dest=folder/'result.mkv'
+            run('ffmpeg','-hide_banner','-loglevel','error','-y','-f','lavfi','-i','color=gray:s=320x240:r=30:d=3',
+                '-f','lavfi','-i','sine=frequency=997:sample_rate=48000:duration=3',
+                '-c:v','libx264','-pix_fmt','yuv420p','-ac','2','-c:a','pcm_s16le',src)
+            seconds=encode_part(src,dest,3,folder/'report.json',intro_title='Clinamen - instrument tutorial',
+                                outro_card=end_card_png(folder),outro_seconds=1)
+            self.assertGreater(seconds,2.9)
+            # encode_part checks exact video frame count and stereo audio.
+            self.assertTrue(dest.is_file())
+
+if __name__=='__main__':unittest.main()

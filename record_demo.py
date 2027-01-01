@@ -317,6 +317,10 @@ def upgrade_finished_layout(name, requested='latest'):
 
 
 def main():
+    if len(sys.argv)>1 and sys.argv[1]=='clinamen-tutorial':
+        from engine.instrument_tutorial import main as instrument_tutorial_main
+        instrument_tutorial_main(sys.argv[2:],binary_for)
+        return
     if len(sys.argv)>1 and sys.argv[1]=='ixi-tutorial':
         from engine.tutorial import main as tutorial_main
         tutorial_main(sys.argv[2:],binary_for)
