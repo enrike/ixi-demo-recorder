@@ -120,6 +120,27 @@ class InstrumentTutorialTest(unittest.TestCase):
         for p in (g.slot(0,4),g.quad((0,.5)),g.quad((.65,.23)),g.point((.82,.31))):
             self.assertTrue(g.ax<p[0]<g.ax+g.aw and g.ay<p[1]<g.ay+g.ah)
 
+    def test_shell_edits_recorded_start_handle(self):
+        from apps.tutorial_shell import Geometry, ShellTutorial
+        take=object.__new__(ShellTutorial)
+        take.geo=Geometry(250,30,1288,984)
+        take.pos=[(.13,.47),(.3,.4),(.4485,.5667)]
+        for name in ('select','move','x','walk_pointer','ctrl','hold',
+                     'highlight','drag','settle','snapshot'):
+            setattr(take,name,Mock())
+        take.record_path()
+        start=take.geo.point(take.pos[2])
+        self.assertEqual(take.walk_pointer.call_args_list[0].args[0],start)
+        self.assertEqual(take.walk_pointer.call_args_list[-1].args[1],start)
+        take.enable_path_edit()
+        take.edit_path()
+        take.highlight.assert_called_once_with(start)
+        take.drag.assert_called_once_with(start,take.geo.point((.53,.73)),1.6)
+        self.assertEqual([c.args for c in take.ctrl.call_args_list],
+                         [('edit_paths',),('edit_paths',)])
+        self.assertEqual([c.args for c in take.snapshot.call_args_list],
+                         [('recorded-path-handles',),('edited-recorded-path',)])
+
     def test_shell_preparation_uses_no_removed_card(self):
         take=object.__new__(tutorial_class('shell'))
         take.layout=Path('/tmp/shell.json')

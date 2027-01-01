@@ -1,6 +1,6 @@
 # SHELL — instrument tutorial: looping and resampling
 Source: [SHELL](https://github.com/enrike/Shell), native 0.1.0 development interface, updated points and grouped Shape card. [Common controls](../ixi-tutorial.md).
-Target: 4:45. Start from the supplied guitar session with empty buffers, and fill them from the supplied recording via the real JACK input. The original session and audio are not modified.
+Target: 4:58. Start from the supplied guitar session with empty buffers, and fill them from the supplied recording via the real JACK input. The original session and audio are not modified.
 
 ## 00:00–00:45 | Record the eight buffers
 **Action:** Load the supplied saved arrangement before filming, with buffers empty. Select Input 1, use beats temporarily, start sampling from the guitar recording, wait for the eight slots to fill the shapes, stop, then select and inspect a sounding buffer.
@@ -37,33 +37,33 @@ Target: 4:45. Start from the supplied guitar session with empty buffers, and fil
 - **IS:** Hver lykkja getur spilast áfram, afturábak eða til skiptis í báðar áttir með Mirror. Beat og Bar samstilla upphaf hverrar endurtekningar við taktinn og skilja eftir þögn ef þörf krefur. Í Free hefst hver lykkja aftur um leið og henni lýkur, svo ólík tónhæð getur fært lykkjurnar úr takti.
 - **EU:** Begizta bakoitza aurrerantz, atzerantz edo bi noranzkoak txandakatuz erreproduzi daiteke Mirror moduarekin. Beat eta Bar aukerek errepikapen bakoitzaren hasiera pultsuarekin edo konpasarekin sinkronizatzen dute, behar denean isilunea utziz. Free moduan begizta bakoitza amaitzean berriz hasten da, eta afinazio desberdinek begiztak desfasatu ditzakete.
 
-## 02:35–03:01 | Record a movement
-**Action:** Hold Control and drag shape three along a short path. Let it repeat, then inspect its movement controls.
-- **EN:** Hold Control while you drag a shape to record its movement. Release the mouse and the path repeats automatically, changing both pan and pitch. The Speed control changes how quickly the path is repeated, and Clear movement removes it.
-- **ES:** Mantén pulsada la tecla Control mientras arrastras una figura para grabar su movimiento. Suelta el ratón y la trayectoria se repite automáticamente, cambiando tanto el panorama como la afinación. El control Speed cambia la velocidad de repetición de la trayectoria y Clear movement la elimina.
-- **IS:** Haltu Control niðri meðan þú dregur form til að taka upp hreyfingu þess. Slepptu músinni og ferillinn endurtekur sig sjálfkrafa og breytir bæði víðómsstöðu og tónhæð. Speed stýrir hraða ferilsins og Clear movement fjarlægir hann.
-- **EU:** Mantendu Control sakatuta figura bat arrastatzen duzun bitartean haren mugimendua grabatzeko. Askatu sagua eta ibilbidea automatikoki errepikatzen da, panorama eta afinazioa aldatuz. Speed kontrolak ibilbidearen errepikapen-abiadura aldatzen du eta Clear movement aukerak hura ezabatzen du.
+## 02:35–03:14 | Record and edit a movement
+**Action:** Hold Control and drag shape three along a short path. Let it repeat, activate Edit Paths, highlight the solid start point, drag it to reshape the path while the shape keeps moving, exit Edit Paths, then inspect Speed and Clear movement.
+- **EN:** Hold Control while you drag a shape to record its movement. Release the mouse and the path repeats automatically, changing both pan and pitch. Activate Edit Paths, or press E, to reveal the control points; the solid point marks the start. Drag a point to reshape the path without changing its timing or stopping the motion, then exit Edit Paths. The Speed control changes how quickly the path is repeated, and Clear movement removes it.
+- **ES:** Mantén pulsada la tecla Control mientras arrastras una figura para grabar su movimiento. Suelta el ratón y la trayectoria se repite automáticamente, cambiando tanto el panorama como la afinación. Activa Edit Paths, o pulsa E, para mostrar los puntos de control; el punto relleno marca el inicio. Arrastra un punto para modificar la trayectoria sin cambiar sus tiempos ni detener el movimiento y sal de Edit Paths. El control Speed cambia la velocidad de repetición de la trayectoria y Clear movement la elimina.
+- **IS:** Haltu Control niðri meðan þú dregur form til að taka upp hreyfingu þess. Slepptu músinni og ferillinn endurtekur sig sjálfkrafa og breytir bæði víðómsstöðu og tónhæð. Virkjaðu Edit Paths eða ýttu á E til að birta stýripunktana; fyllti punkturinn merkir upphafið. Dragðu punkt til að breyta ferlinum án þess að breyta tímasetningu hans eða stöðva hreyfinguna og farðu svo úr Edit Paths. Speed stýrir hraða ferilsins og Clear movement fjarlægir hann.
+- **EU:** Mantendu Control sakatuta figura bat arrastatzen duzun bitartean haren mugimendua grabatzeko. Askatu sagua eta ibilbidea automatikoki errepikatzen da, panorama eta afinazioa aldatuz. Aktibatu Edit Paths edo sakatu E kontrol-puntuak ikusteko; puntu beteak hasiera adierazten du. Arrastatu puntu bat ibilbidea aldatzeko, haren denborak aldatu edo mugimendua gelditu gabe, eta irten Edit Paths modutik. Speed kontrolak ibilbidearen errepikapen-abiadura aldatzen du eta Clear movement aukerak hura ezabatzen du.
 
-## 03:01–03:35 | The sampling sequence
+## 03:14–03:48 | The sampling sequence
 **Action:** Highlight the sequence, extend slot one by two beats, disable slot two, adjust BPM and briefly select bars before returning to beats.
 - **EN:** The sequence at the top determines the length of new recordings, not the length of the loops already stored in the shapes. Drag a square down to record for more beats. Right-click a slot to switch it off or on. Drag the tempo value vertically to change the sampling tempo. Switch from beats to bars for recordings four times as long at the same tempo.
 - **ES:** La secuencia de arriba determina la duración de las nuevas grabaciones, no la de los bucles ya almacenados en las figuras. Arrastra un cuadrado hacia abajo para grabar durante más pulsos. Haz clic derecho en una casilla para desactivarla o activarla. Arrastra verticalmente el valor del tempo para cambiar el tempo del muestreo. Cambia de pulsos a compases para obtener grabaciones cuatro veces más largas con el mismo tempo.
 - **IS:** Runan efst ákvarðar lengd nýrra upptakna, ekki lengd lykkjanna sem þegar eru geymdar í formunum. Dragðu ferning niður til að taka upp í fleiri slög. Hægrismelltu á reit til að slökkva eða kveikja á honum. Dragðu tempógildið lóðrétt til að breyta hraða sýnatökunnar. Skiptu úr slögum í takta til að fá fjórfalt lengri upptökur á sama hraða.
 - **EU:** Goiko sekuentziak grabazio berrien luzera zehazten du, ez figuretan dagoeneko gordetako begiztena. Arrastatu karratua beherantz pultsu gehiagotan grabatzeko. Egin eskuineko klik laukian hura desaktibatzeko edo aktibatzeko. Arrastatu tempoaren balioa bertikalki laginketaren tempoa aldatzeko. Aldatu pultsuetatik konpasetara tempo berean lau aldiz luzeago grabatzeko.
 
-## 03:35–04:15 | Protect sounds and resample
+## 03:48–04:28 | Protect sounds and resample
 **Action:** Protect six buffers, leaving two free for resampling. Select Shell output, show Overdub without enabling it, start sampling and stop after new loops arrive.
 - **EN:** Protect keeps a buffer from being overwritten when sampling; we keep six of our guitar loops. Select the output of SHELL as the recording source to sample the instrument itself. With Overdub enabled, new audio is layered onto an existing buffer instead of replacing it. When sampling is active, each completed recording goes to the next unprotected shape. Stop sampling once the new loops have joined the mix.
 - **ES:** Protect impide que se sobrescriba un buffer durante el muestreo; conservamos seis de nuestros bucles de guitarra. Selecciona la salida de SHELL como fuente de grabación para muestrear el propio instrumento. Con Overdub activado, el audio nuevo se superpone al del buffer en lugar de sustituirlo. Mientras el muestreo está activo, cada grabación completada pasa a la siguiente figura sin proteger. Detén el muestreo cuando los nuevos bucles se hayan incorporado a la mezcla.
 - **IS:** Protect verndar hljóðminni gegn yfirskrift við sýnatöku; við höldum sex gítarlykkjum. Veldu úttak SHELL sem upptökugjafa til að taka sýni úr hljóðfærinu sjálfu. Með Overdub virkt bætist nýtt hljóð við hljóðminnið í stað þess að koma í stað gamla hljóðsins. Þegar sýnataka er virk fer hver fullgerð upptaka í næsta óvarða form. Stöðvaðu sýnatökuna þegar nýju lykkjurnar hafa bæst við hljóðblönduna.
 - **EU:** Protect aukerak buffer bat laginketan gainidaztea eragozten du; gure sei gitarra-begizta gordetzen ditugu. Hautatu SHELLen irteera grabazio-iturri gisa instrumentua bera lagintzeko. Overdub aktibatuta, audio berria bufferrean dagoenari gehitzen zaio, hura ordezkatu beharrean. Laginketa aktibo dagoenean, amaitutako grabazio bakoitza babestu gabeko hurrengo figurara doa. Gelditu laginketa begizta berriak nahasketan sartu direnean.
 
-## 04:15–04:39 | Play the new material
+## 04:28–04:52 | Play the new material
 **Action:** Move one newly recorded shape, then listen with the stable protected loops and moving shape.
 - **EN:** The recording has become another loop that we can move and transform like all the others. Combine the original sounds, delayed copies and recorded movements to create a texture that evolves over time.
 - **ES:** La grabación se ha convertido en otro bucle que podemos mover y transformar como todos los demás. Combina los sonidos originales, las copias retardadas y los movimientos grabados para crear una textura que evoluciona con el tiempo.
 - **IS:** Upptakan er orðin að annarri lykkju sem við getum fært og mótað eins og hinar. Sameinaðu upprunalegu hljóðin, tafin afrit og upptökur af hreyfingum til að skapa hljóðáferð sem þróast með tímanum.
 - **EU:** Grabazioa beste begizta bat bihurtu da, gainerakoak bezala mugitu eta eralda dezakeguna. Konbinatu jatorrizko soinuak, kopia atzeratuak eta grabatutako mugimenduak denborarekin garatzen den testura bat sortzeko.
 
-## 04:39–04:45 | End
+## 04:52–04:58 | End
 **Action:** Flat ixi logo and URL; real sound fades. No narration.

@@ -621,3 +621,14 @@ All normal horizontal captures now pre-synthesize the actual script using Piper 
   protected during resampling. Revised EN/ES/IS/EU and geometry/actions for
   the supplied arrangement; target 4:45. Offline tests passed. Native JACK
   playback and actual UI capture still require the owner's Linux build.
+
+### SHELL tutorial — edit recorded paths (2027-01-01)
+
+- Expanded the movement chapter: record a path away from the points editor,
+  show Edit Paths (E), highlight the solid starting control point, drag it
+  to a new position while motion continues, and exit path editing. The
+  explanation distinguishes path geometry from timing; Speed and Clear
+  movement remain covered. Revised all four languages and target to 4:58.
+- Uses the same supplied guitar and session, with native audio and no Scenes.
+  The actual edited path is marked by before/after diagnostic screenshots.
+  Native capture still needs verification on the installed Shell build.

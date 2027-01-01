@@ -83,7 +83,7 @@ class ShellTutorial(InstrumentTake,FoldingCards,Recorder):
         ('select_points','add_point','move_point','second_point'),
         ('point_volume','remove_point','point_chance','point_fill'),
         ('loop_direction','loop_sync','loop_free'),
-        ('record_path','path_listen','path_controls'),
+        ('record_path','path_listen','enable_path_edit','edit_path','path_controls'),
         ('show_sequence','extend_slot','toggle_slot','tempo','sequence_units'),
         ('protect','output_source','show_overdub','sample','stop_sample'),
         ('new_loop','final_mix'),
@@ -188,7 +188,11 @@ class ShellTutorial(InstrumentTake,FoldingCards,Recorder):
     def loop_free(self):
         self.ctrl('loop_start');self.settle()
     def record_path(self):
-        self.select(2);a=self.shape(2);b=self.geo.point((.27,.72));c=self.geo.point((.27,.48))
+        # Keep the trajectory clear of the points editor at the top left.
+        self.select(2);a=self.shape(2);b=self.geo.point((.66,.72));c=self.geo.point((.69,.49))
+        # The first recorded sample is the solid start handle, independent
+        # of how the native path simplifier chooses the other handles.
+        self.path_start=a
         self.move(a);self.x('keydown','Control_L')
         try:
             self.x('mousedown',1)
@@ -197,6 +201,15 @@ class ShellTutorial(InstrumentTake,FoldingCards,Recorder):
             finally:self.x('mouseup',1)
         finally:self.x('keyup','Control_L')
     def path_listen(self):self.settle(2)
+    def enable_path_edit(self):
+        self.ctrl('edit_paths');self.hold(.7)
+        self.highlight(self.path_start)
+        self.snapshot('recorded-path-handles')
+    def edit_path(self):
+        self.drag(self.path_start,self.geo.point((.53,.73)),1.6)
+        self.settle(2)
+        self.snapshot('edited-recorded-path')
+        self.ctrl('edit_paths');self.hold(.5)
     def path_controls(self):self.show('speed');self.show('clear_move')
     def show_sequence(self):
         self.key('Escape');self.highlight(self.geo.slot(0,self.beats[0]))
