@@ -113,6 +113,14 @@ requires all three takes.
 To get the revised gestures and highlights, record a fresh run; older takes have no annotation log. See the
 [storyboard and rehearsal limitations](storyboards/ixi-tutorial.md).
 
+## Instrument-specific tutorials (storyboards)
+
+Six separate practical teaching scripts build on the general tutorial: Lauki,
+Slicer, SpinDrum, StockSynth, GrainBox and Clinamen. Each uses real instrument
+actions, English narration and four explicitly labelled subtitle tracks (EN,
+ES, IS, EU). See the [tutorial series and all six scripts](storyboards/tutorials/README.md).
+These are scripts for later capture automation, not replacements for the demo profiles.
+
 ## Record
 
 Point the recorder at the standalone binary from the appropriate release:
