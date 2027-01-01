@@ -17,6 +17,11 @@ def dummy(text,path):
 
 @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'),'FFmpeg required')
 class NarrationTests(unittest.TestCase):
+    def test_wav_spoken_as_wave(self):
+        self.assertEqual(speech_text('Rec WAV records a WAV file.'),'reck wave records a wave file.')
+        self.assertEqual(speech_text('Rec WAV','eu'),'Rec WAV')
+        self.assertEqual(speech_text('waveform WAVs'), 'waveform WAVs')
+
     def test_timing(self):
         with tempfile.TemporaryDirectory() as t:
             p=Path(t)/'voice.wav'

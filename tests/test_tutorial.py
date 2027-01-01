@@ -154,6 +154,17 @@ class TutorialTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     latest_complete(root,tuple(ORDER))
 
+    def test_old_copy_scene_requires_new_common_take(self):
+        # Do not narrate a new menu demonstration over old footage that did
+        # not show either of the menus.
+        app='lauki-common'
+        cues=[[i*15,(i+1)*15,SCENES[k][2]] for i,k in enumerate(ORDER[app])]
+        index=ORDER[app].index('copy_items')
+        cues[index][2]='Another common gesture is dragging with the right mouse button to copy a sound to another item. Add Shift, where supported, to copy its other settings too, without moving the destination.'
+        from engine.tutorial import validate_cues
+        with self.assertRaises(ValueError):
+            validate_cues(app,cues,len(cues)*15)
+
     def test_old_spanish_narration_cue_is_corrected_without_recording(self):
         with tempfile.TemporaryDirectory() as d:
             folder=Path(d);app='lauki-common'

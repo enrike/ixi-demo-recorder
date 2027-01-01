@@ -16,7 +16,7 @@ Target: around seven to eight minutes, with deliberate, eased mouse movements an
 | Lauki | Save a session, move a pad, re-import the saved session |
 | Lauki | Load a simple original graphic score, adjust visibility and hide guides |
 | Lauki (additional take) | Shared workflow overview; common keyboard shortcuts and recording locations |
-| Lauki (additional take) | Real external audio-file drag; right-drag copy sound and Shift-right-drag copy all |
+| Lauki (additional take) | Real external audio-file drag; item and empty-field context menus; right-drag copy sound and Shift-right-drag copy all |
 | Lauki (additional take) | Mute and Lock; relative group volume |
 | Lauki (additional take) | Rearrange cards using the native grip |
 | Lauki (additional take) | The four common presets, preserving sample library |

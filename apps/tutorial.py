@@ -445,6 +445,12 @@ class TutorialLaukiCommon(TutorialLauki):
 
     def copy_items(self):
         self.key('Escape')
+        # Contrast an item menu and a field menu without executing either.
+        self.click(self.pad('B'),3);self.hold(3.2);self.key('Escape')
+        points=[self.geo.pad((x,y)) for x in (-.82,-.60,-.36,-.12,.12,.36,.60,.82)
+                for y in (-.82,-.60,-.36,-.12,.12,.36,.60,.82)]
+        point=self.empty_field_point(points,[self.pad(k) for k in self.pos],clearance=80)
+        self.click(point,3);self.hold(4);self.key('Escape')
         self.right_drag(self.pad('B'),self.pad('C'))
         self.click_pad('C');self.hold(1)
         self.right_drag(self.pad('B'),self.pad('D'),all_settings=True)

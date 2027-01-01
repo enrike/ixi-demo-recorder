@@ -561,3 +561,10 @@ All normal horizontal captures now pre-synthesize the actual script using Piper 
   away from recent clicks. General Lauki tutorial uses the same shortcut.
   Promotional demos and existing renders remain unchanged; new gesture capture
   is required to see the revision.
+
+- English TTS now says Rec WAV as “reck wave” and WAV as “wave” while
+  retaining original labels in all subtitles. The extra Lauki common-workflows
+  take now demonstrates item and empty-field right-click menus before copying.
+  Old common-workflows captures are intentionally not reused for this new
+  visual demonstration; `ixi-tutorial --extend latest` can reuse the two
+  original takes and record only the revised common section.
