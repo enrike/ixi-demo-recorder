@@ -41,6 +41,11 @@ class LaukiTutorial(InstrumentTake,LaukiRecorder):
         # momentary pads provide a controlled sweep, F is empty for resampling.
         pads['G'].update(sample=pads['E']['sample'],name='Glass',loop=False,gate=True)
         pads['E']['loop']=False
+        # The resampled sound has already passed through master gain once.
+        # Avoid attenuating it another 14 dB. H remains an untouched loop
+        # for the final chapter, independent of all earlier toggle gestures.
+        pads['F'].update(volumeDb=-4,loop=True,gate=False)
+        pads['H'].update(volumeDb=-7,loop=True,gate=False,loopGap=0,muted=False)
         state['global']['masterVolumeDb']=-9
         self.layout.write_text(json.dumps(state,indent=2))
 
@@ -118,7 +123,12 @@ class LaukiTutorial(InstrumentTake,LaukiRecorder):
         resampled=wait_for(lambda:sorted(self.home.rglob('rec-*.wav')),'Lauki output sample',15)[-1]
         self.verify_sample_audio(resampled);shutil.copy2(resampled,self.diagnostic/'resampled.wav')
         self.card('sampling',False)
-        self.click_pad('A');self.click_pad('B');self.click_pad('F');self.settle(1.2)
+        # With Into selected pad OFF, the native Model arms the recording
+        # for the *next pad clicked*. Stop source loops using the transport,
+        # not pad clicks, so F is the first pad that receives the new sample.
+        self.ctrl('play')
+        self.click_pad('F');self.settle(1.2)
+        self.snapshot('tutorial-resampled-pad')
     def sample_play(self):
         self.select_pad('F')
         x,y=self.controls['region_end']
@@ -126,7 +136,11 @@ class LaukiTutorial(InstrumentTake,LaukiRecorder):
         self.ctrl('reverse');self.settle(1.7)
 
     def perform_gestures(self):
-        self.click_pad('A');self.hold_pad('E',.8);self.hold_pad('E',1.1)
+        # H has not been played or edited by the preceding demonstrations.
+        # Starting it cannot accidentally stop an existing loop on A or B.
+        self.click_pad('H');self.settle(.8)
+        self.hold_pad('E',.8);self.hold_pad('E',1.1)
         self.move_pad('F',(.28,-.38));self.settle()
+        self.snapshot('tutorial-final-playing')
     def perform_end(self):
-        self.move_pad('A',(-.22,.14));self.settle(2)
+        self.move_pad('H',(-.22,.14));self.settle(2)

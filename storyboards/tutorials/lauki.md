@@ -45,14 +45,14 @@ Target: 3:46 (including a six-second logo/URL ending). Prepare three short, dist
 - **EU:** Eremua emanaldia antolatzeko modua ere bada. Sortu pad-ak behar dituzun tokian eta jarri elkarrekin lotutako soinuak gertu. Hautatutako hainbat pad batera mugi ditzakegu, edo pad baten afinazioa blokeatu, panorama nota aldatu gabe aldatzeko.
 
 ## 02:49–03:18 | Resampling as a musical gesture
-**Action:** With two contrasting loops running, record Lauki output into an unused pad using the shared Sampling workflow. Stop two source loops, trigger the captured fragment, then change its region or reverse. Show that this is a new playable sound.
+**Action:** With two contrasting loops running, record Lauki output into an unused pad using the shared Sampling workflow. Stop the source loops with the transport, trigger the captured fragment on F, then change its region or reverse. Show that this is a new playable sound.
 - **EN:** Resampling lets us turn several independent loops into one new sound. Capture the output and play that recording on another pad. Now the earlier combination becomes material we can cut, reverse, transpose and combine with new loops, rather than just a finished performance.
 - **ES:** El remuestreo permite convertir varios bucles independientes en un nuevo sonido. Captura la salida y toca esa grabación en otro pad. La combinación anterior se convierte en material que podemos recortar, invertir, transportar y combinar con nuevos bucles, no solo en una actuación acabada.
 - **IS:** Með endursýnatöku breytum við nokkrum sjálfstæðum lykkjum í eitt nýtt hljóð. Taktu úttakið upp og spilaðu upptökuna á öðrum reit. Fyrri samsetningin verður þá að efniviði sem við getum klippt, spilað aftur á bak, fært í tónhæð og blandað við nýjar lykkjur, fremur en að vera aðeins fullgerður flutningur.
 - **EU:** Berriz laginduz, hainbat begizta independente soinu berri bakar bihur ditzakegu. Grabatu irteera eta jo grabazio hori beste pad batean. Aurreko konbinazioa moztu, alderantzikatu, transposatu eta begizta berriekin konbinatzeko material bihurtzen da, ez amaitutako emanaldi huts.
 
 ## 03:18–03:40 | A short performance
-**Action:** Alternate Gate accents, move a sounding loop, then leave the changed texture audible for a few seconds. Do not introduce new controls.
+**Action:** Start a previously unused loop, alternate Gate accents, move the sounding loops, then leave the changed texture audible for a few seconds. Do not introduce new controls.
 - **EN:** Try combining loops with different gaps, individual notes and short gestures. Lauki lets us compose the relationships between sounds while we play.
 - **ES:** Prueba a combinar bucles con distintos intervalos, notas individuales y gestos breves. Lauki nos permite componer las relaciones entre sonidos mientras tocamos.
 - **IS:** Prófaðu að blanda saman lykkjum með mismunandi bilum, stökum tónum og stuttum hreyfingum. Lauki gerir okkur kleift að semja tengsl hljóðanna meðan við spilum.

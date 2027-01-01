@@ -568,3 +568,11 @@ All normal horizontal captures now pre-synthesize the actual script using Piper 
   Old common-workflows captures are intentionally not reused for this new
   visual demonstration; `ixi-tutorial --extend latest` can reuse the two
   original takes and record only the revised common section.
+
+- Lauki instrument tutorial: first native take reached the final chapter but
+  failed real-audio validation. The 0.5.0 Model source confirms Sampling with
+  Into selected pad off arms the next clicked pad. Stop source loops via
+  transport rather than clicking A/B, then assign/start the recording on F.
+  Give F less extra attenuation and start previously unused looping pad H for
+  the final performance. Keep the chapter and end-card audio checks strict;
+  diagnostic screenshots mark resampled and final playing states.

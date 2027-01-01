@@ -58,6 +58,26 @@ class InstrumentTutorialTest(unittest.TestCase):
                 take.key.assert_called_once_with('Escape')
                 take.click.assert_not_called()
 
+    def test_lauki_resample_and_final_loop_order(self):
+        take=object.__new__(tutorial_class('lauki'))
+        with tempfile.TemporaryDirectory() as d:
+            take.home=take.diagnostic=Path(d)
+            sample=Path(d)/'rec-test.wav'
+            sample.touch()
+            calls=[]
+            for name in ('ctrl','hold','settle','verify_sample_audio','card','click_pad',
+                         'snapshot','hold_pad','move_pad'):
+                setattr(take,name,lambda *args, name=name:calls.append((name,*args)))
+            take.sample_capture()
+            clicked=[c for c in calls if c[0]=='click_pad']
+            self.assertEqual(clicked,[('click_pad','F')])
+            self.assertLess(calls.index(('ctrl','play')),calls.index(('click_pad','F')))
+            calls.clear()
+            take.perform_gestures()
+            take.perform_end()
+            self.assertEqual([c for c in calls if c[0]=='click_pad'],[('click_pad','H')])
+            self.assertIn(('move_pad','H',(-.22,.14)),calls)
+
     def test_voice_manifest_keeps_the_english_slot(self):
         with tempfile.TemporaryDirectory() as d:
             diag=Path(d);voice=diag/'prepared-voice';voice.mkdir()
