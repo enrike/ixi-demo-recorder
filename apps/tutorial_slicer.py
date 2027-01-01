@@ -92,16 +92,24 @@ class SlicerTutorial(InstrumentTake,SlicerRecorder):
         self.focus_field();self.key('space');self.hold(1)
         self.snapshot('tutorial-ready')
 
+    def focus_field(self):
+        # Only required after an inspector interaction. Avoid making a
+        # particular field corner look like a button.
+        candidates=[self.geo.point((x,y)) for x in (.10,.25,.40,.55,.70,.85)
+                    for y in (.10,.25,.40,.55,.70,.85)]
+        occupied=[self.geo.point(p) for p in self.nodes+self.boxes]
+        self.click(self.empty_field_point(candidates,occupied,clearance=45))
+
     def node(self,i,dest):self.field(self.nodes[i],dest);self.nodes[i]=dest
     def box(self,i,dest):self.field(self.boxes[i],dest);self.boxes[i]=dest
     def show_mix(self):self.highlight(self.geo.point(self.boxes[0]))
     def show_nodes(self):
         for p in self.nodes:self.highlight(self.geo.point(p))
     def show_sample(self):self.show('region_end')
-    def mute_others(self):self.focus_field();self.key('2');self.key('3');self.settle()
+    def mute_others(self):self.key('2');self.key('3');self.settle()
     def move_mix(self):
         self.box(0,(.49,.22));self.settle(.7);self.box(0,(.49,.43));self.settle(.8)
-    def restore_mix(self):self.focus_field();self.key('2');self.key('3');self.settle()
+    def restore_mix(self):self.key('2');self.key('3');self.settle()
     def balance(self):self.box(0,(.31,.30));self.settle()
     def white_one(self):self.node(0,(.72,.15))
     def white_two(self):self.highlight(self.geo.point(self.nodes[0]));self.settle()
@@ -118,7 +126,7 @@ class SlicerTutorial(InstrumentTake,SlicerRecorder):
     def more_layers(self):
         self.select_combo('layers',5,8);self.settle(1.4)
         self.focus_field();self.key('5');self.hold(.8);self.key('5')
-    def auto(self):self.focus_field();self.key('a');self.settle(2)
+    def auto(self):self.key('a');self.settle(2)
     def edges(self):self.ctrl('wrap');self.settle(2);self.ctrl('bounce');self.settle(1.1)
     def locks(self):
         self.focus_field();self.key('a') # stop autonomous movement
@@ -138,4 +146,4 @@ class SlicerTutorial(InstrumentTake,SlicerRecorder):
         shutil.copy2(resampled,self.diagnostic/'resampled.wav');self.card('sampling',False)
     def final_white(self):self.node(0,(.35,.17));self.settle()
     def final_black(self):
-        self.node(1,(.32,.81));self.focus_field();self.key('a');self.settle(2)
+        self.node(1,(.32,.81));self.key('a');self.settle(2)

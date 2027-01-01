@@ -121,7 +121,9 @@ class ClinamenTutorial(InstrumentTake, ClinamenRecorder):
         self.click((round(x),y+47))
 
     def deselect(self):
-        self.click(self.geo.point((.035,.035)))
+        # Native shortcut: no click on arbitrary field coordinates, even
+        # when moving circles make their positions unpredictable.
+        self.key('Escape')
 
     def anchor(self,i):
         p=self.pads[i]

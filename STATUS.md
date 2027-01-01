@@ -554,3 +554,10 @@ All normal horizontal captures now pre-synthesize the actual script using Piper 
   publication packages. No changes to the general tutorial or promotional demos.
 - Offline action, caption and render regressions pass; actual native gesture,
   audible results and timings still require one Linux rehearsal per app.
+
+- Tutorial gesture refinement: use native Escape deselection in Lauki, SpinDrum
+  and Clinamen rather than repeatedly clicking the same field corner. GrainBox
+  background toggles and Slicer field-focus clicks choose nearby, clear points
+  away from recent clicks. General Lauki tutorial uses the same shortcut.
+  Promotional demos and existing renders remain unchanged; new gesture capture
+  is required to see the revision.

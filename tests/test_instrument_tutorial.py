@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 from apps.tutorial_clinamen import ClinamenTutorial, CHAPTERS, ROWS, TRANSLATIONS, card_geometry, slider_point, cluster
 from apps.clinamen_native import Geometry
 from engine.instrument_storyboard import load_storyboard, all_rows
@@ -36,6 +36,27 @@ class InstrumentTutorialTest(unittest.TestCase):
                 for index,lang in enumerate(('en','es','is','eu')):
                     self.assertEqual([c[2] for c in read_srt(folder/f'test-{lang}.srt')],[r[index] for r in rows])
                 self.assertEqual(len({r[0] for r in rows}),len(rows))
+
+    def test_background_clicks_vary_and_avoid_objects(self):
+        take=object.__new__(tutorial_class('grainbox'))
+        take.pointer=lambda:(100,100)
+        points=[(100,100),(180,100),(100,180),(180,180),(260,100)]
+        chosen=[take.empty_field_point(points,[(100,100)],36) for _ in range(4)]
+        self.assertEqual(len(set(chosen)),4)
+        self.assertNotIn((100,100),chosen)
+
+    def test_deselect_does_not_click_fixed_corner(self):
+        for app in ('clinamen','spindrum','lauki'):
+            with self.subTest(app=app):
+                take=object.__new__(tutorial_class(app))
+                take.key=Mock();take.click=Mock();take.x=Mock()
+                if app=='lauki':
+                    take.click_pad=Mock()
+                    take.select_pad('A')
+                    take.click_pad.assert_called_once_with('A')
+                else:take.deselect()
+                take.key.assert_called_once_with('Escape')
+                take.click.assert_not_called()
 
     def test_voice_manifest_keeps_the_english_slot(self):
         with tempfile.TemporaryDirectory() as d:

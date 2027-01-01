@@ -27,6 +27,9 @@ class SpinDrumTutorial(InstrumentTake,SpinDrumRecorder):
         ('capture_prepare','capture_new','nested'),
         ('vary_turn','final_phase'),
     )
+    def deselect(self):
+        self.key('Escape')
+
     def prepare_files(self):
         super().prepare_files()
         state=json.loads(self.layout.read_text())
@@ -43,9 +46,9 @@ class SpinDrumTutorial(InstrumentTake,SpinDrumRecorder):
     def show_turn(self):self.show('turn')
     def create_three(self):
         self.create(3,A);self.turn(4);self.settle(.7)
-        self.select(D);self.key('Delete');self.deselect()
+        self.select(D);self.key('Delete')
     def create_four(self):
-        self.deselect();self.load_sound('metal');self.create(4,B);self.turn(4);self.settle()
+        self.load_sound('metal');self.create(4,B);self.turn(4);self.settle()
     def polyrhythm(self):self.settle(2)
     def tempo(self):
         self.show('tempo')
@@ -55,7 +58,7 @@ class SpinDrumTutorial(InstrumentTake,SpinDrumRecorder):
     def change_turn(self):
         self.select(self.b);self.turn(5);self.settle(1.7)
     def create_seven(self):
-        self.deselect();self.load_sound('crackle');self.create(7,C);self.turn(7);self.settle(2)
+        self.load_sound('crackle');self.create(7,C);self.turn(7);self.settle(2)
     def hold_rotation(self):self.hold_spin(self.a,1.15)
     def release_phase(self):self.settle(2)
     def restart_pair(self):
@@ -92,9 +95,9 @@ class SpinDrumTutorial(InstrumentTake,SpinDrumRecorder):
         resampled=wait_for(lambda:sorted(self.home.rglob('rec-*.wav')),'SpinDrum output sample',15)[-1]
         self.verify_sample_audio(resampled);shutil.copy2(resampled,self.diagnostic/'resampled.wav')
         self.card('sampling',False)
-        self.deselect();self.create(2,D);self.select(D);self.select_combo('sample',3,4);self.turn(6);self.settle(1.4)
+        self.create(2,D);self.select(D);self.select_combo('sample',3,4);self.turn(6);self.settle(1.4)
     def nested(self):
         self.deselect();self.select(self.b);self.key('z');self.settle(1.5)
         self.key('z')
     def vary_turn(self):self.deselect();self.select(D);self.turn(4);self.settle(1.5)
-    def final_phase(self):self.hold_spin(self.a,1.2);self.settle(2);self.deselect()
+    def final_phase(self):self.hold_spin(self.a,1.2);self.settle(2)

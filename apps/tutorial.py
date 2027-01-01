@@ -181,6 +181,29 @@ class TutorialTake:
         finally:self.x('mouseup',1)
         self.point_event('pointer',b);self.hold(.35)
 
+    def select_lauki_pad(self,name):
+        # Escape clears the selection without playing/stopping any pads.
+        self.key('Escape')
+        self.x('keydown','Shift_L')
+        try:self.click_pad(name)
+        finally:self.x('keyup','Shift_L')
+
+    def empty_field_point(self, candidates, occupied, clearance=36):
+        """Choose a nearby blank point, avoiding controls and recent clicks.
+
+        All positions are in desktop pixels. Use only a known background
+        action; the caller supplies the current native object positions.
+        """
+        history=getattr(self,'_background_clicks',[])
+        pointer=self.pointer()
+        safe=[p for p in candidates if all(math.dist(p,q)>=clearance for q in occupied)]
+        if not safe:
+            raise RuntimeError('No safe background point in tutorial field.')
+        fresh=[p for p in safe if all(math.dist(p,q)>=55 for q in history[-3:])]
+        point=min(fresh or safe,key=lambda p:math.dist(p,pointer))
+        self._background_clicks=(history+[point])[-3:]
+        return point
+
     def focus_rect(self,x,y,w,h,seconds=3):
         if self.marking():
             t=self.elapsed()
@@ -240,6 +263,9 @@ class TutorialTake:
 class TutorialLauki(TutorialTake,LaukiRecorder):
     geometry_class=TutorialLaukiGeometry
     version='v0.5.0 tutorial'
+
+    def select_pad(self,name):
+        self.select_lauki_pad(name)
 
     def prepare_files(self):
         super().prepare_files()

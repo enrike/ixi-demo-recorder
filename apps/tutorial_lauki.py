@@ -30,6 +30,9 @@ class LaukiTutorial(InstrumentTake,LaukiRecorder):
         ('perform_gestures','perform_end'),
     )
 
+    def select_pad(self,name):
+        self.select_lauki_pad(name)
+
     def prepare_files(self):
         super().prepare_files()
         state=json.loads(self.layout.read_text())

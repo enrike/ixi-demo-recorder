@@ -65,30 +65,37 @@ class GrainBoxTutorial(InstrumentTake,GrainBoxRecorder):
     def reverb_contrast(self):
         self.move_control(7,(.82,.08));self.settle(1.3)
         self.move_control(7,(.82,.48));self.settle(1.3)
+    def background_point(self,space):
+        candidates=[self.geo.point(space,(x,y)) for x in (.12,.28,.44,.60,.76,.88)
+                    for y in (.12,.28,.44,.60,.76,.88)]
+        occupied=[self.geo.point(space,p) for p in self.positions[space]]
+        # 14 px boxes; allowance for grid snapping and pointer margin.
+        return self.empty_field_point(candidates,occupied,clearance=36)
+
     def enable_b(self):
         # B starts off; double-click the empty background, a native action.
-        self.double_click(self.geo.point(1,(.94,.92)));self.ctrl('space_b');self.settle()
+        self.double_click(self.background_point(1));self.ctrl('space_b');self.settle()
     def mix_spaces(self):
         self.move_control(0,(.42,.37),0);self.settle()
         self.move_control(0,(.56,.74),1);self.settle(1.4)
     def tab(self):
-        self.ctrl('space_b');self.click(self.geo.point(1,(.94,.92)))
+        self.ctrl('space_b');self.click(self.background_point(1))
         self.key('Tab');self.hold(.6);self.key('Tab')
     def toggle_b(self):
-        p=self.geo.point(1,(.94,.92))
-        self.double_click(p);self.settle();self.double_click(p);self.settle()
+        self.double_click(self.background_point(1));self.settle()
+        self.double_click(self.background_point(1));self.settle()
     def resample(self):
         self.ctrl('space_b');self.move_control(6,(.68,.27),1)
         self.card('sampling',True)
         resampled=self.record_resample(5)
         shutil.copy2(resampled,self.diagnostic/'resampled.wav');self.card('sampling',False)
     def granulate_new(self):
-        self.double_click(self.geo.point(0,(.94,.92)))
+        self.double_click(self.background_point(0))
         self.move_control(4,(.70,.28),1);self.settle()
         self.move_control(0,(.34,.62),1);self.settle(1.2)
     def listen_new(self):self.move_control(2,(.34,.59),1);self.settle(1.5)
     def position_cloud(self):
-        self.double_click(self.geo.point(0,(.94,.92)))
+        self.double_click(self.background_point(0))
         self.move_control(4,(.46,.28),0);self.settle()
     def density_cloud(self):
         self.move_control(0,(.48,.76),1);self.settle(2)
