@@ -317,9 +317,9 @@ def upgrade_finished_layout(name, requested='latest'):
 
 
 def main():
-    if len(sys.argv)>1 and sys.argv[1]=='clinamen-tutorial':
+    if len(sys.argv)>1 and sys.argv[1] in ('lauki-tutorial','slicer-tutorial','spindrum-tutorial','stocksynth-tutorial','grainbox-tutorial','clinamen-tutorial'):
         from engine.instrument_tutorial import main as instrument_tutorial_main
-        instrument_tutorial_main(sys.argv[2:],binary_for)
+        instrument_tutorial_main(sys.argv[2:],binary_for,sys.argv[1].removesuffix('-tutorial'))
         return
     if len(sys.argv)>1 and sys.argv[1]=='ixi-tutorial':
         from engine.tutorial import main as tutorial_main

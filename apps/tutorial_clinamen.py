@@ -4,22 +4,15 @@ Only one inspector card is open at a time; the storyboard's sentences are
 separate measured narration cues. No synthetic soundtrack or web substitute.
 """
 import json
-import math
-import os
 
 from apps.clinamen_native import ClinamenRecorder, make_layout
-from apps.tutorial import TutorialTake
+from apps.instrument_take import InstrumentTake
 from apps._native import make_sample
 from engine.instrument_storyboard import load_storyboard, all_rows
-from engine.narration import PreparedSpeech, standard_synth, speech_text
-from engine.captions import media_duration
-from engine.tutorial_audio import volume
-from engine.util import output
 
 CHAPTERS = load_storyboard('clinamen')
 ROWS = all_rows(CHAPTERS)
 TRANSLATIONS = {en: tuple(rest) for en, *rest in ROWS}
-OUTRO = 6
 
 # CardRows::next, Card::layOut and CardStack::layOut at 15a3c66.
 # All earlier cards are folded, so their height is exactly 30 + 6.
@@ -37,29 +30,8 @@ def slider_point(g, card, offset, fraction, source=False):
     r = right - 52 - 6
     return round(l + 3 + fraction * (r-l-6)), top + offset
 
-def validate_audio(path,cues,diagnostic):
-    meta=json.loads(output('ffprobe','-v','error','-show_streams','-of','json',path))
-    if not any(s['codec_type']=='video' for s in meta['streams']) or not any(
-            s['codec_type']=='audio' and s['channels']==2 for s in meta['streams']):
-        raise RuntimeError('Clinamen tutorial requires real stereo capture.')
-    overall=volume(path)
-    report=[]
-    index=0
-    for title,rows in CHAPTERS:
-        start,end=cues[index][0],cues[index+len(rows)-1][1]
-        report.append({'chapter':title,'start':start,'end':end,**volume(path,start,end)})
-        index+=len(rows)
-    tail=volume(path,max(0,media_duration(path)-OUTRO),media_duration(path))
-    tail['chapter']='end card source'
-    report.append(tail)
-    (diagnostic/'tutorial-audio.json').write_text(json.dumps({'overall':overall,'chapters':report},indent=2)+'\n')
-    for item in [overall,*report]:
-        if item['mean_dbfs'] is None or item['mean_dbfs'] < -57:
-            raise RuntimeError('Missing real app sound: '+item.get('chapter','overall'))
-        if item['peak_dbfs'] is None or item['peak_dbfs'] > -.1:
-            raise RuntimeError('Possible clipping: '+item.get('chapter','overall'))
-
-class ClinamenTutorial(TutorialTake, ClinamenRecorder):
+class ClinamenTutorial(InstrumentTake, ClinamenRecorder):
+    app_id='clinamen'
     version='0.1.1 (15a3c66) instrument tutorial'
     translations=TRANSLATIONS
 
@@ -76,30 +48,6 @@ class ClinamenTutorial(TutorialTake, ClinamenRecorder):
         ('solo','scramble','restore_motion'),
         ('performance','final_change'),
     )
-    def scene_actions(self):
-        if len(self.ACTIONS)!=len(CHAPTERS):
-            raise ValueError('Storyboard/action count mismatch')
-        actions=[]
-        for (title,rows),names in zip(CHAPTERS,self.ACTIONS):
-            if len(rows)!=len(names):raise ValueError('Sentence/action mismatch: '+title)
-            for row,name in zip(rows,names):
-                action=getattr(self,name,None)
-                if not callable(action):raise ValueError('Missing action: '+name)
-                actions.append((row[0],name,action))
-        return actions
-
-    def prepare_narration(self):
-        self.scene_actions()
-        synth,credit=standard_synth('en')
-        speech=PreparedSpeech(synth,self.diagnostic/'prepared-voice','en')
-        speech.prepare_many(en for en,*_ in ROWS)
-        self.tutorial_lengths={en:speech.prepare(en) for en,*_ in ROWS}
-        (self.diagnostic/'prepared-voice.json').write_text(json.dumps({
-            'language':'en','credit':credit,'rows':[{'text':en,'clip':speech.clips[speech_text(en,'en')].name} for en,*_ in ROWS]
-        },indent=2,ensure_ascii=False)+'\n')
-        self.env['XCURSOR_SIZE']='48'
-        os.environ['XCURSOR_SIZE']='48'
-
     def prepare_files(self):
         self.layout=self.home/'Documents'/'Clinamen-tutorial.json'
         state=make_layout(self.layout)
@@ -135,38 +83,6 @@ class ClinamenTutorial(TutorialTake, ClinamenRecorder):
         self.source('Lines')
         self.card(None)
         self.deselect()
-
-    def start_capture(self):
-        self.intro_caption=ROWS[0][0]
-        self.intro_seconds=max(5,self.tutorial_lengths[self.intro_caption]+.8)
-        g=self.geo
-        self.marks={'size':[g.w//2*2,g.h//2*2],'pointer':[],'clicks':[],'focus':[]}
-        # Skip TutorialTake's general-storyboard lookup.
-        ClinamenRecorder.start_capture(self)
-
-    def perform(self):
-        for en,name,action in self.scene_actions()[1:]:
-            self.begin(name,en)
-            self.hold(.35)
-            action()
-            self.hold(max(.65,self.tutorial_lengths[en]+.8-(self.elapsed()-self.cues[-1][0])))
-            self.end_scene()
-        self.cues[-1][1]=self.elapsed()
-        # Real sound continues under the end card, with no voice or captions.
-        self.hold(OUTRO+1.0)
-
-    def finish(self):
-        self.close_capture()
-        duration=media_duration(self.raw)
-        if [c[2] for c in self.cues]!=[row[0] for row in ROWS] or duration-self.cues[-1][1]<OUTRO:
-            raise RuntimeError('Incomplete tutorial or missing outro sound.')
-        (self.diagnostic/'tutorial-marks.json').write_text(json.dumps(self.marks))
-        validate_audio(self.raw,self.cues,self.diagnostic)
-        self.raw.replace(self.diagnostic/'tutorial-source.mkv')
-        (self.diagnostic/'tutorial-cues.json').write_text(json.dumps({
-            'app':'clinamen-tutorial','source':'native-instrument-tutorial','duration':duration,
-            'scenes':self.cues},indent=2,ensure_ascii=False)+'\n')
-        print('Complete Clinamen tutorial capture:',self.diagnostic/'tutorial-source.mkv',flush=True)
 
     def card(self,name):
         if self.open_card==name:return

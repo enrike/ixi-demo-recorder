@@ -539,3 +539,18 @@ All normal horizontal captures now pre-synthesize the actual script using Piper 
   Xvfb or JACK available in this workspace: first user-side rehearsal needed.
   Do not claim the recording was visually or aurally verified yet.
 - Other five specific tutorials remain script-only until this pilot is reviewed.
+
+### All six instrument tutorials (2027-01-01)
+
+- Implemented independent native profiles for Lauki, Slicer, SpinDrum,
+  StockSynth and GrainBox, sharing the capture and render pipeline with Clinamen.
+- Each storyboard sentence has its own action, EN voice and aligned EN/ES/IS/EU
+  subtitles, visible cursor/focus, real stereo source and short listening holds.
+- Reference builds match the owner's binary discovery report: Lauki 0.5.0,
+  Slicer common-batch-3, SpinDrum 0.4.0, StockSynth 0.3.0, GrainBox item-menu,
+  Clinamen 0.1.1 (15a3c66). Slicer axis-lock explanation now distinguishes control
+  nodes from box scrambling.
+- Separate `<app>-tutorial` commands, output directories, resume/montage and
+  publication packages. No changes to the general tutorial or promotional demos.
+- Offline action, caption and render regressions pass; actual native gesture,
+  audible results and timings still require one Linux rehearsal per app.

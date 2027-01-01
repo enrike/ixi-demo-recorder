@@ -1,8 +1,9 @@
-"""Record and render a separate native instrument tutorial, starting with Clinamen."""
+"""Record and render a separate native instrument tutorial, for any of the six instruments."""
 from __future__ import annotations
 
 import argparse
 from datetime import datetime
+import importlib
 import json
 import math
 import os
@@ -21,22 +22,31 @@ from engine.util import run
 from prepare_publication import prepare,check_package
 
 ROOT=Path(__file__).resolve().parents[1]
-APP='clinamen'
-PROFILE='clinamen-tutorial'
-PREFIX=PROFILE+'-demo'
-TITLE='Clinamen — instrument tutorial: encounters and resonances'
+INSTRUMENTS={
+    'lauki': ('Lauki','LaukiTutorial','independent loops, Gate, Gap, spatial pitch and resampling'),
+    'slicer': ('Slicer','SlicerTutorial','sample slicing, control nodes, layers and resampling'),
+    'spindrum': ('SpinDrum','SpinDrumTutorial','independent rotations, polyrhythm, phase and resampling'),
+    'stocksynth': ('StockSynth','StockSynthTutorial','sample-based synthesis, movement, pitch and modulation'),
+    'grainbox': ('GrainBox','GrainBoxTutorial','granular synthesis, spatial controls, movement and resampling'),
+    'clinamen': ('Clinamen','ClinamenTutorial','encounters, trajectories, sound sources, rhythmic synthesis and the resonating plate'),
+}
+
+def tutorial_class(app):
+    return getattr(importlib.import_module('apps.tutorial_'+app),INSTRUMENTS[app][1])
+
 OUTRO=6
 
-def load_capture(folder):
+def load_capture(folder,app='clinamen'):
+    profile=app+'-tutorial'
     diag=folder/'diagnostics'
     source=diag/'tutorial-source.mkv'
     manifest=json.loads((diag/'tutorial-cues.json').read_text())
     marks=json.loads((diag/'tutorial-marks.json').read_text())
-    chapters=load_storyboard(APP)
+    chapters=load_storyboard(app)
     rows=all_rows(chapters)
     duration=media_duration(source)
     cues=manifest['scenes']
-    if (manifest['app']!=PROFILE or manifest['source']!='native-instrument-tutorial'
+    if (manifest['app']!=profile or manifest['source']!='native-instrument-tutorial'
             or abs(duration-manifest['duration'])>.1
             or [c[2] for c in cues]!=[r[0] for r in rows] or not cues
             or abs(cues[0][0])>.01 or any(not 0<=a<b<=duration for a,b,_ in cues)
@@ -62,12 +72,15 @@ def load_voice(diag,rows):
         shutil.copyfile(clips[spoken],path)
     return synth,manifest['credit']
 
-def render(folder):
+def render(folder,app='clinamen'):
+    name,_,description=INSTRUMENTS[app]
+    profile=app+'-tutorial'
+    prefix=profile+'-demo'
     folder=folder.resolve()
     diag=folder/'diagnostics'
-    final=folder/(PREFIX+'-hybrid.mp4')
+    final=folder/(prefix+'-hybrid.mp4')
     if final.exists():raise ValueError('Tutorial already rendered.')
-    source,cues,marks,duration,chapters=load_capture(folder)
+    source,cues,marks,duration,chapters=load_capture(folder,app)
     rows=all_rows(chapters)
     translations={en:tuple(rest) for en,*rest in rows}
     synth,credit=load_voice(diag,rows)
@@ -75,26 +88,26 @@ def render(folder):
         tmp=Path(tmp)
         part=tmp/'tutorial.mkv'
         seconds=encode_part(source,part,duration,diag/'tutorial-loudness.json',marks=marks,
-                            intro_title='Clinamen - instrument tutorial',outro_card=end_card_png(tmp))
+                            intro_title=name+' - instrument tutorial',outro_card=end_card_png(tmp))
         if cues[-1][1]>seconds-OUTRO+.001:
             raise RuntimeError('Narration overlaps the end card.')
         clean=diag/'tutorial-clean.mp4'
         run('ffmpeg','-hide_banner','-loglevel','error','-y','-i',part,
             '-map','0:v:0','-map','0:a:0','-c:v','copy','-c:a','aac','-b:a','256k',
             '-movflags','+faststart',clean)
-        write_captions(cues,tmp,PREFIX,translations)
+        write_captions(cues,tmp,prefix,translations)
         candidate=tmp/'candidate.mp4'
-        events=narrate(clean,tmp/(PREFIX+'-en.srt'),candidate,synth,
+        events=narrate(clean,tmp/(prefix+'-en.srt'),candidate,synth,
                        language='en',max_speed=1.0,preview=False)
         if [e['text'] for e in events]!=[r[0] for r in rows]:
             raise RuntimeError('Narration cue mismatch.')
         speech=[[event['start'],event['end'],cue[2]] for event,cue in zip(events,cues)]
-        write_captions(speech,tmp,PREFIX,translations)
+        write_captions(speech,tmp,prefix,translations)
         stamps=[];i=0
         for title,chapter in chapters:
             stamps.append(chapter_stamp(cues[i][0])+' '+title)
             i+=len(chapter)
-        (tmp/'YouTube.txt').write_text(TITLE+'\n\nLearn how Clinamen works: encounters, trajectories, sound sources, rhythmic synthesis and the resonating plate. See the ixi audio general tutorial for the common features of the instruments.\n\n'
+        (tmp/'YouTube.txt').write_text(name+' — instrument tutorial\n\nLearn how '+name+' works: '+description+'. See the ixi audio general tutorial for the common features of the instruments.\n\n'
             +'\n'.join(stamps)+'\n'+chapter_stamp(seconds-OUTRO)+' ixi audio\n\nhttps://www.ixi-audio.net/\n'+credit+'\n',encoding='utf-8')
         run('ffmpeg','-hide_banner','-loglevel','error','-y','-ss','10','-i',candidate,
             '-frames:v','1','-threads','1',tmp/'thumbnail-preview.jpg')
@@ -104,13 +117,16 @@ def render(folder):
             if path!=validated:shutil.copy2(path,folder/path.name)
         validated.replace(final)
         (diag/'narration.json').write_text(json.dumps(events,indent=2,ensure_ascii=False)+'\n')
-    prepare(PROFILE,folder)
+    prepare(profile,folder)
     print('Tutorial:',final,flush=True)
     return final
 
-def main(args,binary_for):
-    p=argparse.ArgumentParser(description=__doc__,prog='record-demo.sh clinamen-tutorial')
-    p.add_argument('binary',nargs='?',help='Optional native Clinamen standalone path')
+def main(args,binary_for,app='clinamen'):
+    name=INSTRUMENTS[app][0]
+    profile=app+'-tutorial'
+    prefix=profile+'-demo'
+    p=argparse.ArgumentParser(description=__doc__,prog='record-demo.sh '+profile)
+    p.add_argument('binary',nargs='?',help='Optional native '+name+' standalone path')
     p.add_argument('--output',type=Path)
     modes=p.add_mutually_exclusive_group()
     modes.add_argument('--self-test',action='store_true')
@@ -119,24 +135,23 @@ def main(args,binary_for):
     modes.add_argument('--internal-take',action='store_true',help=argparse.SUPPRESS)
     a=p.parse_args(args)
     if a.self_test:
-        from apps.tutorial_clinamen import ClinamenTutorial
-        assert len(object.__new__(ClinamenTutorial).scene_actions())==len(all_rows(load_storyboard(APP)))
-        print('Clinamen storyboard/action checks passed; native rehearsal still required.')
+        cls=tutorial_class(app)
+        assert len(object.__new__(cls).scene_actions())==len(all_rows(load_storyboard(app)))
+        print(name+' storyboard/action checks passed; native rehearsal still required.')
         return
     if a.internal_take:
-        from apps.tutorial_clinamen import ClinamenTutorial
-        ClinamenTutorial(Path(a.binary),a.output).run()
+        tutorial_class(app)(Path(a.binary),a.output).run()
         return
     if a.montage:
-        render(a.montage.expanduser())
+        render(a.montage.expanduser(),app)
         return
-    folder=(a.resume or a.output or ROOT/'outputs'/PROFILE/datetime.now().strftime('%Y%m%d-%H%M%S')).expanduser().resolve()
-    if (folder/(PREFIX+'-hybrid.mp4')).exists():p.error('Tutorial already completed.')
+    folder=(a.resume or a.output or ROOT/'outputs'/profile/datetime.now().strftime('%Y%m%d-%H%M%S')).expanduser().resolve()
+    if (folder/(prefix+'-hybrid.mp4')).exists():p.error('Tutorial already completed.')
     if a.resume:
-        try:load_capture(folder)
+        try:load_capture(folder,app)
         except (ValueError,OSError,KeyError,sp.SubprocessError):pass
         else:
-            render(folder);return
+            render(folder,app);return
     if folder.exists() and any(folder.iterdir()):
         if not a.resume:p.error('Choose an empty output folder or use --resume.')
         failed=folder.with_name(folder.name+'-failed-'+datetime.now().strftime('%Y%m%d-%H%M%S-%f'))
@@ -144,12 +159,12 @@ def main(args,binary_for):
         print('Previous failed take retained:',failed,flush=True)
     for dep in DEPS:
         if not shutil.which(dep):p.error('Missing command: '+dep+' (see README)')
-    binary=binary_for(APP,a.binary)
+    binary=binary_for(app,a.binary)
     if not binary.is_file() or not os.access(binary,os.X_OK):p.error('Executable not found: '+str(binary))
     folder.mkdir(parents=True,exist_ok=True)
     cmd=['xvfb-run','-a','-s','-screen 0 1800x1080x24 -nolisten tcp',
          'dbus-run-session','--','env','-u','WAYLAND_DISPLAY','GDK_BACKEND=x11','GTK_USE_PORTAL=0',
-         sys.executable,str(ROOT/'record_demo.py'),PROFILE,str(binary),'--internal-take','--output',str(folder)]
-    print('Recording Clinamen tutorial into',folder,flush=True)
+         sys.executable,str(ROOT/'record_demo.py'),profile,str(binary),'--internal-take','--output',str(folder)]
+    print('Recording '+name+' tutorial into',folder,flush=True)
     sp.run(cmd,check=True)
-    render(folder)
+    render(folder,app)

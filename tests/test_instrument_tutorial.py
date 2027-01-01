@@ -5,8 +5,8 @@ import unittest
 from unittest.mock import patch
 from apps.tutorial_clinamen import ClinamenTutorial, CHAPTERS, ROWS, TRANSLATIONS, card_geometry, slider_point, cluster
 from apps.clinamen_native import Geometry
-from engine.instrument_storyboard import load_storyboard
-from engine.instrument_tutorial import load_capture, load_voice, OUTRO
+from engine.instrument_storyboard import load_storyboard, all_rows
+from engine.instrument_tutorial import load_capture, load_voice, OUTRO, INSTRUMENTS, tutorial_class
 from engine.captions import read_srt, write_captions
 from engine.tutorial import encode_part
 from engine.history_montage import end_card_png
@@ -24,6 +24,19 @@ class InstrumentTutorialTest(unittest.TestCase):
             write_captions(cues,folder,'test',TRANSLATIONS)
             for index,lang in enumerate(('en','es','is','eu')):
                 self.assertEqual([c[2] for c in read_srt(folder/f'test-{lang}.srt')],[r[index] for r in ROWS])
+    def test_all_profiles_actions_and_languages(self):
+        for app in INSTRUMENTS:
+            with self.subTest(app=app), tempfile.TemporaryDirectory() as d:
+                rows=all_rows(load_storyboard(app))
+                actions=object.__new__(tutorial_class(app)).scene_actions()
+                self.assertEqual([a[0] for a in actions],[r[0] for r in rows])
+                cues=[[i*5,i*5+4,row[0]] for i,row in enumerate(rows)]
+                folder=Path(d)
+                write_captions(cues,folder,'test',{en:tuple(rest) for en,*rest in rows})
+                for index,lang in enumerate(('en','es','is','eu')):
+                    self.assertEqual([c[2] for c in read_srt(folder/f'test-{lang}.srt')],[r[index] for r in rows])
+                self.assertEqual(len({r[0] for r in rows}),len(rows))
+
     def test_voice_manifest_keeps_the_english_slot(self):
         with tempfile.TemporaryDirectory() as d:
             diag=Path(d);voice=diag/'prepared-voice';voice.mkdir()
@@ -57,6 +70,7 @@ class InstrumentTutorialTest(unittest.TestCase):
             (diag/'tutorial-marks.json').write_text('{}')
             with patch('engine.instrument_tutorial.media_duration',return_value=duration):
                 self.assertEqual(load_capture(folder)[1],cues)
+                with self.assertRaises(ValueError):load_capture(folder,'lauki')
                 data['scenes'][-1][2]=ROWS[-1][1]
                 manifest.write_text(json.dumps(data))
                 with self.assertRaises(ValueError):load_capture(folder)

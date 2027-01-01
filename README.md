@@ -119,30 +119,34 @@ Six separate practical teaching scripts build on the general tutorial: Lauki,
 Slicer, SpinDrum, StockSynth, GrainBox and Clinamen. Each uses real instrument
 actions, English narration and four explicitly labelled subtitle tracks (EN,
 ES, IS, EU). See the [tutorial series and all six scripts](storyboards/tutorials/README.md).
-The first native recording profile is Clinamen (reference interface: 0.1.1,
-revision 15a3c66). It is separate from the promotional demos and general tutorial:
+All six native recording profiles are separate from the promotional demos and
+general tutorial. Run one at a time for the first rehearsal:
 
 ```sh
-./record-demo.sh clinamen-tutorial --self-test
 ./record-demo.sh clinamen-tutorial
+./record-demo.sh lauki-tutorial
+./record-demo.sh slicer-tutorial
+./record-demo.sh spindrum-tutorial
+./record-demo.sh stocksynth-tutorial
+./record-demo.sh grainbox-tutorial
 ```
 
 As with the other profiles, activate the existing Python virtual environment
 first and use the usual native executable discovery (or supply a binary as the
-second argument). The result is a separate run in
-`outputs/clinamen-tutorial/<timestamp>/` and a matching publication package in
-`outputs/publication/clinamen-tutorial/`. No upload is performed. If rendering
+second argument). Each profile supports `--self-test` for offline storyboard
+checks. Outputs are separated into `outputs/<app>-tutorial/<timestamp>/`
+and `outputs/publication/<app>-tutorial/`. No upload is performed. If rendering
 fails after a complete capture, use
-`./record-demo.sh clinamen-tutorial --montage <run-directory>` to reuse it;
+`./record-demo.sh <app>-tutorial --montage <run-directory>` to reuse it;
 `--resume <run-directory>` retries recording only if no complete take exists.
 The exact English voice clips used for measuring the capture are retained in
 diagnostics and reused for the mix. Four selectable sentence-level SRTs share
 the actual speech times. Native stereo audio is checked by chapter, including the
 end-card source; the last six seconds show the logo and URL with real audio fading.
 
-The five other instrument-specific scripts are ready for later capture
-automation. The Clinamen profile has offline checks but still needs a real
-native rehearsal on the user's Linux machine.
+Reference native builds: Clinamen 0.1.1 (15a3c66), Lauki 0.5.0, Slicer
+common-batch-3, SpinDrum 0.4.0, StockSynth 0.3.0 and GrainBox item-menu.
+Offline checks do not replace a real native rehearsal on the user's Linux machine.
 
 ## Record
 
