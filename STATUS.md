@@ -590,3 +590,16 @@ All normal horizontal captures now pre-synthesize the actual script using Piper 
   playing during the sampling demonstration and the final logo. The general
   tutorial and existing demos are unchanged. Offline checks passed; actual
   standalone capture and listening review are pending on the owner's machine.
+
+### SHELL tutorial — revised inspector and current help (2027-01-01)
+
+- Owner reports the Scenes card is no longer present in the installed binary.
+  The take no longer attempts to fold it; Sessions import and the reordered
+  Shape controls are calibrated for Sampling / Shape / Sessions / Settings.
+- Reviewed the current native HelpOverlay: point delays follow the loop's
+  beat ruler, rather than a fixed two-beat limit. Updated all four languages,
+  aligned the point gestures to the fixture's beat grid, and added Chance,
+  Fill, Forward/Reverse/Mirror, Free/Beat/Bar and beat/bar slot demonstrations, plus an Overdub explanation. Target 4:25.
+- Current public Shell source still contains Scenes, so the no-Scenes layout
+  is based on the owner's installed-build report; actual capture remains to
+  be tested. The input-audio redesign awaits the owner's recording.

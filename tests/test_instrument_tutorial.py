@@ -96,14 +96,32 @@ class InstrumentTutorialTest(unittest.TestCase):
             self.assertFalse(any('scenes' in name.lower() or 'scenes' in text.lower()
                                  for text,name,_ in take.scene_actions()))
         g=ShellGeometry(250,30,1288,984)
-        g.open.update(shape=False,scenes=False,sessions=True)
-        self.assertEqual(g.controls()['import_session'][1],g.ay+270)
+        g.open.update(shape=False,sessions=True)
+        self.assertNotIn("scenes",g.open)
+        self.assertNotIn("scenes",g.controls())
+        self.assertEqual(g.controls()['import_session'][1],g.ay+234)
         g.open.update(shape=True,sessions=False)
-        for key in ('protect','speed','waveform','sampling','shape7'):
+        for key in ('protect','speed','waveform','sampling','shape7','loop_way','loop_start','chance','random_fill'):
             x,y=g.controls()[key]
             self.assertTrue(g.ax+g.aw<x<g.ex+g.ew and g.ay<y<g.ay+g.ah)
+        self.assertLess(g.controls()['protect'][1],g.controls()['loop_way'][1])
+        self.assertLess(g.controls()['loop_way'][1],g.controls()['random_fill'][1])
+        self.assertLess(g.controls()['random_fill'][1],g.controls()['chance'][1])
+        self.assertLess(g.controls()['chance'][1],g.controls()['clear_move'][1])
+        self.assertLess(g.controls()['clear_move'][1],g.controls()['speed'][1])
+        self.assertLess(g.controls()['speed'][1],g.controls()['waveform'][1])
         for p in (g.slot(0,4),g.quad((0,.5)),g.quad((.65,.23)),g.point((.82,.31))):
             self.assertTrue(g.ax<p[0]<g.ax+g.aw and g.ay<p[1]<g.ay+g.ah)
+
+    def test_shell_preparation_uses_no_removed_card(self):
+        take=object.__new__(tutorial_class('shell'))
+        take.layout=Path('/tmp/shell.json')
+        take.card=Mock();take.ctrl=Mock();take.snapshot=Mock();take.choose=Mock()
+        with patch('apps.tutorial_shell.sleep'):
+            take.prepare_app()
+        self.assertEqual([x.args for x in take.card.call_args_list],
+                         [('shape',False),('sessions',True),('sessions',False),('shape',True)])
+        take.choose.assert_called_once_with(take.layout)
 
     def test_voice_manifest_keeps_the_english_slot(self):
         with tempfile.TemporaryDirectory() as d:

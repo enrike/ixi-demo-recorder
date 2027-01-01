@@ -146,7 +146,7 @@ the actual speech times. Native stereo audio is checked by chapter, including th
 end-card source; the last six seconds show the logo and URL with real audio fading.
 
 Reference native builds: Clinamen 0.1.1 (15a3c66), Lauki 0.5.0, Slicer
-common-batch-3, SpinDrum 0.4.0, StockSynth 0.3.0, GrainBox item-menu and SHELL 0.1.0 development (Scenes-era layout). SHELL uses the same executable discovery via `apps_root`, optional `shell` config key or `IXI_SHELL_BIN`. Its Scenes card is folded before capture and is not taught. Use `./record-demo.sh shell-tutorial --binary-status` to check the resolved standalone.
+common-batch-3, SpinDrum 0.4.0, StockSynth 0.3.0, GrainBox item-menu and SHELL 0.1.0 development (grouped Shape card, no Scenes card). SHELL uses the same executable discovery via `apps_root`, optional `shell` config key or `IXI_SHELL_BIN`. Use the current build without the Scenes card; the older inspector is not supported by this tutorial. Use `./record-demo.sh shell-tutorial --binary-status` to check the resolved standalone.
 Offline checks do not replace a real native rehearsal on the user's Linux machine.
 
 ## Record
