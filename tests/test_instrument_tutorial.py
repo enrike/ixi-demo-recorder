@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 import tempfile
+import subprocess
 import unittest
 from unittest.mock import patch, Mock
 from apps.tutorial_clinamen import ClinamenTutorial, CHAPTERS, ROWS, TRANSLATIONS, card_geometry, slider_point, cluster
@@ -198,12 +199,21 @@ class InstrumentTutorialTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             folder=Path(d);src=folder/'test.mkv';dest=folder/'result.mkv'
             run('ffmpeg','-hide_banner','-loglevel','error','-y','-f','lavfi','-i','color=gray:s=320x240:r=30:d=3',
-                '-f','lavfi','-i','sine=frequency=997:sample_rate=48000:duration=3',
+                '-f','lavfi','-i','sine=frequency=997:sample_rate=48000:duration=2.4',
                 '-c:v','libx264','-pix_fmt','yuv420p','-ac','2','-c:a','pcm_s16le',src)
             seconds=encode_part(src,dest,3,folder/'report.json',intro_title='Clinamen - instrument tutorial',
                                 outro_card=end_card_png(folder),outro_seconds=1)
             self.assertGreater(seconds,2.9)
             # encode_part checks exact video frame count and stereo audio.
             self.assertTrue(dest.is_file())
+            from engine.captions import media_duration
+            self.assertAlmostEqual(media_duration(dest),seconds,delta=.05)
+            # Sample an unobstructed corner before and during the logo.
+            def corner(t):
+                return subprocess.check_output(['ffmpeg','-nostdin','-v','error',
+                    '-ss',str(t),'-i',str(dest),'-frames:v','1','-vf','crop=16:16:10:10',
+                    '-pix_fmt','rgb24','-f','rawvideo','-'])
+            self.assertLess(max(corner(.5)),100)
+            self.assertGreater(min(corner(2.5)),235)
 
 if __name__=='__main__':unittest.main()

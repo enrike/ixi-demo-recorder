@@ -100,6 +100,7 @@ def encode_part(source,target,limit,report_path,marks=None,intro_title=False,out
     seconds=frames/FPS
     fade=2.0 if outro_card else .18
     fades=f'afade=t=in:st=0:d=0.12,afade=t=out:st={max(0,seconds-fade):.6f}:d={fade}'
+    print('Analyzing source audio...',flush=True)
     audio,report=normalization_plan(source,fades)
     vf='setpts=PTS-STARTPTS'
     if marks is not None:
@@ -119,18 +120,35 @@ def encode_part(source,target,limit,report_path,marks=None,intro_title=False,out
         vf+=",drawtext=font='DejaVu Sans':text='ixi audio - General tutorial':fontsize=44:fontcolor=white:box=1:boxcolor=black@0.72:boxborderw=12:x=(w-tw)/2:y=70:enable='lt(t,5)'"
         vf+=",drawtext=font='DejaVu Sans':text='Common features of the native ixi instruments':fontsize=30:fontcolor=white:box=1:boxcolor=black@0.72:boxborderw=9:x=(w-tw)/2:y=134:enable='lt(t,5)'"
 
-    picture=['-map','0:v:0','-vf',vf]
-    if outro_card:
-        if seconds<=outro_seconds:raise ValueError('Tutorial footage too short for end card.')
-        picture=['-i',outro_card.resolve(),'-filter_complex_threads','1','-filter_complex',
-                 f"[0:v]{vf}[app];[app][1:v]overlay=enable='gte(t,{seconds-outro_seconds:.9f})'[picture]",
-                 '-map','[picture]']
-    run('ffmpeg','-hide_banner','-loglevel','error','-y','-i',source.resolve(),
-        *picture,'-map','0:a:0',
-        '-af','aresample=48000:async=1:first_pts=0,'+audio+',apad',
-        '-t',f'{seconds:.9f}','-frames:v',frames,
-        '-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p',
-        '-c:a','pcm_s16le','-ar','48000','-ac','2',target.resolve(),cwd=target.parent)
+    # Encode the finite video first; do not make a video frame limit
+    # compete with an unbounded audio padding filter in the same scheduler.
+    # Load the static PNG inside the filtergraph, rather than as another
+    # independent demuxer. Native capture and original sound are unchanged.
+    with tempfile.TemporaryDirectory(prefix='video-part-',dir=target.parent.resolve()) as tmp:
+        tmp=Path(tmp)
+        video=tmp/'picture.mkv'
+        picture=['-map','0:v:0','-vf',vf]
+        if outro_card:
+            if seconds<=outro_seconds:raise ValueError('Tutorial footage too short for end card.')
+            card=tmp/'end.png'
+            shutil.copyfile(outro_card,card)
+            card_relative=card.relative_to(target.parent.resolve()).as_posix()
+            picture=['-filter_complex_threads','1','-filter_complex',
+                     f"[0:v]{vf}[app];movie={card_relative}[end];[app][end]overlay=enable='gte(t,{seconds-outro_seconds:.9f})'[picture]",
+                     '-map','[picture]']
+        print(f'Encoding tutorial picture ({seconds:.1f} seconds)...',flush=True)
+        run('ffmpeg','-nostdin','-hide_banner','-loglevel','warning','-stats','-stats_period','2',
+            '-y','-i',source.resolve(),*picture,'-an','-sn','-dn',
+            '-frames:v',frames,'-c:v','libx264','-preset','veryfast','-crf','19',
+            '-pix_fmt','yuv420p',video.resolve(),cwd=target.parent)
+        print('Adding normalized stereo audio...',flush=True)
+        run('ffmpeg','-nostdin','-hide_banner','-loglevel','warning','-stats','-stats_period','2',
+            '-y','-i',video.resolve(),'-i',source.resolve(),
+            '-map','0:v:0','-map','1:a:0','-c:v','copy',
+            '-af','aresample=48000:async=1:first_pts=0,'+audio+
+                  f',apad=whole_dur={seconds:.9f},atrim=duration={seconds:.9f}',
+            '-t',f'{seconds:.9f}','-c:a','pcm_s16le','-ar','48000','-ac','2',target.resolve())
+    print('Checking rendered frames and stereo sound...',flush=True)
     meta=json.loads(output('ffprobe','-v','error','-count_frames','-show_streams','-of','json',target))
     v=next(s for s in meta['streams'] if s['codec_type']=='video')
     a=next(s for s in meta['streams'] if s['codec_type']=='audio')

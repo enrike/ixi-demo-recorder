@@ -632,3 +632,15 @@ All normal horizontal captures now pre-synthesize the actual script using Piper 
 - Uses the same supplied guitar and session, with native audio and no Scenes.
   The actual edited path is marked by before/after diagnostic screenshots.
   Native capture still needs verification on the installed Shell build.
+
+### Tutorial montage — stalled FFmpeg (2027-01-01)
+
+- Owner's completed Shell take was retained; parallel montage attempts
+  showed a suspended loudness analysis and a non-progressing video encoder.
+- Disable stdin for loudness measurements and tutorial encoding. Encode
+  annotated video and the logo first using a local movie filter for the
+  still image, then mux bounded normalized stereo audio. Avoid the
+  simultaneous frame limit and unbounded audio padding in the old graph.
+- Display FFmpeg frame/time/speed progress and stage messages. Keeps exact
+  frame count, stereo, logo and existing cue timing; use --montage on the
+  original completed take. Native FFmpeg version still needs a local retry.

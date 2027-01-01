@@ -13,7 +13,7 @@ MAX_BOOST=24.0
 def measure_loudness(path, prefilter=None):
     """Measure integrated LUFS and true peak without applying any processed audio."""
     filt=','.join(x for x in (prefilter,'loudnorm=I=-16:TP=-1:LRA=50:print_format=json') if x)
-    result=sp.run(['ffmpeg','-hide_banner','-nostats','-i',str(path),'-map','0:a:0',
+    result=sp.run(['ffmpeg','-nostdin','-hide_banner','-nostats','-i',str(path),'-map','0:a:0',
                    '-vn','-sn','-dn','-af',filt,'-f','null','-'],
                   capture_output=True,text=True,check=True)
     matches=re.findall(r'\{[^{}]*"input_i"[^{}]*\}',result.stderr,re.S)
