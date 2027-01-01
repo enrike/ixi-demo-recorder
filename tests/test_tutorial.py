@@ -8,7 +8,7 @@ from unittest.mock import patch
 from apps.tutorial_text import ORDER, SCENES, TRANSLATIONS
 from apps.tutorial_previous import PREVIOUS_EN
 from apps.tutorial import TutorialLaukiGeometry, top_controls, TAKES
-from engine.tutorial import encode_part, load_take, offset_cues, take_paths, revise_narration, latest_complete, copy_takes, BASE_TAKES, PREFIX
+from engine.tutorial import encode_part, load_take, offset_cues, take_paths, revise_narration, latest_complete, copy_takes, BASE_TAKES, PREFIX, recover_common
 from engine.tutorial_marks import ease_points
 import subprocess
 from engine.captions import media_duration, read_srt, write_captions
@@ -153,6 +153,33 @@ class TutorialTests(unittest.TestCase):
                 self.assertFalse(take_paths(extended,'lauki-common')[0].exists())
                 with self.assertRaises(ValueError):
                     latest_complete(root,tuple(ORDER))
+
+    def test_completed_common_recovery_with_silent_settings(self):
+        for audible_seconds,accepted in ((7,True),(1,False)):
+            with self.subTest(audible_seconds=audible_seconds),tempfile.TemporaryDirectory() as d:
+                folder=Path(d)
+                source,manifest=take_paths(folder,'lauki-common')
+                diag=source.parent;diag.mkdir(parents=True)
+                partial=diag/'partial-capture.mkv'
+                count=len(ORDER['lauki-common'])
+                run('ffmpeg','-hide_banner','-loglevel','error','-y',
+                    '-f','lavfi','-i',f'color=gray:s=64x64:r=30:d={count}',
+                    '-f','lavfi','-i',f'sine=frequency=997:sample_rate=48000:duration={audible_seconds}',
+                    '-af','apad','-t',str(count),'-c:v','libx264','-c:a','pcm_s16le','-ac','2',partial)
+                duration=media_duration(partial)
+                cues=[[i,i+1,SCENES[k][2]] for i,k in enumerate(ORDER['lauki-common'])]
+                cues[-1][1]=duration
+                (diag/'partial-cues.json').write_text(json.dumps(cues))
+                (diag/'error.txt').write_text('RuntimeError: Native audio silence: inspect raw-outro-volume.txt before normalizing.')
+                if accepted:
+                    self.assertTrue(recover_common(folder))
+                    self.assertEqual(load_take(folder,'lauki-common')[1],cues)
+                    self.assertTrue(partial.is_file())
+                else:
+                    with self.assertRaisesRegex(RuntimeError,'Missing app sound'):
+                        recover_common(folder)
+                    self.assertFalse(source.exists())
+                    self.assertFalse(manifest.exists())
 
     def test_frame_aligned_real_ffmpeg_segment_and_subtitles(self):
         with tempfile.TemporaryDirectory() as d:

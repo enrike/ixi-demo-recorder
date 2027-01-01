@@ -103,7 +103,12 @@ To extend a completed earlier two-take tutorial with the additional common-featu
 Only the new Lauki common-features take is recorded. The other two takes and their
 annotations are retained. The real X11 file drag uses system GTK 3 (install
 `sudo apt install python3-gi gir1.2-gtk-3.0` if missing). Use `--resume <new-run-directory>`
-if interrupted. Narration revision alone requires all three takes.
+if interrupted. For earlier failed common takes with a complete timeline and an
+outro-silence error, resume first checks the real stereo sound of the musical
+demonstrations and recovers the retained capture if valid. Quiet technical settings
+chapters are allowed; partial actions or missing demo audio are not. Old failed
+takes may have no additional cursor annotation log. Narration revision alone
+requires all three takes.
 
 To get the revised gestures and highlights, record a fresh run; older takes have no annotation log. See the
 [storyboard and rehearsal limitations](storyboards/ixi-tutorial.md).

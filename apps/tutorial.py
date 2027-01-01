@@ -22,6 +22,7 @@ from engine.recorder import finalize_cues
 from engine.util import run, output, sleep, wait_for, write_sample
 from engine.narration import PreparedSpeech, standard_synth
 from engine.tutorial_marks import ease_points
+from engine.tutorial_audio import validate_common_audio
 
 
 def top_controls(g, master_width, value_width):
@@ -221,11 +222,15 @@ class TutorialTake:
         expected=[SCENES[k][2] for k in ORDER[self.take_id]]
         if [c[2] for c in self.cues]!=expected:
             raise RuntimeError('Incomplete tutorial take; refusing montage.')
-        self.check_raw_audio()
+        # Keep the annotation log even if the late audio validation fails.
+        (self.diagnostic/'tutorial-marks.json').write_text(json.dumps(self.marks,separators=(',',':'))+'\n')
+        if self.take_id=='lauki-common':
+            validate_common_audio(self.raw,self.cues,self.diagnostic)
+        else:
+            self.check_raw_audio()
         self.audio_by_scene(self.raw,duration)
         target=self.diagnostic/'tutorial-source.mkv'
         self.raw.replace(target)
-        (self.diagnostic/'tutorial-marks.json').write_text(json.dumps(self.marks,separators=(',',':'))+'\n')
         (self.diagnostic/'tutorial-cues.json').write_text(json.dumps({
             'app':self.take_id,'scenes':self.cues,'duration':duration,
             'source':'native-tutorial'},indent=2,ensure_ascii=False)+'\n')
@@ -485,7 +490,10 @@ class TutorialLaukiCommon(TutorialLauki):
         self.focus_control('limiter');self.move(self.controls['limiter']);self.hold(2.5)
         self.ctrl('master_low');self.hold(.8)
         a,b=self.controls['master_low'],self.controls['master_high']
-        self.click(((a[0]+b[0])//2,a[1]));self.hold(.8)
+        # Double-click returns Lauki's master to its native 0 dB
+        # default; an arbitrary central slider position is very quiet.
+        p=((a[0]+b[0])//2,a[1]);self.move(p);self.point_event('clicks',p)
+        self.x('click','--repeat',2,1);self.hold(.8)
         self.card('settings',False)
 
     def audio_setup(self):

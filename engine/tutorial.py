@@ -19,6 +19,7 @@ from engine.history_montage import end_card_png
 from engine.narration import standard_synth, narrate
 from engine.util import run, output
 from engine.tutorial_marks import write_marks_ass
+from engine.tutorial_audio import validate_common_audio
 from prepare_publication import prepare, check_package
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -45,7 +46,10 @@ def load_take(folder,app):
     duration=media_duration(source)
     if abs(duration-m['duration'])>.1:
         raise ValueError(f'Mismatched capture duration for {app}.')
-    cues=m['scenes']
+    return source,validate_cues(app,m['scenes'],duration),duration
+
+
+def validate_cues(app,cues,duration):
     expected=[[SCENES[k][2] for k in ORDER[app]]]
     if all(k in PREVIOUS_EN for k in ORDER[app]):
         expected.append([PREVIOUS_EN[k] for k in ORDER[app]])
@@ -54,7 +58,36 @@ def load_take(folder,app):
         any(not 0<=a<b<=duration+.001 for a,b,_ in cues) or
         any(abs(a[1]-b[0])>.01 for a,b in zip(cues,cues[1:])) or abs(cues[-1][1]-duration)>.01):
         raise ValueError(f'Incomplete or mistimed tutorial take for {app}.')
-    return source,[[a,b,SCENES[key][2]] for key,(a,b,_) in zip(ORDER[app],cues)],duration
+    return [[a,b,SCENES[key][2]] for key,(a,b,_) in zip(ORDER[app],cues)]
+
+
+def recover_common(folder):
+    """Promote a complete take rejected only by the old musical outro test.
+
+    The partial recording and diagnostics stay untouched. Do not recover
+    interrupted actions, incomplete cue timelines, or silent demonstrations.
+    """
+    app='lauki-common'
+    source,manifest=take_paths(folder,app)
+    diagnostic=source.parent
+    if source.exists() or manifest.exists():return False
+    partial=diagnostic/'partial-capture.mkv'
+    cues_path=diagnostic/'partial-cues.json'
+    error=diagnostic/'error.txt'
+    if not all(p.is_file() for p in (partial,cues_path,error)):return False
+    if 'RuntimeError: Native audio silence: inspect raw-outro-volume.txt before normalizing.' not in error.read_text():
+        return False
+    duration=media_duration(partial)
+    cues=validate_cues(app,json.loads(cues_path.read_text()),duration)
+    validate_common_audio(partial,cues,diagnostic)
+    try:os.link(partial,source)
+    except OSError:shutil.copy2(partial,source)
+    manifest.write_text(json.dumps({'app':app,'source':'native-tutorial','duration':duration,
+                                    'scenes':cues,'recovered_from':partial.name},indent=2,ensure_ascii=False)+'\n')
+    print('Recovered completed common-features take; no application re-recording.',flush=True)
+    if not (diagnostic/'tutorial-marks.json').is_file():
+        print('The original pointer is retained, but annotation events were not saved by the old failed take.',flush=True)
+    return True
 
 
 def encode_part(source,target,limit,report_path,marks=None,intro_title=False):
@@ -273,6 +306,10 @@ def main(args,binary_for):
         p.error('Choose an empty output folder or use --resume.')
     if (folder/(PREFIX+'-hybrid.mp4')).exists():p.error('Tutorial already completed.')
     folder.mkdir(parents=True,exist_ok=True)
+    if a.resume:
+        try:recover_common(folder)
+        except (ValueError,OSError,KeyError,RuntimeError,sp.SubprocessError) as exc:
+            print('Could not safely recover the old common take:',exc,flush=True)
     missing=[]
     for app in ORDER:
         try:load_take(folder,app)
