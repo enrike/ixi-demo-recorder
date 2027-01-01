@@ -22,7 +22,7 @@ DEFAULT_AHOTTS = VOICE_ROOT/'aHoTTS'
 
 
 def ffmpeg(*args):
-    return subprocess.check_output(['ffmpeg','-hide_banner','-v','error',*map(str,args)])
+    return subprocess.check_output(['ffmpeg','-nostdin','-hide_banner','-v','error',*map(str,args)])
 
 
 def probe(path):

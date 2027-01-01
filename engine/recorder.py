@@ -211,7 +211,10 @@ class Recorder:
             ps=[n for n,props in self.port_lists().items() if n.startswith('ixiDemoCapture:') and 'input' in props];return sorted(ps)[:2] if len(ps)>=2 else None
         ins=wait_for(inputs,'FFmpeg JACK capture ports',10)
         for src,dst in zip(self.outputs,ins):run('jack_connect',src,dst)
-        sleep(1);self.cues=[[0,0,getattr(self,'intro_caption',INTRO)]];self.scene_name='01-intro';self.hold(getattr(self,'intro_seconds',5));self.end_scene()
+        sleep(1);self.cues=[[0,0,getattr(self,'intro_caption',INTRO)]];self.scene_name='01-intro'
+        self.capture_intro();self.end_scene()
+    def capture_intro(self):
+        self.hold(getattr(self,'intro_seconds',5))
     def close_capture(self):
         if self.cap and self.cap.poll() is None:
             self.cap.send_signal(signal.SIGINT)

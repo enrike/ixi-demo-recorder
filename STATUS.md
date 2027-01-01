@@ -656,3 +656,20 @@ All normal horizontal captures now pre-synthesize the actual script using Piper 
   fields and one spoken cue per language.
 - Storyboard only: dedicated demo automation and native rehearsal pending;
   existing tutorial and its render pipeline are unchanged.
+
+### SHELL performance demo — native recording profile (2027-01-01)
+
+- Implemented `./record-demo.sh shell --input-audio WAV --session JSON`
+  using the same real native Shell input and supplied session as the
+  tutorial, with an independent, shorter performance take. Eight narrated
+  scenes, music-only finale and real stereo fade under the end card.
+- Optional `--name` controls public branding in the storyboard, voice,
+  opening title, captions and YouTube metadata. Native discovery remains
+  Shell until the underlying application changes name. Separate output and
+  publication folders, `--montage`, `--resume`, and `--self-test`;
+  no change to existing recordings, batches or the tutorial gestures.
+- Native capture starts sampling during the opening; technical preparation
+  is off camera. Keep actual audio checks, natural-rate Piper and matching
+  selectable subtitle timing. The FFmpeg montage uses the updated finite
+  video/audio pipeline; native rehearsal on the owner's installed build
+  remains necessary.

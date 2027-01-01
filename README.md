@@ -113,13 +113,34 @@ requires all three takes.
 To get the revised gestures and highlights, record a fresh run; older takes have no annotation log. See the
 [storyboard and rehearsal limitations](storyboards/ixi-tutorial.md).
 
-## Planned SHELL performance demo
+## SHELL performance demo
 
 The [2:05 performance storyboard](storyboards/shell-demo.md) uses the supplied
 guitar recording and session and includes English narration and four subtitle
 tracks. SHELL is a provisional public name; the musical gestures are independent
-of naming. This is a separate demo, not a tutorial edit. The dedicated recording
-profile has not yet been implemented.
+of naming. This is a separate native performance, not a tutorial edit.
+
+```sh
+./record-demo.sh shell --self-test
+./record-demo.sh shell --input-audio /path/to/guitar.wav --session /path/to/shell-session.json
+```
+
+The same local inputs and executable discovery as the tutorial apply. To use
+a different public name, add `--name "New name"`. This changes the opening
+title, narration, subtitles and YouTube metadata, not the native executable,
+session schema or JACK port names. Actual app renames may require updating
+native binary/window/port discovery. Retain the completed native take in
+`outputs/shell/<timestamp>/diagnostics/`; the separate upload package is
+`outputs/publication/shell/`. Retry a failed montage without recording again:
+
+```sh
+./record-demo.sh shell --montage outputs/shell/<timestamp>
+```
+
+An optional `--name` on an unfinished montage regenerates narration and
+captions for the new public name, preserving the capture (including whatever
+name the actual app window displays). Native rehearsal remains necessary.
+The demo is intentionally not added to the existing batch commands.
 
 ## Instrument-specific tutorials
 

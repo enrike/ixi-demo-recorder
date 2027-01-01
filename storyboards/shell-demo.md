@@ -113,7 +113,6 @@ No narration or subtitles.
   independent looping buffers, spatial sound transformations, editable
   recorded movements and output resampling. A single guitar recording is
   transformed into an evolving composition.`
-- Retain the previous tutorial and separate output folders. Implement and
-  rehearse the dedicated demo gestures before recording. Use the correct
+- Retain the previous tutorial and separate output folders. Rehearse the dedicated demo profile before publishing. Use the correct
   installed build; only advertise distribution formats that have been
   verified for the eventual release. No automatic upload.
