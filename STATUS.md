@@ -644,3 +644,15 @@ All normal horizontal captures now pre-synthesize the actual script using Piper 
 - Display FFmpeg frame/time/speed progress and stage messages. Keeps exact
   frame count, stereo, logo and existing cue timing; use --montage on the
   original completed take. Native FFmpeg version still needs a local retry.
+
+### SHELL performance demo — storyboard (2027-01-01)
+
+- Added the separate 2:05 landscape performance script in
+  storyboards/shell-demo.md, with explicitly labelled EN/ES/IS/EU text.
+  Live sampling of the supplied guitar, independent loops, spatial playing,
+  delayed voices, playback direction, recorded and edited trajectories,
+  resampling and a music-only ending. No Scenes card or technical tutorial
+  digressions. Name is provisional and isolated in the publication/title
+  fields and one spoken cue per language.
+- Storyboard only: dedicated demo automation and native rehearsal pending;
+  existing tutorial and its render pipeline are unchanged.

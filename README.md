@@ -113,6 +113,14 @@ requires all three takes.
 To get the revised gestures and highlights, record a fresh run; older takes have no annotation log. See the
 [storyboard and rehearsal limitations](storyboards/ixi-tutorial.md).
 
+## Planned SHELL performance demo
+
+The [2:05 performance storyboard](storyboards/shell-demo.md) uses the supplied
+guitar recording and session and includes English narration and four subtitle
+tracks. SHELL is a provisional public name; the musical gestures are independent
+of naming. This is a separate demo, not a tutorial edit. The dedicated recording
+profile has not yet been implemented.
+
 ## Instrument-specific tutorials
 
 Seven separate practical teaching scripts build on the general tutorial: Lauki,
