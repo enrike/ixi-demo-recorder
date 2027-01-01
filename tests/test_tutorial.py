@@ -6,8 +6,9 @@ import unittest
 from unittest.mock import patch
 
 from apps.tutorial_text import ORDER, SCENES, TRANSLATIONS
+from apps.tutorial_previous import PREVIOUS_EN
 from apps.tutorial import TutorialLaukiGeometry, top_controls, TAKES
-from engine.tutorial import encode_part, load_take, offset_cues, take_paths
+from engine.tutorial import encode_part, load_take, offset_cues, take_paths, revise_narration, latest_complete, PREFIX
 from engine.tutorial_marks import ease_points
 import subprocess
 from engine.captions import media_duration, read_srt, write_captions
@@ -99,6 +100,41 @@ class TutorialTests(unittest.TestCase):
             self.assertEqual(gold_pixels(2.5,870,450,180,180),0)
             self.assertEqual(gold_pixels(2.5,1130,170,100,100),0)
 
+    def test_previous_cues_reused_without_recording(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);original=root/'20270101-090000';revised=root/'20270101-100000'
+            for app,keys in ORDER.items():
+                raw,m=take_paths(original,app)
+                raw.parent.mkdir(parents=True)
+                raw.write_bytes(b'original')
+                cues=[[i*5,(i+1)*5,PREVIOUS_EN[k]] for i,k in enumerate(keys)]
+                m.write_text(json.dumps({'app':app,'source':'native-tutorial','duration':len(keys)*5,'scenes':cues}))
+                (raw.parent/'tutorial-marks.json').write_text('{}')
+            (original/(PREFIX+'-hybrid.mp4')).touch()
+            (root/'20270101-093000').mkdir()
+            def duration(path):
+                return len(ORDER[path.parent.parent.name])*5
+            with patch('engine.tutorial.media_duration',side_effect=duration),patch('engine.tutorial.render') as render:
+                self.assertEqual(latest_complete(root),original)
+                for app,keys in ORDER.items():
+                    self.assertEqual(load_take(original,app)[1],[[i*5,(i+1)*5,SCENES[k][2]] for i,k in enumerate(keys)])
+                revise_narration(original,revised)
+                render.assert_called_once_with(revised)
+                for app in ORDER:
+                    raw,m=take_paths(original,app)
+                    new_raw,new_m=take_paths(revised,app)
+                    self.assertEqual(raw.read_bytes(),new_raw.read_bytes())
+                    self.assertEqual(m.read_bytes(),new_m.read_bytes())
+                    self.assertEqual((new_raw.parent/'tutorial-marks.json').read_text(),'{}')
+                with self.assertRaises(ValueError):
+                    revise_narration(original,original)
+                raw,m=take_paths(original,'lauki')
+                data=json.loads(m.read_text())
+                data['scenes'][0][2]='unrelated capture'
+                m.write_text(json.dumps(data))
+                with self.assertRaises(ValueError):
+                    load_take(original,'lauki')
+
     def test_frame_aligned_real_ffmpeg_segment_and_subtitles(self):
         with tempfile.TemporaryDirectory() as d:
             folder=Path(d);source=folder/'test.mkv';part=folder/'part.mkv'
@@ -107,7 +143,7 @@ class TutorialTests(unittest.TestCase):
                 '-f','lavfi','-i','color=gray:s=320x240:r=30:d=3',
                 '-f','lavfi','-i','sine=frequency=997:sample_rate=48000:duration=3',
                 '-c:v','libx264','-pix_fmt','yuv420p','-ac','2','-c:a','pcm_s16le',source)
-            duration=encode_part(source,part,media_duration(source),folder/'loudness.json')
+            duration=encode_part(source,part,media_duration(source),folder/'loudness.json',intro_title=True)
             self.assertAlmostEqual(duration,88/30)
             self.assertAlmostEqual(media_duration(part),duration,delta=.05)
             en=SCENES['intro'][2]

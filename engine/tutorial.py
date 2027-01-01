@@ -12,6 +12,7 @@ import sys
 import tempfile
 
 from apps.tutorial_text import ORDER, SCENES, TRANSLATIONS
+from apps.tutorial_previous import PREVIOUS_EN
 from engine.audio import normalization_plan, write_report
 from engine.captions import LANDSCAPE_FILTER, media_duration, write_captions
 from engine.history_montage import end_card_png
@@ -24,7 +25,7 @@ ROOT=Path(__file__).resolve().parents[1]
 PREFIX='ixi-tutorial-demo'
 FPS=30
 OUTRO=6
-TITLE='ixi audio instruments — Getting started | General tutorial'
+TITLE='ixi audio instruments — General tutorial: common features'
 DEPS=('xvfb-run','dbus-run-session','xauth','xdotool','xwininfo','xsetroot',
       'xset','openbox','zenity','jackd','jack_lsp','jack_connect',
       'ffmpeg','ffprobe','import','convert')
@@ -44,15 +45,16 @@ def load_take(folder,app):
     if abs(duration-m['duration'])>.1:
         raise ValueError(f'Mismatched capture duration for {app}.')
     cues=m['scenes']
-    if ([c[2] for c in cues]!=[SCENES[k][2] for k in ORDER[app]]
+    if ([c[2] for c in cues] not in ([SCENES[k][2] for k in ORDER[app]],
+                                    [PREVIOUS_EN[k] for k in ORDER[app]])
         or abs(cues[0][0])>.01 or
         any(not 0<=a<b<=duration+.001 for a,b,_ in cues) or
         any(abs(a[1]-b[0])>.01 for a,b in zip(cues,cues[1:])) or abs(cues[-1][1]-duration)>.01):
         raise ValueError(f'Incomplete or mistimed tutorial take for {app}.')
-    return source,cues,duration
+    return source,[[a,b,SCENES[key][2]] for key,(a,b,_) in zip(ORDER[app],cues)],duration
 
 
-def encode_part(source,target,limit,report_path,marks=None):
+def encode_part(source,target,limit,report_path,marks=None,intro_title=False):
     """Integer-frame boundaries; PCM intermediate prevents AAC priming at cuts."""
     # Reserve two frames for timestamp rounding; never freeze a missing tail.
     frames=math.floor(limit*FPS)-2
@@ -72,6 +74,10 @@ def encode_part(source,target,limit,report_path,marks=None):
         # output directories with spaces and punctuation.
         vf+=",ass="+ass.name
     vf+=','+LANDSCAPE_FILTER+',fps=30'
+    if intro_title:
+        vf+=",drawtext=font='DejaVu Sans':text='ixi audio - General tutorial':fontsize=44:fontcolor=white:box=1:boxcolor=black@0.72:boxborderw=12:x=(w-tw)/2:y=70:enable='lt(t,5)'"
+        vf+=",drawtext=font='DejaVu Sans':text='Common features of the native ixi instruments':fontsize=30:fontcolor=white:box=1:boxcolor=black@0.72:boxborderw=9:x=(w-tw)/2:y=134:enable='lt(t,5)'"
+
     run('ffmpeg','-hide_banner','-loglevel','error','-y','-i',source.resolve(),
         '-map','0:v:0','-map','0:a:0','-vf',vf,
         '-af','aresample=48000:async=1:first_pts=0,'+audio+',apad',
@@ -115,7 +121,7 @@ def render(folder):
             mark_file=source.parent/'tutorial-marks.json'
             marks=json.loads(mark_file.read_text()) if mark_file.is_file() else None
             if marks is None:print(f'Note: {app} is an older take with no cursor/focus log.',flush=True)
-            seconds=encode_part(source,part,duration,diag/(app+'-loudness.json'),marks=marks)
+            seconds=encode_part(source,part,duration,diag/(app+'-loudness.json'),marks=marks,intro_title=app=='lauki')
             cues.extend(offset_cues(local,offset,seconds))
             parts.append((part,seconds));offset+=seconds
         card=end_card_png(tmp)
@@ -147,7 +153,7 @@ def render(folder):
         chapters='\n'.join(f"{chapter_stamp(cue[0])} {SCENES[key][0]}"
                            for key,cue in zip(sum((list(v) for v in ORDER.values()),[]),cues))
         (folder/'YouTube.txt').write_text(
-            TITLE+'\n\nCommon controls in the native ixi instruments, demonstrated with Lauki and Clinamen. '
+            TITLE+'\n\nLearn the common interface and workflows across the native ixi instruments. Lauki and Clinamen are used as examples; individual tutorials cover instrument-specific features. '
             'The instruments generate all the sound; no background music.\n\n'+chapters+
             f'\n{chapter_stamp(offset)} ixi audio\n\nhttps://www.ixi-audio.net/\n'+credit+'\n',encoding='utf-8')
         run('ffmpeg','-hide_banner','-loglevel','error','-y','-ss','10','-i',candidate,
@@ -163,12 +169,52 @@ def render(folder):
     return final
 
 
+def latest_complete(root):
+    for folder in sorted(root.glob('*'),reverse=True):
+        if not (folder/(PREFIX+'-hybrid.mp4')).is_file():
+            continue
+        try:
+            for app in ORDER:
+                load_take(folder,app)
+        except (ValueError,OSError,KeyError,sp.SubprocessError):
+            continue
+        return folder
+    raise ValueError('No complete tutorial with reusable original takes found.')
+
+
+def revise_narration(source,folder):
+    """Reuse the exact recorded timing, stereo sound and interaction marks."""
+    source=source.expanduser().resolve()
+    folder=folder.expanduser().resolve()
+    if folder==source or (folder.exists() and any(folder.iterdir())):
+        raise ValueError('Choose a new empty directory for the narration revision.')
+    for app in ORDER:
+        load_take(source,app)
+    for app in ORDER:
+        raw,manifest=take_paths(source,app)
+        new_raw,new_manifest=take_paths(folder,app)
+        new_raw.parent.mkdir(parents=True,exist_ok=True)
+        try:
+            os.link(raw,new_raw)
+        except OSError:
+            shutil.copy2(raw,new_raw)
+        shutil.copy2(manifest,new_manifest)
+        marks=raw.parent/'tutorial-marks.json'
+        if marks.is_file():
+            shutil.copy2(marks,new_raw.parent/marks.name)
+    diag=folder/'diagnostics';diag.mkdir(exist_ok=True)
+    (diag/'revision-source.json').write_text(json.dumps({'source':str(source)},indent=2)+'\n')
+    print('Reusing both original tutorial takes from',source,flush=True)
+    return render(folder)
+
+
 def main(args,binary_for):
     p=argparse.ArgumentParser(description=__doc__,prog='record-demo.sh ixi-tutorial')
     p.add_argument('--output',type=Path)
     p.add_argument('--self-test',action='store_true')
     p.add_argument('--resume',type=Path,help='Reuse complete takes and retry only missing ones')
     p.add_argument('--montage',type=Path,help='Render from an existing complete two-take folder')
+    p.add_argument('--revise-narration',nargs='?',const='latest',help='Reuse a completed tutorial: latest or run directory; create a new edit')
     p.add_argument('--internal-take',choices=tuple(ORDER),help=argparse.SUPPRESS)
     p.add_argument('--binary',type=Path,help=argparse.SUPPRESS)
     a=p.parse_args(args)
@@ -192,6 +238,14 @@ def main(args,binary_for):
     if a.internal_take:
         from apps.tutorial import TAKES
         TAKES[a.internal_take](a.binary,a.output).run()
+        return
+    if a.revise_narration:
+        if a.resume or a.montage:
+            p.error('--revise-narration cannot be combined with --resume or --montage.')
+        root=ROOT/'outputs'/'ixi-tutorial'
+        source=latest_complete(root) if a.revise_narration=='latest' else Path(a.revise_narration)
+        folder=a.output or root/(datetime.now().strftime('%Y%m%d-%H%M%S')+'-narration')
+        revise_narration(source,folder)
         return
     if a.montage:
         render(a.montage.expanduser())

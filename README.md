@@ -69,21 +69,32 @@ null sink, and its monitor through FFmpeg. It does not change the default
 sink or capture the physical microphone. It removes its temporary sink
 when finished; the native JACK path is unchanged.
 
-## General tutorial (first native rehearsal)
+## General tutorial: common features of the native ixi instruments
 
 ```sh
 ./record-demo.sh ixi-tutorial --self-test
 ./record-demo.sh ixi-tutorial
 ```
 
-A separate practical tutorial (target around five to six minutes) using Lauki 0.5.0 and
-Clinamen 0.1.1. It automatically resolves both executables from the normal
+A practical family-wide tutorial (target around five to six minutes) on common
+controls and workflows, with Lauki 0.5.0 and Clinamen 0.1.1 as visual examples.
+The opening title, narration and all four subtitles emphasize features shared
+across ixi instruments, qualifying controls that vary by instrument. It automatically resolves both executables from the normal
 config, records new landscape takes with real stereo sound, and assembles
 English narration, four selectable SRTs and YouTube chapters. Mouse travel is eased, with a larger cursor, a temporary amber halo and unobtrusive corner brackets over the active controls. Scene lengths follow actual speech and actions, with brief listening pauses only when sound changes. A completed
 run can be staged for manual upload without affecting any demo. If recording
 or rendering fails, use `./record-demo.sh ixi-tutorial --resume <run-directory>`
 to reuse complete takes, or `--montage <run-directory>` to render from both
-completed captures without launching the applications. To get the revised gestures and highlights, record a fresh run; older takes have no annotation log. See the
+completed captures without launching the applications. To update the narration,
+subtitles and opening title of the most recent complete tutorial without recording again:
+
+```sh
+./record-demo.sh ixi-tutorial --revise-narration latest
+```
+
+This creates a separate timestamped edit, retaining the original stereo capture
+and annotations. You may substitute a specific run directory for `latest`.
+To get the revised gestures and highlights, record a fresh run; older takes have no annotation log. See the
 [storyboard and rehearsal limitations](storyboards/ixi-tutorial.md).
 
 ## Record
