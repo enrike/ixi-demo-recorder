@@ -93,7 +93,7 @@ Or create an ignored local `config.local.json` with paths to your standalone bin
 
 Alternatively, set `"apps_root": "/home/tall/desktop/ixi"` once for all native apps. Per-app entries override this shared directory; web URLs are unaffected. Paths supplied on the command line override environment variables (`IXI_<APP>_BIN`), then per-app JSON entries, then `apps_root`, then the default `executables/<App>`.
 
-The recorder searches recursively for an executable with the exact native name (e.g. `Lauki`), ignores plug-in bundles, prefers `Standalone` directories, then the highest numeric release version, then the newest modification time. It prints the chosen file before starting. This is path discovery, not a check that a release's interface matches the recorder; pin an exact executable when necessary. Explicit compatibility profiles only discover matching version directories (or accept an exact executable path).
+The recorder searches recursively for an executable with the exact native name (e.g. `Lauki`), ignores plug-in bundles, chooses the most recently modified executable even if it is in an unversioned development directory. Only if timestamps are identical does it prefer `Standalone` directories, then the highest numeric release version. It prints the chosen file before starting. This is path discovery, not a check that a release's interface matches the recorder; pin an exact executable when necessary. Explicit compatibility profiles only discover matching version directories (or accept an exact executable path).
 
 Check all six native paths without launching or recording:
 

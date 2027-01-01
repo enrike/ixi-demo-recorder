@@ -31,8 +31,9 @@ def release_version(path, root):
 def resolve_binary(value, app_name, profile_name):
     """Keep explicit file paths; recursively discover executables in directories.
 
-    Prefer standalone release folders over other build artifacts, then the
-    highest numeric version and newest modification time. Never launch a
+    Prefer the most recently modified executable, including unversioned
+    development builds. On equal timestamps, prefer Standalone directories
+    and then the highest numeric version. Never launch a
     plug-in bundle or non-executable file. Explicit file paths remain an escape
     hatch for development builds and custom filenames.
     """
@@ -64,7 +65,7 @@ def resolve_binary(value, app_name, profile_name):
                 modified = candidate.stat().st_mtime_ns
             except OSError:
                 continue
-            candidates.append((standalone, version, modified, str(candidate), candidate))
+            candidates.append((modified, standalone, version, str(candidate), candidate))
     if not candidates:
         requirement = LEGACY_VERSIONS.get(profile_name)
         extra = (f' in a version {".".join(map(str, requirement))} directory'
