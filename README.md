@@ -69,6 +69,23 @@ null sink, and its monitor through FFmpeg. It does not change the default
 sink or capture the physical microphone. It removes its temporary sink
 when finished; the native JACK path is unchanged.
 
+## General tutorial (first native rehearsal)
+
+```sh
+./record-demo.sh ixi-tutorial --self-test
+./record-demo.sh ixi-tutorial
+```
+
+A separate approximately seven-minute tutorial using Lauki 0.5.0 and
+Clinamen 0.1.1. It automatically resolves both executables from the normal
+config, records new landscape takes with real stereo sound, and assembles
+English narration, four selectable SRTs and YouTube chapters. A completed
+run can be staged for manual upload without affecting any demo. If recording
+or rendering fails, use `./record-demo.sh ixi-tutorial --resume <run-directory>`
+to reuse complete takes, or `--montage <run-directory>` to render from both
+completed captures without launching the applications. See the
+[storyboard and rehearsal limitations](storyboards/ixi-tutorial.md).
+
 ## Record
 
 Point the recorder at the standalone binary from the appropriate release:

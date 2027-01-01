@@ -317,7 +317,11 @@ def upgrade_finished_layout(name, requested='latest'):
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__)
+    if len(sys.argv)>1 and sys.argv[1]=='ixi-tutorial':
+        from engine.tutorial import main as tutorial_main
+        tutorial_main(sys.argv[2:],binary_for)
+        return
+    p=argparse.ArgumentParser(description=__doc__,epilog="For the native general tutorial: ./record-demo.sh ixi-tutorial --help")
     p.add_argument('app',nargs='?',choices=tuple(PROFILES)+tuple(BATCH_PROFILES))
     p.add_argument('binary',nargs='?',help='Path to the released native standalone, or URL for a web profile (Circles and clinamen-web also accept a local HTML file)')
     p.add_argument('--output',type=Path)

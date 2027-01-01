@@ -1,0 +1,207 @@
+"""Capture separate native tutorial takes; assemble and narrate without re-recording."""
+from __future__ import annotations
+import argparse
+from datetime import datetime
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess as sp
+import sys
+import tempfile
+
+from apps.tutorial_text import ORDER, SCENES, TRANSLATIONS
+from engine.audio import normalization_plan, write_report
+from engine.captions import LANDSCAPE_FILTER, media_duration, write_captions
+from engine.history_montage import end_card_png
+from engine.narration import standard_synth, narrate
+from engine.util import run, output
+from prepare_publication import prepare, check_package
+
+ROOT=Path(__file__).resolve().parents[1]
+PREFIX='ixi-tutorial-demo'
+FPS=30
+OUTRO=6
+TITLE='ixi audio instruments — Getting started | General tutorial'
+DEPS=('xvfb-run','dbus-run-session','xauth','xdotool','xwininfo','xsetroot',
+      'xset','openbox','zenity','jackd','jack_lsp','jack_connect',
+      'ffmpeg','ffprobe','import','convert')
+
+
+def take_paths(folder,app):
+    diag=folder/app/'diagnostics'
+    return diag/'tutorial-source.mkv',diag/'tutorial-cues.json'
+
+
+def load_take(folder,app):
+    source,manifest=take_paths(folder,app)
+    m=json.loads(manifest.read_text())
+    if m['app']!=app or m['source']!='native-tutorial' or not source.is_file():
+        raise ValueError(f'No completed native tutorial take for {app}.')
+    duration=media_duration(source)
+    if abs(duration-m['duration'])>.1:
+        raise ValueError(f'Mismatched capture duration for {app}.')
+    cues=m['scenes']
+    if ([c[2] for c in cues]!=[SCENES[k][2] for k in ORDER[app]]
+        or abs(cues[0][0])>.01 or
+        any(not 0<=a<b<=duration+.001 for a,b,_ in cues) or
+        any(abs(a[1]-b[0])>.01 for a,b in zip(cues,cues[1:])) or abs(cues[-1][1]-duration)>.01):
+        raise ValueError(f'Incomplete or mistimed tutorial take for {app}.')
+    return source,cues,duration
+
+
+def encode_part(source,target,limit,report_path):
+    """Integer-frame boundaries; PCM intermediate prevents AAC priming at cuts."""
+    # Reserve two frames for timestamp rounding; never freeze a missing tail.
+    frames=math.floor(limit*FPS)-2
+    if frames<=0:raise ValueError('Tutorial footage too short.')
+    seconds=frames/FPS
+    fades=f'afade=t=in:st=0:d=0.12,afade=t=out:st={max(0,seconds-.18):.6f}:d=0.18'
+    audio,report=normalization_plan(source,fades)
+    run('ffmpeg','-hide_banner','-loglevel','error','-y','-i',source,
+        '-map','0:v:0','-map','0:a:0','-vf','setpts=PTS-STARTPTS,'+LANDSCAPE_FILTER+',fps=30',
+        '-af','aresample=48000:async=1:first_pts=0,'+audio+',apad',
+        '-t',f'{seconds:.9f}','-frames:v',frames,
+        '-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p',
+        '-c:a','pcm_s16le','-ar','48000','-ac','2',target)
+    meta=json.loads(output('ffprobe','-v','error','-count_frames','-show_streams','-of','json',target))
+    v=next(s for s in meta['streams'] if s['codec_type']=='video')
+    a=next(s for s in meta['streams'] if s['codec_type']=='audio')
+    if int(v['nb_read_frames'])!=frames or a['channels']!=2:
+        raise RuntimeError('Tutorial segment has missing frames or stereo audio.')
+    write_report(report_path,report)
+    return seconds
+
+
+def offset_cues(cues,offset,seconds):
+    """Map all measured scene bounds to the exact encoded timeline."""
+    result=[]
+    for a,b,text in cues:
+        end=min(b,seconds)
+        if end-a<1:raise ValueError('A tutorial chapter disappeared at a cut.')
+        result.append([offset+a,offset+end,text])
+    return result
+
+
+def chapter_stamp(seconds):
+    m,s=divmod(int(seconds),60)
+    return f'{m}:{s:02d}'
+
+
+def render(folder):
+    folder=folder.resolve()
+    diag=folder/'diagnostics';diag.mkdir(exist_ok=True)
+    final=folder/(PREFIX+'-hybrid.mp4')
+    if final.exists():raise ValueError('Tutorial already rendered; choose a different output folder.')
+    takes=[load_take(folder,app) for app in ORDER]
+    with tempfile.TemporaryDirectory(prefix='tutorial-render-',dir=diag) as tmp:
+        tmp=Path(tmp);parts=[];cues=[];offset=0
+        for app,(source,local,duration) in zip(ORDER,takes):
+            part=tmp/(app+'.mkv')
+            seconds=encode_part(source,part,duration,diag/(app+'-loudness.json'))
+            cues.extend(offset_cues(local,offset,seconds))
+            parts.append((part,seconds));offset+=seconds
+        card=end_card_png(tmp)
+        part=tmp/'end.mkv'
+        run('ffmpeg','-hide_banner','-loglevel','error','-y','-loop','1','-framerate','30','-i',card,
+            '-f','lavfi','-i','anullsrc=r=48000:cl=stereo','-t',OUTRO,
+            '-frames:v',OUTRO*FPS,'-c:v','libx264','-preset','veryfast','-crf','19',
+            '-pix_fmt','yuv420p','-c:a','pcm_s16le',part)
+        parts.append((part,OUTRO))
+        concat=tmp/'pieces.txt'
+        concat.write_text(''.join(f"file '{p.name}'\nduration {d:.9f}\n" for p,d in parts))
+        clean=diag/'tutorial-clean.mp4'
+        run('ffmpeg','-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',concat,
+            '-map','0:v:0','-map','0:a:0','-c:v','copy','-c:a','aac','-b:a','256k','-movflags','+faststart',clean)
+        if abs(media_duration(clean)-offset-OUTRO)>.2:
+            raise RuntimeError('Tutorial montage duration mismatch.')
+        # Write measured scene cues for synthesis, then replace each caption's
+        # interval with the real speech interval for all four languages.
+        write_captions(cues,tmp,PREFIX,TRANSLATIONS)
+        synth,credit=standard_synth('en')
+        candidate=tmp/'candidate.mp4'
+        events=narrate(clean,tmp/(PREFIX+'-en.srt'),candidate,synth,
+                       language='en',preview=False)
+        if len(events)!=len(cues):raise RuntimeError('Missing tutorial narration.')
+        speech=[[event['start'],event['end'],cue[2]] for event,cue in zip(events,cues)]
+        write_captions(speech,folder,PREFIX,TRANSLATIONS)
+        (diag/'narration.json').write_text(json.dumps(events,indent=2,ensure_ascii=False)+'\n')
+        (diag/'chapter-cues.json').write_text(json.dumps(cues,indent=2,ensure_ascii=False)+'\n')
+        chapters='\n'.join(f"{chapter_stamp(cue[0])} {SCENES[key][0]}"
+                           for key,cue in zip(sum((list(v) for v in ORDER.values()),[]),cues))
+        (folder/'YouTube.txt').write_text(
+            TITLE+'\n\nCommon controls in the native ixi instruments, demonstrated with Lauki and Clinamen. '
+            'The instruments generate all the sound; no background music.\n\n'+chapters+
+            f'\n{chapter_stamp(offset)} ixi audio\n\nhttps://www.ixi-audio.net/\n'+credit+'\n',encoding='utf-8')
+        run('ffmpeg','-hide_banner','-loglevel','error','-y','-ss','10','-i',candidate,
+            '-frames:v','1','-threads','1',folder/'thumbnail-preview.jpg')
+        # Validate in the temporary directory first, with matching sidecars.
+        for p in [folder/'YouTube.txt',folder/'thumbnail-preview.jpg',*folder.glob(PREFIX+'-*.srt')]:
+            shutil.copy2(p,tmp/p.name)
+        validated=tmp/final.name;candidate.rename(validated)
+        check_package(tmp)
+        validated.replace(final)
+    prepare('ixi-tutorial',folder)
+    print('Tutorial:',final,flush=True)
+    return final
+
+
+def main(args,binary_for):
+    p=argparse.ArgumentParser(description=__doc__,prog='record-demo.sh ixi-tutorial')
+    p.add_argument('--output',type=Path)
+    p.add_argument('--self-test',action='store_true')
+    p.add_argument('--resume',type=Path,help='Reuse complete takes and retry only missing ones')
+    p.add_argument('--montage',type=Path,help='Render from an existing complete two-take folder')
+    p.add_argument('--internal-take',choices=tuple(ORDER),help=argparse.SUPPRESS)
+    p.add_argument('--binary',type=Path,help=argparse.SUPPRESS)
+    a=p.parse_args(args)
+    if a.self_test:
+        # Keep the optional app automation imports out of the parent process.
+        from apps.tutorial import TutorialLaukiGeometry, TAKES
+        g=TutorialLaukiGeometry(100,10,1288,984)
+        assert len(TRANSLATIONS)==sum(map(len,ORDER.values()))
+        assert set(TAKES)==set(ORDER)
+        for card in g.open:
+            g.open[card]=False
+        for card in g.open:
+            g.open[card]=True
+            assert all(g.x<=x<g.x+g.w and g.y<=y<g.y+g.h for x,y in g.controls().values())
+            g.open[card]=False
+        print('Tutorial offline checks passed; native rehearsal still required.')
+        return
+    if a.internal_take:
+        from apps.tutorial import TAKES
+        TAKES[a.internal_take](a.binary,a.output).run()
+        return
+    if a.montage:
+        render(a.montage.expanduser())
+        return
+    folder=(a.resume or a.output or ROOT/'outputs'/'ixi-tutorial'/datetime.now().strftime('%Y%m%d-%H%M%S')).expanduser().resolve()
+    if not a.resume and folder.exists() and any(folder.iterdir()):
+        p.error('Choose an empty output folder or use --resume.')
+    if (folder/(PREFIX+'-hybrid.mp4')).exists():p.error('Tutorial already completed.')
+    folder.mkdir(parents=True,exist_ok=True)
+    missing=[]
+    for app in ORDER:
+        try:load_take(folder,app)
+        except (ValueError,OSError,KeyError,sp.SubprocessError):missing.append(app)
+    if missing:
+        for dep in DEPS:
+            if not shutil.which(dep):p.error('Missing command: '+dep+' (see README)')
+        binaries={app:binary_for(app,None) for app in missing}
+        for app,path in binaries.items():
+            if not path.is_file() or not os.access(path,os.X_OK):
+                p.error(f'{app}: executable not found: {path}')
+        for app,path in binaries.items():
+            part=folder/app
+            if part.exists():
+                part.rename(folder/(app+'-failed-'+datetime.now().strftime('%Y%m%d-%H%M%S-%f')))
+            cmd=['xvfb-run','-a','-s','-screen 0 1800x1080x24 -nolisten tcp',
+                 'dbus-run-session','--','env','-u','WAYLAND_DISPLAY','GDK_BACKEND=x11','GTK_USE_PORTAL=0',
+                 sys.executable,str(ROOT/'record_demo.py'),'ixi-tutorial','--internal-take',app,
+                 '--binary',str(path),'--output',str(part)]
+            print('Recording tutorial take:',app,'into',part,flush=True)
+            sp.run(cmd,check=True)
+            load_take(folder,app)
+    render(folder)

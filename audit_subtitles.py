@@ -64,7 +64,7 @@ def discover(root, requested=None):
     if not requested:
         for folder in sorted(root.iterdir()):
             if (folder.is_dir() and folder.name not in candidates
-                    and folder.name not in ('ixi-history', 'vertical', 'publication')
+                    and folder.name not in ('ixi-history', 'ixi-tutorial', 'vertical', 'publication')
                     and any(folder.glob('*/*-demo-hybrid.mp4'))):
                 candidates.append(folder.name)
     return {app: sorted((p for p in (root / app).glob('*/*-demo-hybrid.mp4')
