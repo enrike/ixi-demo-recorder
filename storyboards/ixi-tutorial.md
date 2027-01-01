@@ -2,7 +2,7 @@
 
 A general, practical tutorial for the native ixi instruments, not another promotional demo. The first implementation uses **Lauki v0.5.0** and **Clinamen 0.1.1 (15a3c66)**. It is independent of every normal demo and portrait profile.
 
-Target: about seven minutes, with slow, legible gestures and generous space for listening to the instruments. The actual chapter times are generated from the capture. The production script and EN/ES/IS/EU translations live in `apps/tutorial_text.py`.
+Target: around five to six minutes, with deliberate, eased mouse movements and short listening pauses only after sonic changes. Actual chapter lengths follow the measured natural-speed English speech and native actions; unchanged screens do not get a fixed listening tail. A larger cursor plus temporary amber halo marks each movement/click; unobtrusive corner brackets frame the active cards and controls. The annotations are generated from the actual interaction log and timed during montage before landscape scaling. The production script and EN/ES/IS/EU translations live in `apps/tutorial_text.py`.
 
 | Take | Chapter / visible action |
 |---|---|
@@ -38,6 +38,6 @@ The two native apps are resolved using the ordinary config and isolated Xvfb/JAC
 ./record-demo.sh ixi-tutorial --montage outputs/ixi-tutorial/<run>
 ```
 
-Resume only records missing/incomplete takes. Montage requires both completed takes, and never starts an instrument. Neither overwrites a finished tutorial. The finished output and the four selectable SRTs are also staged together in `outputs/publication/ixi-tutorial/`. No automatic upload.
+Resume only records missing/incomplete takes. Montage requires both completed takes, and never starts an instrument. Neither overwrites a finished tutorial. To obtain the slower gestures and tracked annotations from this revision, make a fresh run instead of reusing old takes. The finished output and the four selectable SRTs are also staged together in `outputs/publication/ixi-tutorial/`. No automatic upload.
 
 Offline checks cannot prove the screen positions or application state on a new local build. Inspect the first complete video and each chapter's diagnostic screenshots before publishing. The recorder verifies the Lauki sample imports/assignment, region and reverse, actual resampling and exported session; it also checks the Clinamen stereo Rec WAV recording.

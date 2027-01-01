@@ -8,6 +8,8 @@ from unittest.mock import patch
 from apps.tutorial_text import ORDER, SCENES, TRANSLATIONS
 from apps.tutorial import TutorialLaukiGeometry, top_controls, TAKES
 from engine.tutorial import encode_part, load_take, offset_cues, take_paths
+from engine.tutorial_marks import ease_points
+import subprocess
 from engine.captions import media_duration, read_srt, write_captions
 from engine.util import run
 
@@ -17,7 +19,7 @@ class TutorialTests(unittest.TestCase):
         keys=sum((list(v) for v in ORDER.values()),[])
         self.assertEqual(len(keys),len(set(keys)))
         self.assertEqual(set(keys),set(SCENES))
-        self.assertTrue(390<=sum(SCENES[key][1] for key in keys)+6<=440)
+        self.assertTrue(290<=sum(SCENES[key][1] for key in keys)+6<=370)
         for key in keys:
             self.assertEqual(len(TRANSLATIONS[SCENES[key][2]]),3)
             self.assertTrue(all(TRANSLATIONS[SCENES[key][2]]))
@@ -66,6 +68,36 @@ class TutorialTests(unittest.TestCase):
                 manifest.write_text(json.dumps(data))
                 with self.assertRaisesRegex(ValueError,'mistimed'):
                     load_take(folder,'lauki')
+
+    def test_eased_mouse_travel(self):
+        points=list(ease_points((0,0),(500,100),20))
+        self.assertEqual(points[-1],(500,100))
+        self.assertLess(points[0][0],10)
+        self.assertLess(500-points[-2][0],10)
+        self.assertTrue(all(b[0]>=a[0] for a,b in zip(points,points[1:])))
+
+    def test_overlay_tracks_window_coordinates_and_expires(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d);source=folder/'test.mkv';part=folder/'part.mkv'
+            run('ffmpeg','-hide_banner','-loglevel','error','-y',
+                '-f','lavfi','-i','color=gray:s=320x240:r=30:d=3',
+                '-f','lavfi','-i','sine=frequency=997:sample_rate=48000:duration=3',
+                '-c:v','libx264','-pix_fmt','yuv420p','-ac','2','-c:a','pcm_s16le',source)
+            marks={'size':[320,240],'pointer':[[.5,160,120]],'clicks':[[.5,160,120]],
+                   'focus':[[.3,1.3,200,40,100,150]]}
+            encode_part(source,part,media_duration(source),folder/'loudness.json',marks=marks)
+            # Check visible gold pixels from the decoded output, not merely
+            # presence of ASS commands. First check a ring and focus corner,
+            # then ensure the highlights vanish.
+            def gold_pixels(t,x,y,w,h):
+                rgb=subprocess.check_output(['ffmpeg','-v','error','-ss',str(t),'-i',str(part),
+                    '-vf',f'crop={w}:{h}:{x}:{y}', '-frames:v','1','-pix_fmt','rgb24','-f','rawvideo','-'])
+                return sum(r>150 and g>85 and r>g+15 and g>b+30
+                           for r,g,b in zip(rgb[0::3],rgb[1::3],rgb[2::3]))
+            self.assertGreater(gold_pixels(.7,870,450,180,180),100)
+            self.assertGreater(gold_pixels(.7,1130,170,100,100),100)
+            self.assertEqual(gold_pixels(2.5,870,450,180,180),0)
+            self.assertEqual(gold_pixels(2.5,1130,170,100,100),0)
 
     def test_frame_aligned_real_ffmpeg_segment_and_subtitles(self):
         with tempfile.TemporaryDirectory() as d:

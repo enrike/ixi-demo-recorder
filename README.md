@@ -76,14 +76,14 @@ when finished; the native JACK path is unchanged.
 ./record-demo.sh ixi-tutorial
 ```
 
-A separate approximately seven-minute tutorial using Lauki 0.5.0 and
+A separate practical tutorial (target around five to six minutes) using Lauki 0.5.0 and
 Clinamen 0.1.1. It automatically resolves both executables from the normal
 config, records new landscape takes with real stereo sound, and assembles
-English narration, four selectable SRTs and YouTube chapters. A completed
+English narration, four selectable SRTs and YouTube chapters. Mouse travel is eased, with a larger cursor, a temporary amber halo and unobtrusive corner brackets over the active controls. Scene lengths follow actual speech and actions, with brief listening pauses only when sound changes. A completed
 run can be staged for manual upload without affecting any demo. If recording
 or rendering fails, use `./record-demo.sh ixi-tutorial --resume <run-directory>`
 to reuse complete takes, or `--montage <run-directory>` to render from both
-completed captures without launching the applications. See the
+completed captures without launching the applications. To get the revised gestures and highlights, record a fresh run; older takes have no annotation log. See the
 [storyboard and rehearsal limitations](storyboards/ixi-tutorial.md).
 
 ## Record

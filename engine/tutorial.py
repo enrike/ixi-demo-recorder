@@ -17,6 +17,7 @@ from engine.captions import LANDSCAPE_FILTER, media_duration, write_captions
 from engine.history_montage import end_card_png
 from engine.narration import standard_synth, narrate
 from engine.util import run, output
+from engine.tutorial_marks import write_marks_ass
 from prepare_publication import prepare, check_package
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -51,7 +52,7 @@ def load_take(folder,app):
     return source,cues,duration
 
 
-def encode_part(source,target,limit,report_path):
+def encode_part(source,target,limit,report_path,marks=None):
     """Integer-frame boundaries; PCM intermediate prevents AAC priming at cuts."""
     # Reserve two frames for timestamp rounding; never freeze a missing tail.
     frames=math.floor(limit*FPS)-2
@@ -59,12 +60,24 @@ def encode_part(source,target,limit,report_path):
     seconds=frames/FPS
     fades=f'afade=t=in:st=0:d=0.12,afade=t=out:st={max(0,seconds-.18):.6f}:d=0.18'
     audio,report=normalization_plan(source,fades)
-    run('ffmpeg','-hide_banner','-loglevel','error','-y','-i',source,
-        '-map','0:v:0','-map','0:a:0','-vf','setpts=PTS-STARTPTS,'+LANDSCAPE_FILTER+',fps=30',
+    vf='setpts=PTS-STARTPTS'
+    if marks is not None:
+        source_meta=json.loads(output('ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',source))
+        stream=source_meta['streams'][0]
+        if marks['size']!=[stream['width'],stream['height']]:
+            raise ValueError('Tutorial annotation geometry does not match the capture.')
+        ass=target.parent/(target.stem+'-marks.ass')
+        write_marks_ass(ass,marks,seconds)
+        # Use a simple relative path, eliminating ffmpeg escaping issues for
+        # output directories with spaces and punctuation.
+        vf+=",ass="+ass.name
+    vf+=','+LANDSCAPE_FILTER+',fps=30'
+    run('ffmpeg','-hide_banner','-loglevel','error','-y','-i',source.resolve(),
+        '-map','0:v:0','-map','0:a:0','-vf',vf,
         '-af','aresample=48000:async=1:first_pts=0,'+audio+',apad',
         '-t',f'{seconds:.9f}','-frames:v',frames,
         '-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p',
-        '-c:a','pcm_s16le','-ar','48000','-ac','2',target)
+        '-c:a','pcm_s16le','-ar','48000','-ac','2',target.resolve(),cwd=target.parent)
     meta=json.loads(output('ffprobe','-v','error','-count_frames','-show_streams','-of','json',target))
     v=next(s for s in meta['streams'] if s['codec_type']=='video')
     a=next(s for s in meta['streams'] if s['codec_type']=='audio')
@@ -99,7 +112,10 @@ def render(folder):
         tmp=Path(tmp);parts=[];cues=[];offset=0
         for app,(source,local,duration) in zip(ORDER,takes):
             part=tmp/(app+'.mkv')
-            seconds=encode_part(source,part,duration,diag/(app+'-loudness.json'))
+            mark_file=source.parent/'tutorial-marks.json'
+            marks=json.loads(mark_file.read_text()) if mark_file.is_file() else None
+            if marks is None:print(f'Note: {app} is an older take with no cursor/focus log.',flush=True)
+            seconds=encode_part(source,part,duration,diag/(app+'-loudness.json'),marks=marks)
             cues.extend(offset_cues(local,offset,seconds))
             parts.append((part,seconds));offset+=seconds
         card=end_card_png(tmp)
