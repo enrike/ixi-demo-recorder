@@ -603,3 +603,21 @@ All normal horizontal captures now pre-synthesize the actual script using Piper 
 - Current public Shell source still contains Scenes, so the no-Scenes layout
   is based on the owner's installed-build report; actual capture remains to
   be tested. The input-audio redesign awaits the owner's recording.
+
+### SHELL tutorial — owner-supplied guitar and session (2027-01-01)
+
+- Replaced the synthetic preparation with explicit `--input-audio` and
+  `--session` local arguments. A temporary copy of the supplied arrangement
+  clears external buffer references, disables host sync, gives the master
+  6 dB headroom and retains the shapes, scale, colours, points and sequence.
+  The original files stay untouched and are not added to GitHub.
+- The dedicated JACK file player decodes the WAV once and feeds SHELL's input
+  ports only. It starts during the filmed sampling demonstration and stops
+  feeding after the buffers are filled. All captured audio is SHELL output.
+- Verified owner files: mono 48 kHz audio, 54.730 seconds, strongest
+  twelve-second passage begins at 29 seconds; eight-shape 140 BPM
+  minor-pentatonic session with 28 slot beats in beat mode (12 seconds).
+  First chapter captures the guitar into all eight buffers, later six are
+  protected during resampling. Revised EN/ES/IS/EU and geometry/actions for
+  the supplied arrangement; target 4:45. Offline tests passed. Native JACK
+  playback and actual UI capture still require the owner's Linux build.

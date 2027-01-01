@@ -129,7 +129,7 @@ general tutorial. Run one at a time for the first rehearsal:
 ./record-demo.sh spindrum-tutorial
 ./record-demo.sh stocksynth-tutorial
 ./record-demo.sh grainbox-tutorial
-./record-demo.sh shell-tutorial
+./record-demo.sh shell-tutorial --input-audio /path/to/guitar.wav --session /path/to/shell-session.json
 ```
 
 As with the other profiles, activate the existing Python virtual environment
@@ -148,6 +148,23 @@ end-card source; the last six seconds show the logo and URL with real audio fadi
 Reference native builds: Clinamen 0.1.1 (15a3c66), Lauki 0.5.0, Slicer
 common-batch-3, SpinDrum 0.4.0, StockSynth 0.3.0, GrainBox item-menu and SHELL 0.1.0 development (grouped Shape card, no Scenes card). SHELL uses the same executable discovery via `apps_root`, optional `shell` config key or `IXI_SHELL_BIN`. Use the current build without the Scenes card; the older inspector is not supported by this tutorial. Use `./record-demo.sh shell-tutorial --binary-status` to check the resolved standalone.
 Offline checks do not replace a real native rehearsal on the user's Linux machine.
+
+### SHELL: live file input with a saved arrangement
+
+Supply the original local audio recording and saved SHELL session. The
+recorder creates a temporary copy of the session with empty buffers, preserving
+its shapes, colours, pitch scale, tempo and sequence. The isolated JACK player
+feeds the actual app input; it does not mix the original audio into the video.
+During the tutorial the sequence first runs in beats to fill all eight buffers
+quickly, and later demonstrates bars and output resampling. The source remains
+local and neither original file is modified. With no `--input-start` argument
+the player chooses the strongest contiguous twelve-second passage to avoid
+leading silence. To override that, supply `--input-start 29` (seconds).
+The JACK file player uses the existing libjack runtime and FFmpeg; no additional
+Python package is required. If a failed take must be retried with `--resume`,
+repeat the two input paths. The original eight referenced buffer WAV files are
+not needed, because SHELL records replacements during capture.
+
 
 ## Record
 

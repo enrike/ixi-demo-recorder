@@ -80,19 +80,26 @@ class InstrumentTutorialTest(unittest.TestCase):
 
     def test_shell_fixture_and_folded_geometry(self):
         from apps.tutorial_shell import Geometry as ShellGeometry, ShellTutorial
-        from apps._native import check_samples
         with tempfile.TemporaryDirectory() as d:
             take=object.__new__(ShellTutorial)
             take.work=Path(d)
+            take.session_path=take.work/'original.json'
+            original={'app':'Shell','settings':{'bpm':140,'pitchGrid':'scale','masterVolumeDb':.2},
+               'shapes':[{'x':.1+i*.1,'y':.35,'points':[{'x':10,'y':20,'volume':1},None,None,None],
+                          'volume':.7,'rotation':30,'buffer':{'path':'/missing.wav'},'lock':True}
+                         for i in range(8)],
+               'sequence':[{'beats':b,'on':True} for b in (1,4,2,7,1,5,3,5)],'sequenceUnit':'bar'}
+            take.session_path.write_text(json.dumps(original))
             take.prepare_files()
             data=json.loads(take.layout.read_text())
             self.assertEqual(len(data['shapes']),8)
-            self.assertEqual(len(data['sequence']),8)
-            self.assertTrue(all(s['lock'] and s['buffer'] and not s['mute']
-                                for s in data['shapes'][:5]))
-            self.assertTrue(all(not s['lock'] and s['buffer'] is None
-                                for s in data['shapes'][6:]))
-            check_samples(list((take.work/'sounds').glob('*.wav')))
+            self.assertEqual(data['sequence'],original['sequence'])
+            self.assertEqual(data['sequenceUnit'],'bar')
+            self.assertEqual(data['settings']['pitchGrid'],'scale')
+            self.assertTrue(all(not s['lock'] and s['buffer'] is None for s in data['shapes']))
+            self.assertEqual(data['shapes'][0]['points'],original['shapes'][0]['points'])
+            self.assertEqual(json.loads(take.session_path.read_text()),original)
+            self.assertAlmostEqual(take.input_seconds,12)
             self.assertFalse(any('scenes' in name.lower() or 'scenes' in text.lower()
                                  for text,name,_ in take.scene_actions()))
         g=ShellGeometry(250,30,1288,984)
@@ -116,12 +123,18 @@ class InstrumentTutorialTest(unittest.TestCase):
     def test_shell_preparation_uses_no_removed_card(self):
         take=object.__new__(tutorial_class('shell'))
         take.layout=Path('/tmp/shell.json')
-        take.card=Mock();take.ctrl=Mock();take.snapshot=Mock();take.choose=Mock()
+        take.card=Mock();take.ctrl=Mock();take.snapshot=Mock();take.choose=Mock();take.connect_input=Mock()
         with patch('apps.tutorial_shell.sleep'):
             take.prepare_app()
         self.assertEqual([x.args for x in take.card.call_args_list],
                          [('shape',False),('sessions',True),('sessions',False),('shape',True)])
         take.choose.assert_called_once_with(take.layout)
+
+    def test_jack_file_input_window_and_wrap(self):
+        from engine.jack_file_input import block_parts, best_start, RATE
+        self.assertEqual(list(block_parts(8,5,3,10)),[(8,0,2),(3,2,3)])
+        data=[0.0]*RATE+[.5]*RATE+[.4]*RATE
+        self.assertEqual(best_start(data,data,seconds=1),RATE)
 
     def test_voice_manifest_keeps_the_english_slot(self):
         with tempfile.TemporaryDirectory() as d:
