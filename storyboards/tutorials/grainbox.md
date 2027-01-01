@@ -26,9 +26,9 @@ Target: 4:11. Start with one distinctive cleared sample in space A; space B off 
 ## 01:17–01:43 | Red: direction and rate
 **Action:** Move red vertically from positive rate near one to a slower rate; then cross the zero point briefly and demonstrate negative rate. Avoid an extended silent dwell at zero. Compare free rate and a scale setting only if useful.
 - **EN:** The vertical position of the red box controls the playback rate of each grain. At one, the grain plays at its original speed. Slower rates lower its pitch; negative rates read it backwards. We can also constrain the rates to a musical scale.
-- **ES:** La posición vertical de la caja roja controla la velocidad de reproducción de cada grano. En uno, el grano suena a su velocidad original. Las velocidades menores bajan su afinación; las negativas lo leen hacia atrás. También podemos limitar las velocidades a una escala musical.
+- **ES:** La posición vertical de la caja roja controla la velocidad de reproducción de cada grano. Con un valor de uno, el grano suena a su velocidad original. Las velocidades menores bajan su afinación; las negativas lo leen hacia atrás. También podemos limitar las velocidades a una escala musical.
 - **IS:** Lóðrétt staða rauða kassans stýrir spilunarhraða hvers korns. Við gildið einn spilar kornið á upprunalegum hraða. Minni hraði lækkar tónhæð; neikvæður hraði les kornið aftur á bak. Við getum einnig bundið hraðann við tónstiga.
-- **EU:** Kutxa gorriaren posizio bertikalak granulu bakoitzaren erreprodukzio-abiadura kontrolatzen du. Bat balioan, granuluak jatorrizko abiaduran jotzen du. Abiadura txikiagoek afinazioa jaisten dute; negatiboek atzerantz irakurtzen dute. Abiadurak musika-eskala batera ere mugatu ditzakegu.
+- **EU:** Kutxa gorriaren posizio bertikalak granulu bakoitzaren erreprodukzio-abiadura kontrolatzen du. Balioa bat denean, granuluak jatorrizko abiaduran jotzen du. Abiadura txikiagoek afinazioa jaisten dute; negatiboek atzerantz irakurtzen dute. Abiadurak musika-eskala batera ere mugatu ditzakegu.
 
 ## 01:43–02:13 | Pale boxes: variation over time
 **Action:** Demonstrate pale blue (position) width and rate separately. Then increase pale orange or pale red slightly, one at a time; listen after each change. Highlight dotted links to their base controls.
