@@ -1,10 +1,10 @@
 {
-  "lauki": "/absolute/path/to/Standalone/Lauki",
-  "slicer": "/absolute/path/to/Standalone/Slicer",
-  "spindrum": "/absolute/path/to/Standalone/SpinDrum",
-  "stocksynth": "/absolute/path/to/Standalone/StockSynth",
-  "grainbox": "/absolute/path/to/Standalone/GrainBox",
-  "clinamen": "/absolute/path/to/Standalone/Clinamen",
+  "lauki": "/absolute/path/to/apps/Lauki",
+  "slicer": "/absolute/path/to/apps/Slicer",
+  "spindrum": "/absolute/path/to/apps/SpinDrum",
+  "stocksynth": "/absolute/path/to/apps/StockSynth",
+  "grainbox": "/absolute/path/to/apps/GrainBox",
+  "clinamen": "/absolute/path/to/apps/Clinamen",
   "fishtank": "https://enrike.ixi-audio.net/FishTank/",
   "txalaparta": "https://enrike.ixi-audio.net/Txalaparta/",
   "ixilang": "https://www.ixi-audio.net/ixilang/ixi-lang-web.html"

@@ -8,6 +8,7 @@ from pathlib import Path
 from engine.captions import INTRO, LANGUAGES, write_captions, read_srt, write_fixed_english, hybrid_from_clean, localized_cues
 
 from engine.audio import normalize_existing
+from engine.binaries import resolve_binary
 from engine.recorder import Recorder, finalize_cues
 from prepare_publication import prepare as prepare_publication
 
@@ -111,14 +112,12 @@ def test_one(name,vertical=False):
 
 
 def binary_for(name, user_path):
-    if user_path:return Path(user_path).expanduser().resolve()
+    app_name=profile(name)[1].app_name
     env=os.environ.get('IXI_'+name.upper().replace('-','_')+'_BIN')
-    if env:return Path(env).expanduser().resolve()
     cfg=ROOT/'config.local.json'
-    if cfg.exists():
-        path=json.loads(cfg.read_text()).get(name)
-        if path:return Path(path).expanduser().resolve()
-    return ROOT/'executables'/profile(name)[1].app_name
+    settings=json.loads(cfg.read_text()) if cfg.exists() and not (user_path or env) else {}
+    value=user_path or env or settings.get(name) or settings.get('apps_root')
+    return resolve_binary(value or ROOT/'executables'/app_name, app_name, name)
 
 
 def web_url_for(name, user_url):
@@ -323,6 +322,7 @@ def main():
     p.add_argument('binary',nargs='?',help='Path to the released native standalone, or URL for a web profile (Circles and clinamen-web also accept a local HTML file)')
     p.add_argument('--output',type=Path)
     overlays=p.add_mutually_exclusive_group()
+    overlays.add_argument('--binary-status',action='store_true',help='Resolve configured native executables without recording (all by default)')
     overlays.add_argument('--audio-status',action='store_true',help='Check which ixi-history demo recordings have clean app audio without rendering')
     overlays.add_argument('--refresh-audio',action='store_true',help='Record short clean performances for only missing history instruments')
     overlays.add_argument('--history-clip',action='store_true',help='Record one short un-narrated full-interface performance for history, without rendering a social video')
@@ -341,6 +341,23 @@ def main():
     p.add_argument('--recover',nargs='?',const='latest',help='Finish a saved complete capture after a rendering error; use latest or a run directory')
     p.add_argument('--internal',action='store_true',help=argparse.SUPPRESS)
     a=p.parse_args()
+    if a.binary_status:
+        if (a.app and a.app not in NATIVE_PROFILES and a.app not in
+                ('all','spindrum-v02','lauki-v032','slicer-v041','stocksynth-v021','grainbox-v01')):
+            p.error('--binary-status is for native instruments.')
+        if a.binary and a.app in (None,'all'):
+            p.error('Specify an application when supplying a path.')
+        failed=False
+        for name in NATIVE_PROFILES if a.app in (None,'all') else (a.app,):
+            try:
+                binary=binary_for(name,a.binary)
+                if not binary.is_file() or not os.access(binary,os.X_OK):
+                    raise ValueError(f'Executable not found or not executable: {binary}')
+                print(f'{name:12} OK       {binary}')
+            except (OSError,ValueError,TypeError) as err:
+                failed=True
+                print(f'{name:12} MISSING  {err}')
+        sys.exit(int(failed))
     if a.no_voiceover is not None:
         if a.app!='txalaparta' or a.binary or a.vertical or a.output or a.soundtrack or a.recover is not None or a.internal or a.self_test or a.hybrid_from or a.normalize_video or a.stills_from is not None:
             p.error('Use txalaparta --no-voiceover [latest or original run directory].')

@@ -82,7 +82,27 @@ Point the recorder at the standalone binary from the appropriate release:
 ./record-demo.sh clinamen /path/to/Standalone/Clinamen
 ```
 
-Or create an ignored local `config.local.json` with paths to your standalone binaries, using `config.example.json` as a template. Then just run:
+Or create an ignored local `config.local.json` with paths to your standalone binaries **or their containing directories**, using `config.example.json` as a template. For example, keep this configuration even when new release subdirectories are extracted:
+
+```json
+{
+  "lauki": "/home/tall/desktop/ixi/lauki",
+  "clinamen": "/home/tall/desktop/ixi/clinamen"
+}
+```
+
+Alternatively, set `"apps_root": "/home/tall/desktop/ixi"` once for all native apps. Per-app entries override this shared directory; web URLs are unaffected. Paths supplied on the command line override environment variables (`IXI_<APP>_BIN`), then per-app JSON entries, then `apps_root`, then the default `executables/<App>`.
+
+The recorder searches recursively for an executable with the exact native name (e.g. `Lauki`), ignores plug-in bundles, prefers `Standalone` directories, then the highest numeric release version, then the newest modification time. It prints the chosen file before starting. This is path discovery, not a check that a release's interface matches the recorder; pin an exact executable when necessary. Explicit compatibility profiles only discover matching version directories (or accept an exact executable path).
+
+Check all six native paths without launching or recording:
+
+```sh
+./record-demo.sh --binary-status
+./record-demo.sh lauki --binary-status
+```
+
+Then just run:
 
 ```sh
 ./record-demo.sh lauki
@@ -155,7 +175,7 @@ No browser or Python web environment is required:
 ```
 
 Set `IXI_CLINAMEN_BIN`, put the executable in `executables/Clinamen`, or set
-the `clinamen` entry in `config.local.json` to the **executable**, not the
+the `clinamen` entry in `config.local.json` to the **executable or its containing directory**, not the
 old HTML file. Then `./record-demo.sh clinamen`, `./record-demo.sh all`
 and their `--vertical` variants work without supplying the path each time.
 
@@ -224,7 +244,7 @@ To record all configured or available **native standalone applications only** se
 ./record-demo.sh all
 ```
 
-Set each executable path once in `config.local.json` (see
+Set each executable path or parent directory once in `config.local.json` (see
 `config.example.json`), use the existing `IXI_<APP>_BIN` environment
 variables, or place executable binaries under `executables/`.
 This batch runs each configured native executable in its own Xvfb/D-Bus/JACK session. FishTank, Txalaparta and ixi lang are excluded, even when web dependencies are installed. To record the three online instruments in separate browser sessions, activate the virtual environment and run:
