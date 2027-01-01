@@ -1,4 +1,4 @@
-"""Shared real native capture for the six instrument-specific tutorials."""
+"""Shared real native capture for instrument-specific tutorials."""
 import json
 import os
 

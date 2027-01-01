@@ -112,7 +112,7 @@ def test_one(name,vertical=False):
 
 
 def binary_for(name, user_path):
-    app_name=profile(name)[1].app_name
+    app_name='Shell' if name=='shell' else profile(name)[1].app_name
     env=os.environ.get('IXI_'+name.upper().replace('-','_')+'_BIN')
     cfg=ROOT/'config.local.json'
     settings=json.loads(cfg.read_text()) if cfg.exists() and not (user_path or env) else {}
@@ -317,7 +317,7 @@ def upgrade_finished_layout(name, requested='latest'):
 
 
 def main():
-    if len(sys.argv)>1 and sys.argv[1] in ('lauki-tutorial','slicer-tutorial','spindrum-tutorial','stocksynth-tutorial','grainbox-tutorial','clinamen-tutorial'):
+    if len(sys.argv)>1 and sys.argv[1] in ('lauki-tutorial','slicer-tutorial','spindrum-tutorial','stocksynth-tutorial','grainbox-tutorial','clinamen-tutorial','shell-tutorial'):
         from engine.instrument_tutorial import main as instrument_tutorial_main
         instrument_tutorial_main(sys.argv[2:],binary_for,sys.argv[1].removesuffix('-tutorial'))
         return

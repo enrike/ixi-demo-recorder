@@ -1,4 +1,4 @@
-"""Structural and conservative language-slot checks for the six new scripts.
+"""Structural and conservative language-slot checks for the instrument scripts.
 
 This is not a translation-quality model. Common function words catch gross
 language mixups such as a Spanish paragraph accidentally assigned to EN.
@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / 'storyboards' / 'tutorials'
-APPS = {'lauki', 'slicer', 'spindrum', 'stocksynth', 'grainbox', 'clinamen'}
+APPS = {'lauki', 'slicer', 'spindrum', 'stocksynth', 'grainbox', 'clinamen', 'shell'}
 MARKERS = {
     'EN': set('the and with that we it to can each your by while when from'.split()),
     'ES': set('el la los las que para del por una puedes cuando mientras al con un de y nos cómo dónde'.split()),
@@ -35,7 +35,7 @@ def seconds(stamp):
 
 
 class TutorialStoryboards(unittest.TestCase):
-    def test_six_scripts_have_contiguous_chapters_and_distinct_languages(self):
+    def test_scripts_have_contiguous_chapters_and_distinct_languages(self):
         self.assertEqual({p.stem for p in ROOT.glob('*.md') if p.name != 'README.md'}, APPS)
         for app in sorted(APPS):
             text = (ROOT / f'{app}.md').read_text(encoding='utf-8')

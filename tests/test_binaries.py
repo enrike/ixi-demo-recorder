@@ -75,6 +75,7 @@ class BinaryDiscoveryTests(unittest.TestCase):
         root = self.root
         shared = self.exe('all apps/Lauki/Standalone/Lauki')
         clinamen = self.exe('all apps/Clinamen/Standalone/Clinamen')
+        shell = self.exe('all apps/Shell/development/Standalone/Shell')
         specific = self.exe('special/Lauki')
         env = self.exe('env/Lauki')
         explicit = self.exe('explicit/Lauki')
@@ -84,6 +85,7 @@ class BinaryDiscoveryTests(unittest.TestCase):
         with patch.object(record_demo, 'ROOT', root), patch.dict(os.environ, {}, clear=True):
             self.assertEqual(record_demo.binary_for('lauki', None), specific)
             self.assertEqual(record_demo.binary_for('clinamen', None), clinamen)
+            self.assertEqual(record_demo.binary_for('shell', None), shell)
             with patch.dict(os.environ, {'IXI_LAUKI_BIN': str(env.parent)}):
                 self.assertEqual(record_demo.binary_for('lauki', None), env)
                 self.assertEqual(record_demo.binary_for('lauki', str(explicit)), explicit)

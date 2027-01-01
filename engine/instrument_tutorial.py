@@ -1,4 +1,4 @@
-"""Record and render a separate native instrument tutorial, for any of the six instruments."""
+"""Record and render a separate native instrument tutorial, for the native instruments."""
 from __future__ import annotations
 
 import argparse
@@ -28,6 +28,7 @@ INSTRUMENTS={
     'spindrum': ('SpinDrum','SpinDrumTutorial','independent rotations, polyrhythm, phase and resampling'),
     'stocksynth': ('StockSynth','StockSynthTutorial','sample-based synthesis, movement, pitch and modulation'),
     'grainbox': ('GrainBox','GrainBoxTutorial','granular synthesis, spatial controls, movement and resampling'),
+    'shell': ('SHELL','ShellTutorial','eight looping buffers, spatial mixing, delayed points, movement and sequential resampling'),
     'clinamen': ('Clinamen','ClinamenTutorial','encounters, trajectories, sound sources, rhythmic synthesis and the resonating plate'),
 }
 
@@ -130,6 +131,7 @@ def main(args,binary_for,app='clinamen'):
     p.add_argument('--output',type=Path)
     modes=p.add_mutually_exclusive_group()
     modes.add_argument('--self-test',action='store_true')
+    modes.add_argument('--binary-status',action='store_true',help='Resolve the native standalone without recording')
     modes.add_argument('--montage',type=Path,help='Render without recording again')
     modes.add_argument('--resume',type=Path,help='Reuse complete capture or retry interrupted recording')
     modes.add_argument('--internal-take',action='store_true',help=argparse.SUPPRESS)
@@ -138,6 +140,12 @@ def main(args,binary_for,app='clinamen'):
         cls=tutorial_class(app)
         assert len(object.__new__(cls).scene_actions())==len(all_rows(load_storyboard(app)))
         print(name+' storyboard/action checks passed; native rehearsal still required.')
+        return
+    if a.binary_status:
+        try:binary=binary_for(app,a.binary)
+        except (ValueError,OSError) as exc:p.error(str(exc))
+        if not binary.is_file() or not os.access(binary,os.X_OK):p.error('Executable not found: '+str(binary))
+        print(f'{app:12} OK       {binary}')
         return
     if a.internal_take:
         tutorial_class(app)(Path(a.binary),a.output).run()

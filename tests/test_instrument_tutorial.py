@@ -78,6 +78,33 @@ class InstrumentTutorialTest(unittest.TestCase):
             self.assertEqual([c for c in calls if c[0]=='click_pad'],[('click_pad','H')])
             self.assertIn(('move_pad','H',(-.22,.14)),calls)
 
+    def test_shell_fixture_and_folded_geometry(self):
+        from apps.tutorial_shell import Geometry as ShellGeometry, ShellTutorial
+        from apps._native import check_samples
+        with tempfile.TemporaryDirectory() as d:
+            take=object.__new__(ShellTutorial)
+            take.work=Path(d)
+            take.prepare_files()
+            data=json.loads(take.layout.read_text())
+            self.assertEqual(len(data['shapes']),8)
+            self.assertEqual(len(data['sequence']),8)
+            self.assertTrue(all(s['lock'] and s['buffer'] and not s['mute']
+                                for s in data['shapes'][:5]))
+            self.assertTrue(all(not s['lock'] and s['buffer'] is None
+                                for s in data['shapes'][6:]))
+            check_samples(list((take.work/'sounds').glob('*.wav')))
+            self.assertFalse(any('scenes' in name.lower() or 'scenes' in text.lower()
+                                 for text,name,_ in take.scene_actions()))
+        g=ShellGeometry(250,30,1288,984)
+        g.open.update(shape=False,scenes=False,sessions=True)
+        self.assertEqual(g.controls()['import_session'][1],g.ay+270)
+        g.open.update(shape=True,sessions=False)
+        for key in ('protect','speed','waveform','sampling','shape7'):
+            x,y=g.controls()[key]
+            self.assertTrue(g.ax+g.aw<x<g.ex+g.ew and g.ay<y<g.ay+g.ah)
+        for p in (g.slot(0,4),g.quad((0,.5)),g.quad((.65,.23)),g.point((.82,.31))):
+            self.assertTrue(g.ax<p[0]<g.ax+g.aw and g.ay<p[1]<g.ay+g.ah)
+
     def test_voice_manifest_keeps_the_english_slot(self):
         with tempfile.TemporaryDirectory() as d:
             diag=Path(d);voice=diag/'prepared-voice';voice.mkdir()

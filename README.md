@@ -115,11 +115,11 @@ To get the revised gestures and highlights, record a fresh run; older takes have
 
 ## Instrument-specific tutorials
 
-Six separate practical teaching scripts build on the general tutorial: Lauki,
-Slicer, SpinDrum, StockSynth, GrainBox and Clinamen. Each uses real instrument
+Seven separate practical teaching scripts build on the general tutorial: Lauki,
+Slicer, SpinDrum, StockSynth, GrainBox, Clinamen and SHELL. Each uses real instrument
 actions, English narration and four explicitly labelled subtitle tracks (EN,
-ES, IS, EU). See the [tutorial series and all six scripts](storyboards/tutorials/README.md).
-All six native recording profiles are separate from the promotional demos and
+ES, IS, EU). See the [tutorial series and all seven scripts](storyboards/tutorials/README.md).
+All seven native recording profiles are separate from the promotional demos and
 general tutorial. Run one at a time for the first rehearsal:
 
 ```sh
@@ -129,6 +129,7 @@ general tutorial. Run one at a time for the first rehearsal:
 ./record-demo.sh spindrum-tutorial
 ./record-demo.sh stocksynth-tutorial
 ./record-demo.sh grainbox-tutorial
+./record-demo.sh shell-tutorial
 ```
 
 As with the other profiles, activate the existing Python virtual environment
@@ -145,7 +146,7 @@ the actual speech times. Native stereo audio is checked by chapter, including th
 end-card source; the last six seconds show the logo and URL with real audio fading.
 
 Reference native builds: Clinamen 0.1.1 (15a3c66), Lauki 0.5.0, Slicer
-common-batch-3, SpinDrum 0.4.0, StockSynth 0.3.0 and GrainBox item-menu.
+common-batch-3, SpinDrum 0.4.0, StockSynth 0.3.0, GrainBox item-menu and SHELL 0.1.0 development (Scenes-era layout). SHELL uses the same executable discovery via `apps_root`, optional `shell` config key or `IXI_SHELL_BIN`. Its Scenes card is folded before capture and is not taught. Use `./record-demo.sh shell-tutorial --binary-status` to check the resolved standalone.
 Offline checks do not replace a real native rehearsal on the user's Linux machine.
 
 ## Record

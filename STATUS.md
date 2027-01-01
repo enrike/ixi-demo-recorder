@@ -576,3 +576,17 @@ All normal horizontal captures now pre-synthesize the actual script using Piper 
   Give F less extra attenuation and start previously unused looping pad H for
   the final performance. Keep the chapter and end-card audio checks strict;
   diagnostic screenshots mark resampled and final playing states.
+
+### SHELL instrument tutorial (2027-01-01)
+
+- Added `./record-demo.sh shell-tutorial`: an independent horizontal native
+  tutorial with English speech, EN/ES/IS/EU selectable subtitles, real stereo
+  sound, and the same publication, montage and resume workflow as the others.
+- Source-calibrated against the SHELL 0.1.0 development UI. Eight sample
+  buffers, independent looping and spatial controls, delayed points, recorded
+  motion, sampling sequence, protected buffers and output resampling. Scenes
+  is folded before capture and omitted from every spoken/captioned action.
+- Synthetic short test sounds only; protected original buffers continue
+  playing during the sampling demonstration and the final logo. The general
+  tutorial and existing demos are unchanged. Offline checks passed; actual
+  standalone capture and listening review are pending on the owner's machine.
