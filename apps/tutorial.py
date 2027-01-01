@@ -72,6 +72,25 @@ class TutorialLaukiGeometry(LaukiGeometry):
 class TutorialTake:
     translations=TRANSLATIONS
     voiceover=False  # One narration mix is made only after both real takes.
+    def scene_actions(self):
+        # Resolve the entire storyboard before opening Xvfb or starting audio.
+        # A misspelled action must not fail halfway through a long take.
+        actions=[]
+        for key in ORDER[self.slug][1:]:
+            action=getattr(self,key,None)
+            if not callable(action):
+                raise RuntimeError(f'{self.slug}: tutorial scene {key!r} has no callable action.')
+            actions.append((key,action))
+        return actions
+
+    def prepare_narration(self):
+        self.scene_actions()
+        super().prepare_narration()
+
+    def perform(self):
+        for key,action in self.scene_actions():
+            self.scene(key,action)
+
     def start_capture(self):
         first=SCENES[ORDER[self.slug][0]]
         self.intro_caption=first[2]
@@ -135,7 +154,7 @@ class TutorialLauki(TutorialTake,LaukiRecorder):
         self.ctrl('master_low');self.hold(3)
         self.ctrl('master_high');self.hold(4)
 
-    def show_cards(self):
+    def cards(self):
         self.card('pad',False);self.hold(3)
         self.card('settings',True);self.hold(3)
         self.card('settings',False)
@@ -170,7 +189,7 @@ class TutorialLauki(TutorialTake,LaukiRecorder):
         self.select_combo('grid',3,4);self.hold(4)
         self.card('settings',False)
 
-    def sample(self):
+    def sampling(self):
         self.select_pad('F')
         self.card('sampling',True)
         self.select_combo('source',3,5)
@@ -227,10 +246,6 @@ class TutorialLauki(TutorialTake,LaukiRecorder):
         self.key('g');self.hold(3)
         self.card('settings',False)
 
-    def perform(self):
-        for key in ORDER['lauki'][1:]:
-            self.scene(key,getattr(self,key))
-
 
 class TutorialClinamen(TutorialTake,ClinamenRecorder):
     version='0.1.1 (15a3c66) tutorial'
@@ -276,10 +291,6 @@ class TutorialClinamen(TutorialTake,ClinamenRecorder):
         self.ctrl('panel');self.hold(4)
         self.key('h');self.hold(6)
         self.key('Escape');self.ctrl('panel');self.hold(4)
-
-    def perform(self):
-        for key in ORDER['clinamen'][1:]:
-            self.scene(key,getattr(self,key))
 
 
 TAKES={'lauki':TutorialLauki,'clinamen':TutorialClinamen}

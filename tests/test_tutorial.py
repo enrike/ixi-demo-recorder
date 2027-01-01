@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from apps.tutorial_text import ORDER, SCENES, TRANSLATIONS
-from apps.tutorial import TutorialLaukiGeometry, top_controls
+from apps.tutorial import TutorialLaukiGeometry, top_controls, TAKES
 from engine.tutorial import encode_part, load_take, offset_cues, take_paths
 from engine.captions import media_duration, read_srt, write_captions
 from engine.util import run
@@ -21,6 +21,22 @@ class TutorialTests(unittest.TestCase):
         for key in keys:
             self.assertEqual(len(TRANSLATIONS[SCENES[key][2]]),3)
             self.assertTrue(all(TRANSLATIONS[SCENES[key][2]]))
+
+    def test_every_scene_dispatches_without_gui(self):
+        for app,cls in TAKES.items():
+            take=object.__new__(cls)
+            take.slug=app
+            seen=[]
+            take.scene=lambda key,action: seen.append((key,action.__name__))
+            take.perform()
+            self.assertEqual(seen,[(key,key) for key in ORDER[app][1:]])
+
+    def test_invalid_scene_rejected_before_capture(self):
+        take=object.__new__(TAKES['lauki'])
+        take.slug='lauki'
+        take.cards=None
+        with self.assertRaisesRegex(RuntimeError,'cards.*no callable'):
+            take.prepare_narration()
 
     def test_lauki_0_5_geometry(self):
         geo=TutorialLaukiGeometry(100,10,1288,984)

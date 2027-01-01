@@ -162,6 +162,9 @@ def main(args,binary_for):
         g=TutorialLaukiGeometry(100,10,1288,984)
         assert len(TRANSLATIONS)==sum(map(len,ORDER.values()))
         assert set(TAKES)==set(ORDER)
+        for app,cls in TAKES.items():
+            take=object.__new__(cls);take.slug=app
+            assert [key for key,action in take.scene_actions()]==list(ORDER[app][1:])
         for card in g.open:
             g.open[card]=False
         for card in g.open:
