@@ -23,6 +23,7 @@ from prepare_publication import prepare, check_package
 
 ROOT=Path(__file__).resolve().parents[1]
 PREFIX='ixi-tutorial-demo'
+BASE_TAKES=('lauki','clinamen')
 FPS=30
 OUTRO=6
 TITLE='ixi audio instruments — General tutorial: common features'
@@ -45,8 +46,10 @@ def load_take(folder,app):
     if abs(duration-m['duration'])>.1:
         raise ValueError(f'Mismatched capture duration for {app}.')
     cues=m['scenes']
-    if ([c[2] for c in cues] not in ([SCENES[k][2] for k in ORDER[app]],
-                                    [PREVIOUS_EN[k] for k in ORDER[app]])
+    expected=[[SCENES[k][2] for k in ORDER[app]]]
+    if all(k in PREVIOUS_EN for k in ORDER[app]):
+        expected.append([PREVIOUS_EN[k] for k in ORDER[app]])
+    if ([c[2] for c in cues] not in expected
         or abs(cues[0][0])>.01 or
         any(not 0<=a<b<=duration+.001 for a,b,_ in cues) or
         any(abs(a[1]-b[0])>.01 for a,b in zip(cues,cues[1:])) or abs(cues[-1][1]-duration)>.01):
@@ -169,12 +172,12 @@ def render(folder):
     return final
 
 
-def latest_complete(root):
+def latest_complete(root,required=BASE_TAKES):
     for folder in sorted(root.glob('*'),reverse=True):
         if not (folder/(PREFIX+'-hybrid.mp4')).is_file():
             continue
         try:
-            for app in ORDER:
+            for app in required:
                 load_take(folder,app)
         except (ValueError,OSError,KeyError,sp.SubprocessError):
             continue
@@ -182,15 +185,17 @@ def latest_complete(root):
     raise ValueError('No complete tutorial with reusable original takes found.')
 
 
-def revise_narration(source,folder):
+def copy_takes(source,folder,required):
     """Reuse the exact recorded timing, stereo sound and interaction marks."""
     source=source.expanduser().resolve()
     folder=folder.expanduser().resolve()
     if folder==source or (folder.exists() and any(folder.iterdir())):
         raise ValueError('Choose a new empty directory for the narration revision.')
-    for app in ORDER:
+    for app in required:
         load_take(source,app)
     for app in ORDER:
+        try:load_take(source,app)
+        except (ValueError,OSError,KeyError,sp.SubprocessError):continue
         raw,manifest=take_paths(source,app)
         new_raw,new_manifest=take_paths(folder,app)
         new_raw.parent.mkdir(parents=True,exist_ok=True)
@@ -204,8 +209,12 @@ def revise_narration(source,folder):
             shutil.copy2(marks,new_raw.parent/marks.name)
     diag=folder/'diagnostics';diag.mkdir(exist_ok=True)
     (diag/'revision-source.json').write_text(json.dumps({'source':str(source)},indent=2)+'\n')
-    print('Reusing both original tutorial takes from',source,flush=True)
-    return render(folder)
+    print('Reusing original tutorial takes from',source,flush=True)
+    return folder
+
+
+def revise_narration(source,folder):
+    return render(copy_takes(source,folder,tuple(ORDER)))
 
 
 def main(args,binary_for):
@@ -213,8 +222,9 @@ def main(args,binary_for):
     p.add_argument('--output',type=Path)
     p.add_argument('--self-test',action='store_true')
     p.add_argument('--resume',type=Path,help='Reuse complete takes and retry only missing ones')
-    p.add_argument('--montage',type=Path,help='Render from an existing complete two-take folder')
-    p.add_argument('--revise-narration',nargs='?',const='latest',help='Reuse a completed tutorial: latest or run directory; create a new edit')
+    p.add_argument('--montage',type=Path,help='Render from an existing complete tutorial folder')
+    p.add_argument('--revise-narration',nargs='?',const='latest',help='Reuse a completed extended tutorial and create a new edit')
+    p.add_argument('--extend',nargs='?',const='latest',help='Reuse both original takes and record only the missing common-features take')
     p.add_argument('--internal-take',choices=tuple(ORDER),help=argparse.SUPPRESS)
     p.add_argument('--binary',type=Path,help=argparse.SUPPRESS)
     a=p.parse_args(args)
@@ -243,15 +253,23 @@ def main(args,binary_for):
         if a.resume or a.montage:
             p.error('--revise-narration cannot be combined with --resume or --montage.')
         root=ROOT/'outputs'/'ixi-tutorial'
-        source=latest_complete(root) if a.revise_narration=='latest' else Path(a.revise_narration)
+        source=latest_complete(root,tuple(ORDER)) if a.revise_narration=='latest' else Path(a.revise_narration)
         folder=a.output or root/(datetime.now().strftime('%Y%m%d-%H%M%S')+'-narration')
         revise_narration(source,folder)
         return
     if a.montage:
         render(a.montage.expanduser())
         return
-    folder=(a.resume or a.output or ROOT/'outputs'/'ixi-tutorial'/datetime.now().strftime('%Y%m%d-%H%M%S')).expanduser().resolve()
-    if not a.resume and folder.exists() and any(folder.iterdir()):
+    if a.extend:
+        if a.resume or a.montage or a.revise_narration:
+            p.error('--extend is a separate operation.')
+        root=ROOT/'outputs'/'ixi-tutorial'
+        source=latest_complete(root) if a.extend=='latest' else Path(a.extend)
+        folder=a.output or root/(datetime.now().strftime('%Y%m%d-%H%M%S')+'-extended')
+        folder=copy_takes(source,folder,BASE_TAKES)
+    else:
+        folder=(a.resume or a.output or ROOT/'outputs'/'ixi-tutorial'/datetime.now().strftime('%Y%m%d-%H%M%S')).expanduser().resolve()
+    if not (a.resume or a.extend) and folder.exists() and any(folder.iterdir()):
         p.error('Choose an empty output folder or use --resume.')
     if (folder/(PREFIX+'-hybrid.mp4')).exists():p.error('Tutorial already completed.')
     folder.mkdir(parents=True,exist_ok=True)
@@ -262,7 +280,11 @@ def main(args,binary_for):
     if missing:
         for dep in DEPS:
             if not shutil.which(dep):p.error('Missing command: '+dep+' (see README)')
-        binaries={app:binary_for(app,None) for app in missing}
+        if 'lauki-common' in missing:
+            try:sp.run(['/usr/bin/python3','-c',"import gi; gi.require_version('Gtk','3.0'); from gi.repository import Gtk"],check=True)
+            except (OSError,sp.SubprocessError):
+                p.error('Audio-file drag requires system GTK: sudo apt install python3-gi gir1.2-gtk-3.0')
+        binaries={app:binary_for('lauki' if app=='lauki-common' else app,None) for app in missing}
         for app,path in binaries.items():
             if not path.is_file() or not os.access(path,os.X_OK):
                 p.error(f'{app}: executable not found: {path}')

@@ -76,11 +76,11 @@ when finished; the native JACK path is unchanged.
 ./record-demo.sh ixi-tutorial
 ```
 
-A practical family-wide tutorial (target around five to six minutes) on common
+A practical family-wide tutorial (target around seven to eight minutes) on common
 controls and workflows, with Lauki 0.5.0 and Clinamen 0.1.1 as visual examples.
 The opening title, narration and all four subtitles emphasize features shared
 across ixi instruments, qualifying controls that vary by instrument. It automatically resolves both executables from the normal
-config, records new landscape takes with real stereo sound, and assembles
+config, records three landscape takes with real stereo sound, and assembles
 English narration, four selectable SRTs and YouTube chapters. Mouse travel is eased, with a larger cursor, a temporary amber halo and unobtrusive corner brackets over the active controls. Scene lengths follow actual speech and actions, with brief listening pauses only when sound changes. A completed
 run can be staged for manual upload without affecting any demo. If recording
 or rendering fails, use `./record-demo.sh ixi-tutorial --resume <run-directory>`
@@ -94,6 +94,17 @@ subtitles and opening title of the most recent complete tutorial without recordi
 
 This creates a separate timestamped edit, retaining the original stereo capture
 and annotations. You may substitute a specific run directory for `latest`.
+To extend a completed earlier two-take tutorial with the additional common-features scenes:
+
+```sh
+./record-demo.sh ixi-tutorial --extend latest
+```
+
+Only the new Lauki common-features take is recorded. The other two takes and their
+annotations are retained. The real X11 file drag uses system GTK 3 (install
+`sudo apt install python3-gi gir1.2-gtk-3.0` if missing). Use `--resume <new-run-directory>`
+if interrupted. Narration revision alone requires all three takes.
+
 To get the revised gestures and highlights, record a fresh run; older takes have no annotation log. See the
 [storyboard and rehearsal limitations](storyboards/ixi-tutorial.md).
 

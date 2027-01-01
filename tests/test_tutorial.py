@@ -8,7 +8,7 @@ from unittest.mock import patch
 from apps.tutorial_text import ORDER, SCENES, TRANSLATIONS
 from apps.tutorial_previous import PREVIOUS_EN
 from apps.tutorial import TutorialLaukiGeometry, top_controls, TAKES
-from engine.tutorial import encode_part, load_take, offset_cues, take_paths, revise_narration, latest_complete, PREFIX
+from engine.tutorial import encode_part, load_take, offset_cues, take_paths, revise_narration, latest_complete, copy_takes, BASE_TAKES, PREFIX
 from engine.tutorial_marks import ease_points
 import subprocess
 from engine.captions import media_duration, read_srt, write_captions
@@ -20,7 +20,7 @@ class TutorialTests(unittest.TestCase):
         keys=sum((list(v) for v in ORDER.values()),[])
         self.assertEqual(len(keys),len(set(keys)))
         self.assertEqual(set(keys),set(SCENES))
-        self.assertTrue(290<=sum(SCENES[key][1] for key in keys)+6<=370)
+        self.assertTrue(420<=sum(SCENES[key][1] for key in keys)+6<=500)
         for key in keys:
             self.assertEqual(len(TRANSLATIONS[SCENES[key][2]]),3)
             self.assertTrue(all(TRANSLATIONS[SCENES[key][2]]))
@@ -107,7 +107,7 @@ class TutorialTests(unittest.TestCase):
                 raw,m=take_paths(original,app)
                 raw.parent.mkdir(parents=True)
                 raw.write_bytes(b'original')
-                cues=[[i*5,(i+1)*5,PREVIOUS_EN[k]] for i,k in enumerate(keys)]
+                cues=[[i*5,(i+1)*5,PREVIOUS_EN.get(k,SCENES[k][2])] for i,k in enumerate(keys)]
                 m.write_text(json.dumps({'app':app,'source':'native-tutorial','duration':len(keys)*5,'scenes':cues}))
                 (raw.parent/'tutorial-marks.json').write_text('{}')
             (original/(PREFIX+'-hybrid.mp4')).touch()
@@ -134,6 +134,25 @@ class TutorialTests(unittest.TestCase):
                 m.write_text(json.dumps(data))
                 with self.assertRaises(ValueError):
                     load_take(original,'lauki')
+
+    def test_extend_legacy_run_copies_only_available_takes(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);original=root/'old';extended=root/'extension'
+            for app in BASE_TAKES:
+                raw,m=take_paths(original,app)
+                raw.parent.mkdir(parents=True)
+                raw.write_bytes(b'old footage')
+                cues=[[i*5,(i+1)*5,PREVIOUS_EN[k]] for i,k in enumerate(ORDER[app])]
+                m.write_text(json.dumps({'app':app,'source':'native-tutorial','duration':len(cues)*5,'scenes':cues}))
+            (original/(PREFIX+'-hybrid.mp4')).touch()
+            with patch('engine.tutorial.media_duration',side_effect=lambda p:len(ORDER[p.parent.parent.name])*5):
+                self.assertEqual(latest_complete(root),original)
+                copy_takes(original,extended,BASE_TAKES)
+                for app in BASE_TAKES:
+                    self.assertTrue(take_paths(extended,app)[0].is_file())
+                self.assertFalse(take_paths(extended,'lauki-common')[0].exists())
+                with self.assertRaises(ValueError):
+                    latest_complete(root,tuple(ORDER))
 
     def test_frame_aligned_real_ffmpeg_segment_and_subtitles(self):
         with tempfile.TemporaryDirectory() as d:

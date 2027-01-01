@@ -8,6 +8,8 @@ import math
 import os
 import time
 import shutil
+import subprocess
+import re
 from pathlib import Path
 
 from apps.lauki_current import LaukiRecorder
@@ -42,11 +44,13 @@ class TutorialLaukiGeometry(LaukiGeometry):
         super().__init__(x,y,w,h)
         self.open = dict(pad=True,control=True,sampling=False,sessions=False,settings=True)
         self.image = False
+        self.order = list(self.heights)
 
     def cards(self):
         y = 6
         tops = {}
-        for name,h in self.heights.items():
+        for name in self.order:
+            h=self.heights[name]
             tops[name] = y
             y += (h + (50 if name=='settings' and self.image else 0)
                   if self.open[name] else 30) + 6
@@ -60,28 +64,37 @@ class TutorialLaukiGeometry(LaukiGeometry):
         c.update(top_controls(self,512,50))
         y=tops['pad']
         c.update(sample=P(R-20,y+41),load=P(L+35,y+70),
-                 region_end=P(R-5,y+121),reverse=P(R-(R-L)/6,y+208))
+                 region_end=P(R-5,y+121),reverse=P(R-(R-L)/6,y+208),
+                 mute_on=P(L+(R-L-18)/2-19,y+281),mute_off=P(L+(R-L-18)/2-57,y+281),
+                 lock_on=P(R-21,y+281),lock_off=P(R-21,y+281))
         y=tops['sampling']
         c.update(source=P(R-25,y+39),gain=P(L+95,y+65),
                  threshold_off=P(L+65,y+86),into_off=P(R-57,y+116),
                  record=P((L+R)/2,y+144))
         y=tops['sessions']
-        c.update(import_session=P(R-25,y+39),save=P(R-76,y+39))
+        c.update(import_session=P(R-25,y+39),save=P(R-76,y+39),
+                 session_list=P(L+95,y+39),remove_session=P(R-112,y+39),new_session=P(L+40,y+64))
         y=tops['settings']
         c.update(grid=P(L+85,y+92),pitch_low=P(L+(R-L)/3,y+55),
                  pitch_high=P(L+2*(R-L)/3,y+55),
-                 image=P(R-50,y+155),image_amount=P(L+90,y+182))
+                 image=P(R-50,y+155),image_amount=P(L+90,y+182),
+                 limiter=P(R-38,y+190+(50 if self.image else 0)),
+                 reset_default=P(R-52,y+260+(50 if self.image else 0)))
         return c
 
 
 class TutorialTake:
     translations=TRANSLATIONS
+    @property
+    def take_id(self):
+        return self.slug
+
     voiceover=False  # One narration mix is made only after both real takes.
     def scene_actions(self):
         # Resolve the entire storyboard before opening Xvfb or starting audio.
         # A misspelled action must not fail halfway through a long take.
         actions=[]
-        for key in ORDER[self.slug][1:]:
+        for key in ORDER[self.take_id][1:]:
             action=getattr(self,key,None)
             if not callable(action):
                 raise RuntimeError(f'{self.slug}: tutorial scene {key!r} has no callable action.')
@@ -94,7 +107,7 @@ class TutorialTake:
         # must still fit the full sentence at its natural speed.
         synth,_=standard_synth('en')
         speech=PreparedSpeech(synth,self.work/'tutorial-speech','en')
-        texts=[SCENES[key][2] for key in ORDER[self.slug]]
+        texts=[SCENES[key][2] for key in ORDER[self.take_id]]
         speech.prepare_many(texts)
         self.tutorial_lengths={text:speech.prepare(text) for text in texts}
         self.env['XCURSOR_SIZE']='48'
@@ -105,7 +118,7 @@ class TutorialTake:
             self.scene(key,action)
 
     def start_capture(self):
-        first=SCENES[ORDER[self.slug][0]]
+        first=SCENES[ORDER[self.take_id][0]]
         self.intro_caption=first[2]
         self.intro_seconds=max(8,self.tutorial_lengths[first[2]]+.7)
         g=self.geo
@@ -179,7 +192,8 @@ class TutorialTake:
             groups={'sample':'pad','load':'pad','region_end':'pad','reverse':'pad',
                     'source':'sampling','gain':'sampling','threshold_off':'sampling',
                     'into_off':'sampling','record':'sampling','import_session':'sessions',
-                    'save':'sessions','grid':'settings','pitch_high':'settings',
+                    'save':'sessions','session_list':'sessions','remove_session':'sessions','new_session':'sessions',
+                    'mute_on':'pad','mute_off':'pad','lock_on':'pad','lock_off':'pad','limiter':'settings','reset_default':'settings','grid':'settings','pitch_high':'settings',
                     'image':'settings','image_amount':'settings'}
             card=groups.get(name,name)
             if card in g.open:
@@ -204,7 +218,7 @@ class TutorialTake:
         self.close_capture()
         duration=media_duration(self.raw)
         finalize_cues(self.cues,duration)
-        expected=[SCENES[k][2] for k in ORDER[self.slug]]
+        expected=[SCENES[k][2] for k in ORDER[self.take_id]]
         if [c[2] for c in self.cues]!=expected:
             raise RuntimeError('Incomplete tutorial take; refusing montage.')
         self.check_raw_audio()
@@ -213,7 +227,7 @@ class TutorialTake:
         self.raw.replace(target)
         (self.diagnostic/'tutorial-marks.json').write_text(json.dumps(self.marks,separators=(',',':'))+'\n')
         (self.diagnostic/'tutorial-cues.json').write_text(json.dumps({
-            'app':self.slug,'scenes':self.cues,'duration':duration,
+            'app':self.take_id,'scenes':self.cues,'duration':duration,
             'source':'native-tutorial'},indent=2,ensure_ascii=False)+'\n')
         print('Complete tutorial take:',target,flush=True)
 
@@ -347,6 +361,149 @@ class TutorialLauki(TutorialTake,LaukiRecorder):
         self.card('settings',False)
 
 
+class TutorialLaukiCommon(TutorialLauki):
+    """Additional independent take; previous Lauki/Clinamen footage is reused."""
+    take_id='lauki-common'
+
+    def shortcuts(self):
+        # Actual keyboard-driven playback and guides. R is explained but
+        # not used here (the original take already demonstrates sampling).
+        self.focus_control('play')
+        self.key('space');self.hold(1)
+        self.key('space');self.hold(1)
+        self.key('g');self.hold(.7);self.key('g');self.hold(.7)
+        self.focus_control('rec_wav');self.move(self.controls['rec_wav']);self.hold(2)
+
+    def drag_files(self):
+        # The GTK widget exports a real local file URI via XDND. It is not
+        # a mock of the instrument or a simulated import.
+        path=self.extra[0]
+        proc=self.proc('audio-file-drag','/usr/bin/python3',
+                       Path(__file__).resolve().parents[1]/'engine'/'tutorial_file_drag.py',path)
+        def window():
+            p=subprocess.run(['xdotool','search','--onlyvisible','--name','^Tutorial audio files$'],
+                             capture_output=True,text=True)
+            return p.stdout.splitlines()[0] if p.returncode==0 and p.stdout.strip() else None
+        try:
+            win=wait_for(window,'GTK audio file source',10)
+            self.x('windowmove',win,self.geo.ax+20,self.geo.ay+35)
+            self.hold(.7)
+            info=output('xwininfo','-id',win)
+            def value(k):return int(re.search(rf'{k}:\s*(-?\d+)',info)[1])
+            p=(value('Absolute upper-left X')+value('Width')//2,
+               value('Absolute upper-left Y')+value('Height')//2)
+            self.select_pad('B')
+            self.x('windowactivate','--sync',win);self.hold(.4)
+            self.drag(p,self.pad('B'),2.6)
+            self.hold(.8)
+        finally:
+            proc.terminate();proc.wait(timeout=5)
+        self.x('windowactivate','--sync',self.win)
+        self.click_pad('B');self.hold(1.4)
+
+    def right_drag(self,a,b,all_settings=False):
+        self.move(a);self.hold(.25);self.point_event('clicks',a)
+        if all_settings:self.x('keydown','Shift_L')
+        try:
+            self.x('mousedown',3)
+            try:self.walk_pointer(a,b,2.1)
+            finally:self.x('mouseup',3)
+        finally:
+            if all_settings:self.x('keyup','Shift_L')
+        self.hold(.5)
+
+    def copy_items(self):
+        self.key('Escape')
+        self.right_drag(self.pad('B'),self.pad('C'))
+        self.click_pad('C');self.hold(1)
+        self.right_drag(self.pad('B'),self.pad('D'),all_settings=True)
+        self.click_pad('D');self.hold(1)
+        # Verify the actual external file drop and both copies through the
+        # native saved state, rather than assuming a gesture succeeded.
+        self.card('sessions',True)
+        before=session_candidates(self.work)
+        saved=NativeRecorder.save_native(self)
+        found=new_native_session(self.work,before,self.app_name)
+        if not found:raise RuntimeError('Common tutorial proof session not saved.')
+        self.proof_path=found[0]
+        pads=dict(zip(PTS,saved.get('pads',[])))
+        for key in ('B','C','D'):
+            if self.extra[0].stem not in str(pads[key].get('sample',{}).get('name','')):
+                raise RuntimeError(f'Native file drop/copy was not applied to pad {key}.')
+        self.card('sessions',False)
+
+    def mute_lock(self):
+        self.select_pad('B')
+        self.ctrl('mute_on');self.hold(1.3);self.ctrl('mute_off');self.hold(1)
+        self.ctrl('lock_on');self.hold(.8)
+        self.ctrl('lock_off');self.hold(.8)
+        self.key('Escape')
+
+    def reorder(self):
+        g=self.geo
+        def grip(name):
+            tops,_=g.cards()
+            return (round((g.left+g.right)/2),g.ay+tops[name]+2)
+        # Move the closed SETTINGS card before SAMPLING and then back.
+        self.focus_rect(g.left-10,g.ay+g.cards()[0]['settings'],g.right-g.left+20,30)
+        self.drag(grip('settings'),(grip('sampling')[0],grip('sampling')[1]+2),1.6)
+        g.order.remove('settings');g.order.insert(g.order.index('sampling'),'settings')
+        self.controls=g.controls();self.hold(.8)
+        tops,_=g.cards()
+        self.drag(grip('settings'),(grip('sessions')[0],g.ay+tops['sessions']+30),1.6)
+        g.order=list(g.heights);self.controls=g.controls();self.hold(.8)
+
+    def presets(self):
+        self.card('sessions',True)
+        # Four factory presets plus the imported layout and proof session.
+        for index in (0,1,2,3):
+            self.select_combo('session_list',index,6);self.hold(.7)
+        self.ctrl('import_session');self.choose(self.proof_path);self.hold(.6)
+        self.click_pad('A');self.hold(1)
+
+    def session_tools(self):
+        # Reload the current selection and remove the saved proof entry from
+        # the list; its JSON remains available for reimport.
+        self.select_combo('session_list',5,6);self.hold(.6)
+        self.ctrl('remove_session');self.hold(.7)
+        if not self.proof_path.is_file():raise RuntimeError('Session file unexpectedly removed.')
+        self.card('sessions',False)
+        self.card('settings',True)
+        self.ctrl('reset_default');self.hold(.6);self.ctrl('reset_default');self.hold(.8)
+        self.geo.order=list(self.geo.heights)
+        self.geo.open.update(pad=True,control=True,settings=True)
+        self.controls=self.geo.controls()
+        self.card('control',False);self.card('settings',False);self.card('sessions',True)
+        self.ctrl('new_session');self.hold(.6);self.ctrl('new_session');self.hold(.8)
+        self.ctrl('import_session');self.choose(self.proof_path)
+        self.card('sessions',False);self.click_pad('A');self.hold(1.3)
+
+    def limiter(self):
+        # Keep the limiter enabled. Highlight it rather than deliberately
+        # driving the recorded signal into clipping.
+        self.card('settings',True)
+        self.focus_control('limiter');self.move(self.controls['limiter']);self.hold(2.5)
+        self.ctrl('master_low');self.hold(.8)
+        a,b=self.controls['master_low'],self.controls['master_high']
+        self.click(((a[0]+b[0])//2,a[1]));self.hold(.8)
+        self.card('settings',False)
+
+    def audio_setup(self):
+        # JUCE's custom standalone title bar Options menu opens its real
+        # audio settings dialog. Do not change the active JACK device.
+        g=self.geo
+        self.click((g.x+35,g.y+14));self.hold(.5)
+        self.key('Down');self.key('Return')
+        def dialog():
+            found=subprocess.run(['xdotool','search','--onlyvisible','--name','Audio.*Settings'],capture_output=True,text=True)
+            return found.stdout.strip().splitlines()[-1] if found.returncode==0 and found.stdout.strip() else None
+        win=wait_for(dialog,'native audio settings dialog',8)
+        self.hold(4)
+        self.x('windowclose',win)
+        wait_for(lambda:output('xdotool','getactivewindow').strip()==self.win,'audio settings close',8)
+        self.hold(2)
+
+
 class TutorialClinamen(TutorialTake,ClinamenRecorder):
     version='0.1.1 (15a3c66) tutorial'
     def prepare_app(self):
@@ -394,4 +551,4 @@ class TutorialClinamen(TutorialTake,ClinamenRecorder):
         self.key('Escape');self.ctrl('panel');self.hold(1)
 
 
-TAKES={'lauki':TutorialLauki,'clinamen':TutorialClinamen}
+TAKES={'lauki':TutorialLauki,'lauki-common':TutorialLaukiCommon,'clinamen':TutorialClinamen}
