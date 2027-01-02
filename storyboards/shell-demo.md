@@ -1,6 +1,6 @@
-# SHELL — performance demo
+# WIRESAMPLER — performance demo
 
-**Working title:** SHELL (provisional). The title and the single `{APP_NAME}`
+**Instrument name:** WIRESAMPLER. The title and the single `{APP_NAME}`
 token in each language resolve to this name; keep the recording profile and
 the interface gestures independent of the public name. Update the title,
 spoken pronunciation, captions and YouTube metadata if the instrument is
@@ -108,7 +108,7 @@ No narration or subtitles.
 
 ## Publication and implementation notes
 
-- Provisional video title: `{APP_NAME} — live sampling, moving loops and resampling | ixi audio`.
+- Video title: `{APP_NAME} — live sampling, moving loops and resampling | ixi audio`.
 - English description: `{APP_NAME} is an experimental live sampler with eight
   independent looping buffers, spatial sound transformations, editable
   recorded movements and output resampling. A single guitar recording is

@@ -21,7 +21,13 @@ class ShellDemoTest(unittest.TestCase):
         self.assertEqual([r[0] for r in rows('Tangle')],[a[0] for a in take.scene_actions()])
         self.assertTrue(all('Tangle' in t for t in rows('Tangle')[1]))
         self.assertTrue(all('SHELL' not in t for r in rows('Tangle') for t in r))
-        self.assertEqual(rows('SHELL')[0],rows('Tangle')[0])
+        self.assertEqual(rows('WIRESAMPLER')[0],rows('Tangle')[0])
+        self.assertIn('WIRESAMPLER',read_script()[1]['text'][0])
+        self.assertTrue(take.matches_native_client('WireSampler:in_1'))
+        self.assertTrue(take.matches_native_client('WIRE SAMPLER:out_1'))
+        self.assertFalse(take.matches_native_client('ixiShellInput:out_1'))
+        from engine.narration import speech_text
+        self.assertEqual(speech_text('WIRESAMPLER is a live sampler.'),'wire sampler is a live sampler.')
         with self.assertRaises(ValueError):checked_name("invalid' :text")
 
     def test_sample_during_intro_and_resampling_order(self):
@@ -43,14 +49,14 @@ class ShellDemoTest(unittest.TestCase):
         # Non-musical test tones exercise the media pipeline only; not a
         # substitute for native app sound in production.
         with tempfile.TemporaryDirectory() as d:
-            root=Path(d);folder=root/'shell'/'test';diag=folder/'diagnostics';diag.mkdir(parents=True)
+            root=Path(d);folder=root/'wiresampler'/'test';diag=folder/'diagnostics';diag.mkdir(parents=True)
             source=diag/'demo-source.mkv'
             run('ffmpeg','-nostdin','-v','error','-y','-f','lavfi','-i','color=gray:s=320x240:r=30:d=30',
                 '-f','lavfi','-i','sine=frequency=997:sample_rate=48000:duration=30',
                 '-c:v','libx264','-pix_fmt','yuv420p','-c:a','pcm_s16le','-ac','2',source)
             name='Tangle';script=rows(name)
             cues=[[i*1.25,(i+1)*1.25,row[0]] for i,row in enumerate(script)]
-            (diag/'demo-cues.json').write_text(json.dumps({'app':'shell','source':'native-shell-demo',
+            (diag/'demo-cues.json').write_text(json.dumps({'app':'wiresampler','source':'native-wiresampler-demo',
                 'name':name,'duration':media_duration(source),'scenes':cues}))
             voices=diag/'prepared-voice';voices.mkdir()
             clip=voices/'000.wav'
@@ -64,9 +70,9 @@ class ShellDemoTest(unittest.TestCase):
             self.assertTrue(final.is_file() and source.is_file())
             self.assertIn(name,(folder/'YouTube.txt').read_text())
             for index,lang in enumerate(('en','es','is','eu')):
-                actual=read_srt(folder/f'shell-demo-{lang}.srt')
+                actual=read_srt(folder/f'wiresampler-demo-{lang}.srt')
                 self.assertEqual([c[2] for c in actual],[r[index] for r in script])
                 self.assertLess(actual[-1][1],11)
-            self.assertTrue((root/'publication'/'shell'/final.name).is_file())
+            self.assertTrue((root/'publication'/'wiresampler'/final.name).is_file())
 
 if __name__=='__main__':unittest.main()

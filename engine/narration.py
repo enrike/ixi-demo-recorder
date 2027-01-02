@@ -35,6 +35,7 @@ def speech_text(text, language='en'):
     if language=='en':
         # The Basque digraph tx is pronounced like English ch. Use only a
         # spoken alias: the actual subtitles and metadata keep txalaparta.
+        text=re.sub(r'\bwiresampler\b','wire sampler',text,flags=re.IGNORECASE)
         text=re.sub(r'\btxalaparta\b','chalaparta',text,flags=re.IGNORECASE)
         for old,new in (('Rec WAV','reck wave'),('WAV','wave'),('Enrike','En-dee-keh'),('OSC','O S C'),('VST3','V S T three'),('LV2','L V two'),('AU','A U'),
                         ('macOS','Mac O S'),('www.ixi-audio.net','ixi audio dot net')):

@@ -673,3 +673,19 @@ All normal horizontal captures now pre-synthesize the actual script using Piper 
   selectable subtitle timing. The FFmpeg montage uses the updated finite
   video/audio pipeline; native rehearsal on the owner's installed build
   remains necessary.
+
+### WIRESAMPLER rename (2027-01-02)
+
+- SHELL is now WIRESAMPLER. The dedicated demo and instrument tutorial use
+  the new title, all four localizations, metadata, filenames and output
+  directories. English speech uses "wire sampler". Old command names remain
+  aliases; previous recordings and user session/audio files are untouched.
+- Discover WireSampler/WIRESAMPLER standalone executables using the new
+  wiresampler config key or IXI_WIRESAMPLER_BIN; legacy config directories
+  may still locate renamed builds. Case-tolerant native window and JACK
+  client matching. Old Shell session markers are migrated in a temporary
+  JSON, while renamed sessions retain their own marker.
+- The renamed instrument source/build was unavailable for inspection;
+  the migration assumes the existing eight-buffer schema and grouped UI.
+  A local rehearsal with the new binary is required. Fresh capture is
+  necessary to show the renamed application itself.

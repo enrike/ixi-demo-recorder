@@ -146,6 +146,8 @@ class Recorder:
             if l and not l[0].isspace():current=l.strip();ports[current]=''
             elif current:ports[current]+=' '+l.strip()
         return ports
+    def matches_native_client(self,port):
+        return self.slug in port.split(':')[0].lower()
     def setup(self):
         if not self.binary.is_file() or not os.access(self.binary,os.X_OK):raise RuntimeError('Executable not found or not executable: '+str(self.binary))
         if not os.environ.get('DISPLAY'):raise RuntimeError('Run under xvfb-run (see README).')
@@ -162,7 +164,7 @@ class Recorder:
             rc=self.app.poll()
             if rc is not None:
                 raise RuntimeError(f'{self.app_name} exited during startup (return code {rc}).')
-            candidates=output('xdotool','search','--onlyvisible','--name','^'+re.escape(self.app_name)+'$').strip().splitlines()
+            candidates=output('xdotool','search','--onlyvisible','--name',getattr(self,'native_window_pattern','^'+re.escape(self.app_name)+'$')).strip().splitlines()
             for win in reversed(candidates):
                 self.win=win
                 try:g=self.geometry()
@@ -197,7 +199,7 @@ class Recorder:
         self.prepare_app()
         # Check that the actual JUCE client has registered two output ports.
         def get_outputs():
-            ports=self.port_lists();p=[n for n,props in ports.items() if self.slug in n.split(':')[0].lower() and 'output' in props and 'capture' not in n.lower()]
+            ports=self.port_lists();p=[n for n,props in ports.items() if self.matches_native_client(n) and 'output' in props and 'capture' not in n.lower()]
             return sorted(p)[:2] if len(p)>=2 else None
         self.outputs=wait_for(get_outputs,f'two actual {self.app_name} JACK output ports',20)
         print(f'{self.app_name} audio output ports:',self.outputs,flush=True)

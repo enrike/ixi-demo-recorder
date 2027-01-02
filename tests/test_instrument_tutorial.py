@@ -94,6 +94,7 @@ class InstrumentTutorialTest(unittest.TestCase):
             take.prepare_files()
             data=json.loads(take.layout.read_text())
             self.assertEqual(len(data['shapes']),8)
+            self.assertEqual(data['app'],'WireSampler')
             self.assertEqual(data['sequence'],original['sequence'])
             self.assertEqual(data['sequenceUnit'],'bar')
             self.assertEqual(data['settings']['pitchGrid'],'scale')
@@ -143,7 +144,7 @@ class InstrumentTutorialTest(unittest.TestCase):
                          [('recorded-path-handles',),('edited-recorded-path',)])
 
     def test_shell_preparation_uses_no_removed_card(self):
-        take=object.__new__(tutorial_class('shell'))
+        take=object.__new__(tutorial_class('wiresampler'))
         take.layout=Path('/tmp/shell.json')
         take.card=Mock();take.ctrl=Mock();take.snapshot=Mock();take.choose=Mock();take.connect_input=Mock()
         with patch('apps.tutorial_shell.sleep'):

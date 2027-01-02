@@ -15,7 +15,8 @@ def language_scores(text):
     return {lang: len(words & markers) for lang, markers in MARKERS.items()}
 
 def load_storyboard(app):
-    text = (ROOT / f'{app}.md').read_text(encoding='utf-8')
+    filename = 'shell' if app=='wiresampler' else app
+    text = (ROOT / f'{filename}.md').read_text(encoding='utf-8')
     parts = re.split(r'^## (\d\d:\d\d)–(\d\d:\d\d) \| (.+)\n', text, flags=re.M)
     chapters = []
     for i in range(1, len(parts), 4):

@@ -1,4 +1,4 @@
-"""Record a separate native landscape Shell performance; optional public name."""
+"""Record a separate native landscape WIRESAMPLER performance; optional public name."""
 import argparse
 from datetime import datetime
 import json
@@ -22,7 +22,7 @@ from prepare_publication import prepare,check_package
 
 ROOT=Path(__file__).resolve().parents[1]
 SCRIPT=ROOT/'storyboards'/'shell-demo.md'
-PREFIX='shell-demo'
+PREFIX='wiresampler-demo'
 OUTRO=6
 LISTEN=12
 LANGS=('EN','ES','IS','EU')
@@ -32,7 +32,7 @@ def checked_name(name):
         raise ValueError('Use a short instrument name containing letters, digits, spaces or hyphens.')
     return name.strip()
 
-def read_script(name='SHELL'):
+def read_script(name='WIRESAMPLER'):
     name=checked_name(name)
     raw=SCRIPT.read_text(encoding='utf-8')
     parts=re.findall(r'^## (\d\d:\d\d)–(\d\d:\d\d) \| ([^\n]+)\n(.*?)(?=\n## |\Z)',raw,re.M|re.S)
@@ -67,21 +67,21 @@ def load_capture(folder):
     name=checked_name(m['name'])
     duration=media_duration(source)
     cues=m['scenes']
-    if (m['app']!='shell' or m['source']!='native-shell-demo'
+    if ((m['app'],m['source']) not in (('wiresampler','native-wiresampler-demo'),('shell','native-shell-demo'))
             or abs(duration-m['duration'])>.1 or not cues
             or [c[2] for c in cues]!=[r[0] for r in rows(name)]
             or abs(cues[0][0])>.01 or any(not 0<=a<b<=duration for a,b,_ in cues)
             or any(abs(a[1]-b[0])>.01 for a,b in zip(cues,cues[1:]))
             or cues[-1][1]>math.floor(duration*30)/30-2/30-OUTRO-LISTEN+.2):
-        raise ValueError('Incomplete Shell demo capture or mismatched storyboard.')
+        raise ValueError('Incomplete WIRESAMPLER demo capture or mismatched storyboard.')
     return source,cues,duration,name
 
 def render(folder,name=None):
     folder=folder.resolve();diag=folder/'diagnostics'
     final=folder/(PREFIX+'-hybrid.mp4')
-    if final.exists():raise ValueError('Demo already rendered; original left untouched.')
+    if any(folder.glob('*-demo-hybrid.mp4')):raise ValueError('Demo already rendered; original left untouched.')
     source,original,duration,recorded_name=load_capture(folder)
-    name=checked_name(name or recorded_name)
+    name=checked_name(name or ('WIRESAMPLER' if recorded_name.casefold()=='shell' else recorded_name))
     localized=rows(name)
     cues=[[a,b,row[0]] for (a,b,_),row in zip(original,localized)]
     translations={en:tuple(rest) for en,*rest in localized}
@@ -123,15 +123,15 @@ def render(folder,name=None):
             if p!=validated:shutil.copy2(p,folder/p.name)
         validated.replace(final)
         (diag/'demo-narration.json').write_text(json.dumps(events,indent=2,ensure_ascii=False)+'\n')
-    prepare('shell',folder)
+    prepare('wiresampler',folder)
     print('Demo:',final,flush=True)
     return final
 
 def main(args,binary_for):
     from apps.shell_demo import ShellDemo
-    p=argparse.ArgumentParser(description=__doc__,prog='record-demo.sh shell')
-    p.add_argument('binary',nargs='?',help='Optional SHELL standalone executable')
-    p.add_argument('--name',help='Public name for opening title, captions, voice and metadata (default SHELL)')
+    p=argparse.ArgumentParser(description=__doc__,prog='record-demo.sh wiresampler')
+    p.add_argument('binary',nargs='?',help='Optional WIRESAMPLER standalone executable')
+    p.add_argument('--name',help='Public name for opening title, captions, voice and metadata (default WIRESAMPLER)')
     p.add_argument('--output',type=Path)
     p.add_argument('--input-audio',type=Path)
     p.add_argument('--session',type=Path)
@@ -147,17 +147,17 @@ def main(args,binary_for):
         try:a.name=checked_name(a.name)
         except ValueError as exc:p.error(str(exc))
     if a.self_test:
-        take=object.__new__(ShellDemo);take.public_name=a.name or 'SHELL'
+        take=object.__new__(ShellDemo);take.public_name=a.name or 'WIRESAMPLER'
         assert len(take.scene_actions())==8
-        print('Shell demo storyboard/action checks passed; native rehearsal still required.')
+        print('WIRESAMPLER demo storyboard/action checks passed; native rehearsal still required.')
         return
     if a.montage:
         render(a.montage.expanduser(),a.name);return
     if a.binary_status:
-        try:binary=binary_for('shell',a.binary)
+        try:binary=binary_for('wiresampler',a.binary)
         except (ValueError,OSError) as exc:p.error(str(exc))
         if not binary.is_file() or not os.access(binary,os.X_OK):p.error('Executable not found: '+str(binary))
-        print('shell        OK       '+str(binary));return
+        print('wiresampler  OK       '+str(binary));return
     if a.resume:
         try:load_capture(a.resume.expanduser())
         except (ValueError,OSError,KeyError,sp.SubprocessError):pass
@@ -169,9 +169,9 @@ def main(args,binary_for):
     if a.internal_take:
         take=ShellDemo(Path(a.binary),a.output)
         take.input_audio=a.input_audio;take.session_path=a.session;take.input_start=a.input_start
-        take.public_name=a.name or 'SHELL'
+        take.public_name=a.name or 'WIRESAMPLER'
         take.run();return
-    folder=(a.resume or a.output or ROOT/'outputs'/'shell'/datetime.now().strftime('%Y%m%d-%H%M%S')).expanduser().resolve()
+    folder=(a.resume or a.output or ROOT/'outputs'/'wiresampler'/datetime.now().strftime('%Y%m%d-%H%M%S')).expanduser().resolve()
     if (folder/(PREFIX+'-hybrid.mp4')).exists():p.error('Demo already completed.')
     if folder.exists() and any(folder.iterdir()):
         if not a.resume:p.error('Choose an empty output folder or use --resume.')
@@ -180,14 +180,14 @@ def main(args,binary_for):
         print('Previous failed take retained:',failed,flush=True)
     for dep in DEPS:
         if not shutil.which(dep):p.error('Missing command: '+dep)
-    binary=binary_for('shell',a.binary)
+    binary=binary_for('wiresampler',a.binary)
     if not binary.is_file() or not os.access(binary,os.X_OK):p.error('Executable not found: '+str(binary))
     folder.mkdir(parents=True,exist_ok=True)
     cmd=['xvfb-run','-a','-s','-screen 0 1800x1080x24 -nolisten tcp','dbus-run-session','--',
          'env','-u','WAYLAND_DISPLAY','GDK_BACKEND=x11','GTK_USE_PORTAL=0',
-         sys.executable,str(ROOT/'record_demo.py'),'shell',str(binary),'--internal-take',
-         '--output',str(folder),'--name',a.name or 'SHELL','--input-audio',str(a.input_audio),'--session',str(a.session)]
+         sys.executable,str(ROOT/'record_demo.py'),'wiresampler',str(binary),'--internal-take',
+         '--output',str(folder),'--name',a.name or 'WIRESAMPLER','--input-audio',str(a.input_audio),'--session',str(a.session)]
     if a.input_start is not None:cmd+=['--input-start',str(a.input_start)]
-    print('Recording Shell performance into',folder,flush=True)
+    print('Recording WIRESAMPLER performance into',folder,flush=True)
     sp.run(cmd,check=True)
     render(folder,a.name)

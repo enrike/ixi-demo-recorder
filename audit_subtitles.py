@@ -10,7 +10,7 @@ from engine.captions import read_srt
 
 ROOT = Path(__file__).resolve().parent
 LANGS = ('en', 'es', 'eu', 'is')
-APPS = ('lauki', 'slicer', 'spindrum', 'stocksynth', 'grainbox', 'clinamen', 'fishtank', 'ixilang', 'txalaparta')
+APPS = ('lauki', 'slicer', 'spindrum', 'stocksynth', 'grainbox', 'clinamen', 'fishtank', 'ixilang', 'txalaparta', 'wiresampler')
 
 
 def duration(video):

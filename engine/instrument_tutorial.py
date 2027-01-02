@@ -28,12 +28,12 @@ INSTRUMENTS={
     'spindrum': ('SpinDrum','SpinDrumTutorial','independent rotations, polyrhythm, phase and resampling'),
     'stocksynth': ('StockSynth','StockSynthTutorial','sample-based synthesis, movement, pitch and modulation'),
     'grainbox': ('GrainBox','GrainBoxTutorial','granular synthesis, spatial controls, movement and resampling'),
-    'shell': ('SHELL','ShellTutorial','eight looping buffers, spatial mixing, delayed points, movement and sequential resampling'),
+    'wiresampler': ('WIRESAMPLER','ShellTutorial','eight looping buffers, spatial mixing, delayed points, movement and sequential resampling'),
     'clinamen': ('Clinamen','ClinamenTutorial','encounters, trajectories, sound sources, rhythmic synthesis and the resonating plate'),
 }
 
 def tutorial_class(app):
-    return getattr(importlib.import_module('apps.tutorial_'+app),INSTRUMENTS[app][1])
+    return getattr(importlib.import_module('apps.tutorial_'+('shell' if app=='wiresampler' else app)),INSTRUMENTS[app][1])
 
 OUTRO=6
 
@@ -129,9 +129,9 @@ def main(args,binary_for,app='clinamen'):
     p=argparse.ArgumentParser(description=__doc__,prog='record-demo.sh '+profile)
     p.add_argument('binary',nargs='?',help='Optional native '+name+' standalone path')
     p.add_argument('--output',type=Path)
-    if app=='shell':
-        p.add_argument('--input-audio',type=Path,help='Local audio recording fed to SHELL via JACK')
-        p.add_argument('--session',type=Path,help='Saved Shell JSON session (its buffers are filled live)')
+    if app=='wiresampler':
+        p.add_argument('--input-audio',type=Path,help='Local audio recording fed to WIRESAMPLER via JACK')
+        p.add_argument('--session',type=Path,help='Saved WIRESAMPLER or legacy SHELL JSON session (its buffers are filled live)')
         p.add_argument('--input-start',type=float,help='Starting offset in seconds; default: select an active passage')
     modes=p.add_mutually_exclusive_group()
     modes.add_argument('--self-test',action='store_true')
@@ -153,7 +153,7 @@ def main(args,binary_for,app='clinamen'):
         return
     if a.internal_take:
         take=tutorial_class(app)(Path(a.binary),a.output)
-        if app=='shell':
+        if app=='wiresampler':
             take.input_audio=a.input_audio;take.session_path=a.session;take.input_start=a.input_start
         take.run()
         return
@@ -167,9 +167,9 @@ def main(args,binary_for,app='clinamen'):
         except (ValueError,OSError,KeyError,sp.SubprocessError):pass
         else:
             render(folder,app);return
-    if app=='shell':
+    if app=='wiresampler':
         if not a.input_audio or not a.session:
-            p.error('SHELL requires --input-audio WAV and --session JSON (keep the original files locally).')
+            p.error('WIRESAMPLER requires --input-audio WAV and --session JSON (keep the original files locally).')
         a.input_audio=a.input_audio.expanduser().resolve();a.session=a.session.expanduser().resolve()
         if not a.input_audio.is_file() or not a.session.is_file():p.error('Input audio or session file not found.')
         if a.input_start is not None and (not math.isfinite(a.input_start) or a.input_start<0):p.error('Invalid input start.')
@@ -186,7 +186,7 @@ def main(args,binary_for,app='clinamen'):
     cmd=['xvfb-run','-a','-s','-screen 0 1800x1080x24 -nolisten tcp',
          'dbus-run-session','--','env','-u','WAYLAND_DISPLAY','GDK_BACKEND=x11','GTK_USE_PORTAL=0',
          sys.executable,str(ROOT/'record_demo.py'),profile,str(binary),'--internal-take','--output',str(folder)]
-    if app=='shell':
+    if app=='wiresampler':
         cmd+=['--input-audio',str(a.input_audio),'--session',str(a.session)]
         if a.input_start is not None:cmd+=['--input-start',str(a.input_start)]
     print('Recording '+name+' tutorial into',folder,flush=True)

@@ -40,13 +40,14 @@ def resolve_binary(value, app_name, profile_name):
     path = Path(value).expanduser().resolve()
     if not path.is_dir():
         return path
+    names = (app_name,) if isinstance(app_name,str) else tuple(app_name)
     candidates = []
     for dirname, dirs, files in os.walk(path, followlinks=False):
         dirs[:] = sorted(d for d in dirs if not d.startswith('.')
                          and d != '__MACOSX'
                          and not d.lower().endswith(_PLUGIN_SUFFIXES))
         for filename in files:
-            if filename != app_name:
+            if filename not in names:
                 continue
             candidate = Path(dirname) / filename
             if not candidate.is_file() or not os.access(candidate, os.X_OK):

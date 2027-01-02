@@ -9,7 +9,7 @@ OUTRO = 6
 LISTEN = 12
 
 class ShellDemo(ShellTutorial):
-    public_name = 'SHELL'
+    public_name = 'WIRESAMPLER'
     STEPS = ('intro','finish_sampling','spatial','voices','direction',
              'record_path','reshape','resample')
 
@@ -20,7 +20,7 @@ class ShellDemo(ShellTutorial):
 
     def scene_actions(self):
         if len(self.rows)!=len(self.STEPS):
-            raise ValueError('Shell demo storyboard/action count mismatch.')
+            raise ValueError('WIRESAMPLER demo storyboard/action count mismatch.')
         return [(row[0],name,getattr(self,name)) for row,name in zip(self.rows,self.STEPS)]
 
     def prepare_app(self):
@@ -98,7 +98,7 @@ class ShellDemo(ShellTutorial):
         duration=media_duration(self.raw)
         if ([c[2] for c in self.cues]!=[row[0] for row in self.rows]
                 or duration-self.cues[-1][1]<LISTEN+OUTRO):
-            raise RuntimeError('Incomplete Shell demo or missing musical ending.')
+            raise RuntimeError('Incomplete WIRESAMPLER demo or missing musical ending.')
         # Opening sampling and the buildup form one audible chapter; the
         # first instant may legitimately be silent before the first slot.
         chapters=self.chapters
@@ -111,7 +111,7 @@ class ShellDemo(ShellTutorial):
             raise RuntimeError('Possible clipping in final performance.')
         self.raw.replace(self.diagnostic/'demo-source.mkv')
         (self.diagnostic/'demo-cues.json').write_text(json.dumps({
-            'app':'shell','source':'native-shell-demo','name':self.public_name,
+            'app':'wiresampler','source':'native-wiresampler-demo','name':self.public_name,
             'duration':duration,'scenes':self.cues,'performance_audio':end,
         },indent=2,ensure_ascii=False)+'\n')
-        print('Complete Shell demo capture:',self.diagnostic/'demo-source.mkv',flush=True)
+        print('Complete WIRESAMPLER demo capture:',self.diagnostic/'demo-source.mkv',flush=True)

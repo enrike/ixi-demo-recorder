@@ -1,4 +1,4 @@
-"""SHELL native eight-buffer tutorial; current grouped Shape inspector, without Scenes."""
+"""WIRESAMPLER native eight-buffer tutorial; current grouped Shape inspector, without Scenes."""
 import json
 import sys
 from pathlib import Path
@@ -75,8 +75,13 @@ class Geometry(PanelGeometry):
                 round(self.ay+y+14+8+p[1]*(size-16)))
 
 class ShellTutorial(InstrumentTake,FoldingCards,Recorder):
-    app_id='shell';app_name='Shell';version='0.1.0 grouped Shape, without Scenes';geometry_class=Geometry
+    app_id='wiresampler';app_name='WireSampler';version='0.1.0 grouped Shape, without Scenes';geometry_class=Geometry
     min_height=865
+    native_window_pattern='^[Ww][Ii][Rr][Ee] ?[Ss][Aa][Mm][Pp][Ll][Ee][Rr]$'
+    def matches_native_client(self,port):
+        client=''.join(c for c in port.split(':')[0].lower() if c.isalnum())
+        return client.startswith('wiresampler')
+
     ACTIONS=(
         ('intro','input_source','record_input','stop_input','show_shape','show_buffer'),
         ('pan','pitch','volume','listen'),
@@ -93,9 +98,13 @@ class ShellTutorial(InstrumentTake,FoldingCards,Recorder):
         # Do not fake those links: fill its existing shapes with native live
         # input, keeping the original JSON and audio entirely unchanged.
         state=json.loads(self.session_path.read_text(encoding='utf-8'))
-        if (state.get('app')!='Shell' or len(state.get('shapes',[]))!=8
+        if (str(state.get('app','')).replace(' ','').casefold() not in ('shell','wiresampler') or len(state.get('shapes',[]))!=8
                 or len(state.get('sequence',[]))!=8):
-            raise ValueError('Expected a native eight-buffer Shell session.')
+            raise ValueError('Expected a native eight-buffer WIRESAMPLER or legacy SHELL session.')
+        # Migrate the temporary import only; retain a new session marker.
+        if state['app'].casefold()=='shell':
+            native=getattr(self,'binary',Path('WireSampler')).name
+            state['app']=native if native.replace(' ','').casefold()=='wiresampler' else 'WireSampler'
         self.pos=[(float(s['x']),float(s['y'])) for s in state['shapes']]
         self.beats=[int(s['beats']) for s in state['sequence']]
         if not all(s['on'] for s in state['sequence']):
@@ -111,7 +120,7 @@ class ShellTutorial(InstrumentTake,FoldingCards,Recorder):
         # headroom without changing the saved arrangement or pitch settings.
         state['settings'].update(syncToHost=False,masterVolumeDb=-6,limiter=True,sequenceVisible=True)
         state['selected']=[];state['shown']=0
-        self.layout=self.work/'shell-tutorial.json'
+        self.layout=self.work/'wiresampler-tutorial.json'
         self.layout.write_text(json.dumps(state,indent=2,ensure_ascii=False))
         self.gate=self.work/'shell-input-playing'
     def connect_input(self):
@@ -122,12 +131,12 @@ class ShellTutorial(InstrumentTake,FoldingCards,Recorder):
             if self.input_player.poll() is not None:raise RuntimeError('JACK file player failed; see shell-input.log.')
             ports=self.port_lists()
             sources=sorted(n for n,v in ports.items() if n.startswith(INPUT_CLIENT+':') and 'output' in v)
-            dests=sorted(n for n,v in ports.items() if 'shell' in n.split(':')[0].lower()
+            dests=sorted(n for n,v in ports.items() if self.matches_native_client(n)
                          and not n.startswith(INPUT_CLIENT+':') and 'input' in v)
             return (sources,dests) if len(sources)==2 and dests else None
-        sources,dests=wait_for(ports_ready,'SHELL JACK input ports',15)
+        sources,dests=wait_for(ports_ready,'WIRESAMPLER JACK input ports',15)
         # Only the actual app receives the guitar; never connect the player to
-        # the video recorder or speakers. The recorder captures Shell output.
+        # the video recorder or speakers. The recorder captures WireSampler output.
         for src,dst in zip(sources,dests):run('jack_connect',src,dst)
         (self.diagnostic/'shell-input-routing.json').write_text(json.dumps(
             {'audio':str(self.input_audio),'session':str(self.session_path),'connections':list(zip(sources,dests))},indent=2))

@@ -112,7 +112,23 @@ def test_one(name,vertical=False):
 
 
 def binary_for(name, user_path):
-    app_name='Shell' if name=='shell' else profile(name)[1].app_name
+    if name in ('shell','wiresampler'):
+        names=('WireSampler','WIRESAMPLER','Wiresampler','wiresampler','Wire Sampler')
+        env=os.environ.get('IXI_WIRESAMPLER_BIN')
+        cfg=ROOT/'config.local.json'
+        settings=json.loads(cfg.read_text()) if cfg.exists() and not (user_path or env) else {}
+        explicit=user_path or env or settings.get('wiresampler')
+        if explicit:return resolve_binary(explicit,names,'wiresampler')
+        for legacy in (os.environ.get('IXI_SHELL_BIN'),settings.get('shell')):
+            if not legacy:continue
+            path=Path(legacy).expanduser().resolve()
+            if path.is_file() and path.name not in names:continue
+            try:
+                result=resolve_binary(path,names,'wiresampler')
+                if result.is_file() and os.access(result,os.X_OK):return result
+            except ValueError:pass
+        return resolve_binary(settings.get('apps_root') or ROOT/'executables'/'WireSampler',names,'wiresampler')
+    app_name=profile(name)[1].app_name
     env=os.environ.get('IXI_'+name.upper().replace('-','_')+'_BIN')
     cfg=ROOT/'config.local.json'
     settings=json.loads(cfg.read_text()) if cfg.exists() and not (user_path or env) else {}
@@ -317,13 +333,13 @@ def upgrade_finished_layout(name, requested='latest'):
 
 
 def main():
-    if len(sys.argv)>1 and sys.argv[1]=='shell':
+    if len(sys.argv)>1 and sys.argv[1] in ('shell','wiresampler'):
         from engine.shell_demo import main as shell_demo_main
         shell_demo_main(sys.argv[2:],binary_for)
         return
-    if len(sys.argv)>1 and sys.argv[1] in ('lauki-tutorial','slicer-tutorial','spindrum-tutorial','stocksynth-tutorial','grainbox-tutorial','clinamen-tutorial','shell-tutorial'):
+    if len(sys.argv)>1 and sys.argv[1] in ('lauki-tutorial','slicer-tutorial','spindrum-tutorial','stocksynth-tutorial','grainbox-tutorial','clinamen-tutorial','shell-tutorial','wiresampler-tutorial'):
         from engine.instrument_tutorial import main as instrument_tutorial_main
-        instrument_tutorial_main(sys.argv[2:],binary_for,sys.argv[1].removesuffix('-tutorial'))
+        instrument_tutorial_main(sys.argv[2:],binary_for,'wiresampler' if sys.argv[1]=='shell-tutorial' else sys.argv[1].removesuffix('-tutorial'))
         return
     if len(sys.argv)>1 and sys.argv[1]=='ixi-tutorial':
         from engine.tutorial import main as tutorial_main
